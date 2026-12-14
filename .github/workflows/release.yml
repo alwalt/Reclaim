@@ -1,0 +1,43 @@
+name: Publish Reclaim
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Package tagged source and verify both archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          name="Reclaim-${tag#v}"
+          title=$(grep -m1 '^## ' CHANGELOG.md)
+          [[ "$title" == "## $tag · "* ]]
+          echo "RELEASE_TITLE=Reclaim ${title#\#\# }" >> "$GITHUB_ENV"
+          echo "ARCHIVE=$name" >> "$GITHUB_ENV"
+          awk '/^## / {n++; next} n==1 {print}' CHANGELOG.md > notes.md
+          test -s notes.md
+          git archive --prefix="$name/" --format=tar HEAD | gzip -n > "$name.tar.gz"
+          git archive --prefix="$name/" --format=zip HEAD > "$name.zip"
+          mkdir -p "$RUNNER_TEMP/tar" "$RUNNER_TEMP/zip"
+          tar -xzf "$name.tar.gz" -C "$RUNNER_TEMP/tar"
+          unzip -q "$name.zip" -d "$RUNNER_TEMP/zip"
+          diff -qr "$RUNNER_TEMP/tar" "$RUNNER_TEMP/zip"
+          sha256sum "$name.tar.gz" "$name.zip" > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - name: Publish verified release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$RELEASE_TITLE" \
+            --notes-file notes.md "$ARCHIVE.tar.gz" "$ARCHIVE.zip" SHA256SUMS

@@ -145,16 +145,21 @@ function weatherView(target,data,layout='editorial',advance=null,theme='auto'){
  article{box-sizing:border-box;background:#f6f4ed;color:#193a35;border-block:1px solid #cad5ce;padding:14px 20px;max-height:270px;overflow:auto;text-align:left;font:14px/1.45 system-ui}
  header,footer{font:600 11px system-ui;letter-spacing:1.3px;color:#38675b;display:flex;align-items:center;justify-content:space-between;gap:10px}
  p{margin:8px 0;font:clamp(17px,3.3cqi,23px)/1.35 Georgia,serif;overflow-wrap:anywhere}
+ h2{margin:7px 0 0;font:700 clamp(24px,6cqi - 2px,36px)/1.12 Georgia,serif;overflow-wrap:anywhere}
+ h2:not([hidden])+p{margin:5px 0 10px;font-size:clamp(16px,2.7cqi,19px);line-height:1.4}
  footer{font-weight:400;letter-spacing:.3px}button,a{font:inherit;color:inherit;cursor:pointer}button{background:transparent;border:0;padding:4px}
  @container (max-width:360px){article{padding:12px}p{font-size:17px}}
  :host([data-fit]){container-type:size}
  :host([data-fit]) article{height:100%;max-height:none}
- @container (max-height:125px){article{padding:5px 12px}p{font-size:16px;margin:3px 0}}
+ @container (max-height:125px){article{padding:5px 12px}p{font-size:16px;margin:3px 0}
+  h2:not([hidden]){display:inline;font-size:20px;margin-right:8px}
+  h2:not([hidden])+p{display:inline;font-size:15px}
+ }
  @media(prefers-color-scheme:dark){article{background:#1d2b29;color:#fffaf1}header,footer{color:#afd7c6}}
  `);
  node('style',root,':host([data-fit]) .forecast{height:100%;overflow:auto} .forecast{max-height:370px;overflow:auto}');
  const holder=node('div',root);holder.className='forecast';
- const box=node('article',root),header=node('header',box),title=node('span',header),next=node('button',header,'Next \u2192'),text=node('p',box),by=node('footer',box);
+ const box=node('article',root),header=node('header',box),title=node('span',header),next=node('button',header,'Next \u2192'),word=node('h2',box),text=node('p',box),by=node('footer',box);
  let index=serial++ + offset;
  function draw(){
   const cards=getCards();
@@ -173,6 +178,7 @@ function weatherView(target,data,layout='editorial',advance=null,theme='auto'){
    weatherView(view,card.forecast,short?'compact':cfg.layout,multiple?advance:null,cfg.theme);
    return;
   }
+  word.hidden=!card.word;word.textContent=card.word||'';
   title.textContent=card.label;text.textContent=card.body;by.textContent='';next.hidden=!multiple;
   if(card.source){const a=node('a',by,'Weather by Open-Meteo');a.href='https://open-meteo.com/';a.target='_blank';a.rel='noreferrer noopener'}
   else {
@@ -199,7 +205,7 @@ const forecast={location:"Example City",timezone:"UTC",unit:"F",as_of:now,feeds:
 const cards=[
  {label:'READWISE',body:'“The art of being wise is the art of knowing what to overlook.”',by:'William James · The Principles of Psychology'},
  {forecast},
- {label:'WORD OF THE DAY',body:'Meander · To follow a winding course, like a river crossing a plain.',by:'Vocabulary · Sample'},
+ {label:'WORD OF THE DAY',word:'Meander',body:'To follow a winding course, like a river crossing a plain.',by:'Vocabulary · Sample'},
  {label:'ON THIS DAY',body:'July 20, 1969 · Apollo 11 landed on the Moon.',by:'History · Sample'},
  {label:'WIKIPEDIA',body:'An oxbow lake forms when a looping bend in a river becomes separated from the main channel.',by:'Oxbow lake · Sample'}
 ];

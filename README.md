@@ -147,6 +147,16 @@ Open the printed HTTPS dashboard address, verify the certificate and create the 
 
 Under **Refresh schedule**, the saved time zone controls Readwise imports and the learning day for everyone. A new installation uses UTC until setup is saved. Weather uses the selected city’s time zone independently.
 
+### Upgrading
+
+For an existing Debian 13 installation on the same server, use the [latest release](https://github.com/alwalt/Reclaim/releases/latest). Plan for a short interruption while services restart.
+
+1. Take a consistent backup of your server or container. Include the database directory and its hidden `.integrations/` folder, `/etc/reclaim`, `/opt/reclaim/deployment.json`, `/var/lib/reclaim-network` and any private YAML file. Keep these backups private.
+2. Download the named tar.gz or ZIP archive and `SHA256SUMS`. Compare the output of `sha256sum` for your archive with the corresponding line in that file.
+3. Extract into a fresh directory. From the top level of the extracted project, run `sudo bash install.sh` (omit sudo as root). With no arguments the installer reuses `/opt/reclaim/deployment.json`.
+4. Check `systemctl is-active reclaim reclaim-weather-public`. Sign in and verify your library, profile settings and integrations.
+5. Open **Browser installation** and update the existing script in each Tampermonkey profile. Reload an article and check **This site**.
+
 ### Advanced setup
 
 On a build machine with Python 3.11+ and time zone data, run these commands from the checkout.

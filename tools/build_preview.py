@@ -24,7 +24,7 @@ const forecast={location:"Example City",timezone:"UTC",unit:"F",as_of:now,feeds:
 const cards=[
  {label:'READWISE',body:'“The art of being wise is the art of knowing what to overlook.”',by:'William James · The Principles of Psychology'},
  {forecast},
- {label:'WORD OF THE DAY',body:'Meander · To follow a winding course, like a river crossing a plain.',by:'Vocabulary · Sample'},
+ {label:'WORD OF THE DAY',word:'Meander',body:'To follow a winding course, like a river crossing a plain.',by:'Vocabulary · Sample'},
  {label:'ON THIS DAY',body:'July 20, 1969 · Apollo 11 landed on the Moon.',by:'History · Sample'},
  {label:'WIKIPEDIA',body:'An oxbow lake forms when a looping bend in a river becomes separated from the main channel.',by:'Oxbow lake · Sample'}
 ];

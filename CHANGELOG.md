@@ -1,5 +1,25 @@
 # Changelog
 
+## v0.16.1 · ReclaimList & Placement Inspector
+
+Reclaim now lets you inspect a space on a webpage, see why a card did or didn’t fit, and try a placement rule before saving it.
+
+- Open **Tampermonkey → Reclaim → This site → Inspect placement**. Click a region to see its dimensions and matching rule. Press Esc to exit.
+- Use **My rules** to preview, edit, disable, import or export personal rules. They stay in your browser profile. **Report website** lets you review a draft before sharing it on GitHub.
+- ReclaimList bundles community placement rules, including Yahoo homepage banners, sidebar slots and feed image placeholders. The browser checks for occupied spaces and withdraws cards when content loads.
+- Switch between Dashboard, Browser installation and Integrations in the new sidebar. Unsaved dashboard edits stay in place while you switch views.
+- Word of the Day cards lead with the word and put the definition underneath. The offline demo includes the new layout.
+
+### Install or upgrade
+
+Download **Reclaim-0.16.1.tar.gz** or **Reclaim-0.16.1.zip**. The SHA256SUMS file covers these two named archives. Open `demo/index.html` for an offline preview.
+
+For a new installation, follow the [Debian 13 setup guide](https://github.com/alwalt/Reclaim/blob/v0.16.1/README.md#self-hosting). Use a trusted network and create the administrator account promptly. Anyone with access to the display feed can read the cards it serves.
+
+To upgrade from v0.15.2 on the same server, back up your library and configuration first. Extract the archive into a fresh directory and run `sudo bash install.sh` from its top level. The installer reuses the existing deployment settings and restarts Reclaim. Check the [upgrade instructions](https://github.com/alwalt/Reclaim/blob/v0.16.1/README.md#upgrading) for backup locations and checks.
+
+Open **Browser installation** in your dashboard and update the Tampermonkey script in each browser profile to **v0.16.1**. The installer generates the script for your server. The old Mac launcher has been removed. Use the browser dashboard or the optional Python CLI.
+
 ## v0.15.2 · First public release
 
 Reclaim turns empty ad slots into short reading breaks. This release includes the Debian 13 installer, the self-hosted dashboard and the Tampermonkey v0.13.0 template.

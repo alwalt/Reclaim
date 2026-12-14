@@ -30,6 +30,12 @@ function setup(markup,url='https://example.org/sample'){
  assert.equal(sample.roots.at(-1).querySelector('header button').textContent,'Next →');
  assert(sample.roots.at(-1).querySelector('.hours'));
  sample.d.querySelector('#empty').click();assert.equal(sample.d.querySelectorAll('[data-fit]').length,0);
+ sample.d.querySelector('#kind').selectedIndex=2;
+ sample.d.querySelector('#cards').click();
+ const word=sample.roots.at(-3).querySelector('article');
+ assert.equal(word.querySelector('h2').textContent,'Meander');
+ assert(!word.querySelector('h2').hidden);
+ assert.match(word.querySelector('p').textContent,/^To follow/);
  sample.d.querySelector('#kind').selectedIndex=3;
  sample.d.querySelector('#cards').click();assert.equal(sample.roots.at(-3).querySelector('header span').textContent,'ON THIS DAY');
  sample.w.close();
