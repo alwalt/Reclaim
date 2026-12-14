@@ -1,5 +1,7 @@
 # Reclaim
 
+[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?style=flat&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/alwalt)
+
 Reclaim turns ad space into reading breaks. Its Tampermonkey userscript fills empty ad slots and replaces sponsored posts in the Reddit feed with book highlights, vocabulary, history, Wikipedia excerpts, and weather cards.
 
 **[Try the offline demo](demo/index.html)** · [Integrations](#integrations) · [Browser controls](#browser-controls) · [Docker Compose](#docker-compose) · [Proxmox LXC](#proxmox-lxc) · [Self-hosting](#self-hosting) · [Development](#development)
@@ -329,9 +331,7 @@ After changing a card renderer, run `python3 -m tools.build_preview` to regenera
 
 ## Support Reclaim
 
-Reclaim is free and open source. If you enjoy using it, you can help fund new features and bug fixes.
-
-[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?style=flat&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/alwalt)
+Reclaim is free and open source. If you enjoy using it, you can [buy me a coffee](https://buymeacoffee.com/alwalt) to help fund new features and bug fixes.
 
 ## License
 
