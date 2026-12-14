@@ -107,6 +107,23 @@ function setup(markup,url='https://example.org/sample'){
  const otherRail=setup(railMarkup,'https://elsewhere.org/');otherRail.w.eval(source);
  assert(!otherRail.d.querySelector('[data-fit]'));otherRail.w.close();
  console.log('PASS rail placement, picker, rule copying, private URL omission, Escape and late ads');
+ const tile='<div class="yahoo-nebula-ad-placeholder-image rounded-lg bg-tertiary"></div>';
+ const feed=setup(tile+tile+tile,'https://www.yahoo.com/');
+ const tiles=feed.d.querySelectorAll('.yahoo-nebula-ad-placeholder-image');
+ tiles[2].getBoundingClientRect=()=>({width:130,height:110});
+ feed.w.eval(source);
+ assert.equal(feed.d.querySelectorAll('[data-fit]').length,2);
+ assert(!tiles[2].querySelector('[data-fit]'));
+ const image=feed.d.createElement('img');
+ image.getClientRects=()=>[{width:260,height:130}];
+ tiles[0].append(image);tiles[1].append('Story headline');
+ await new Promise(r=>setTimeout(r,400));
+ assert.equal(feed.d.querySelectorAll('[data-fit]').length,0);
+ assert(image.isConnected);assert.equal(tiles[1].textContent,'Story headline');
+ feed.w.close();
+ const finance=setup(tile,'https://finance.yahoo.com/');
+ finance.w.eval(source);assert(!finance.d.querySelector('[data-fit]'));finance.w.close();
+ console.log('PASS Yahoo feed image placeholders, narrow slots, late content and domain scope');
  const elsewhere=setup(banner,'https://notyahoo.com/');
  elsewhere.w.eval(source);assert(!elsewhere.d.querySelector('[data-fit]'));elsewhere.w.close();
  // Try and save a suggestion while keeping GitHub reports user-initiated.

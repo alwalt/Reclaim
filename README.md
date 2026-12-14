@@ -124,7 +124,7 @@ Choose **Report website** to review a local preview. **Open GitHub draft** sends
 
 | Tested placement | Coverage |
 | --- | --- |
-| Yahoo homepage | Desktop banner and 300 × 600 sidebar placeholder. Tests cover late-loading ads and hidden variants. |
+| Yahoo homepage | Desktop banner, 300 × 600 sidebar and feed image placeholders. Tests cover late-loading images, stories and ads. |
 | Common ad containers | Simulated empty, occupied and dynamically added slots. Individual websites may vary. |
 
 [Report a missed slot or contribute a rule](CONTRIBUTING.md). A website fix can often be a single line in [websites.txt](rules/websites.txt).

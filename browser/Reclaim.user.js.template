@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Reclaim
 // @namespace    local.reclaim
-// @version      0.16.0
+// @version      0.16.1
 // @description  Show Reclaim cards in empty ad slots on websites. Pause or change placement per site.
 // @match        https://*/*
 // @match        http://*/*
@@ -49,7 +49,7 @@ function switchMode(){
 }
 // ReclaimList is validated and bundled at installation. Match domain suffixes locally.
 const placementRules=@@PLACEMENT_RULES@@;
-const scriptVersion='0.16.0';
+const scriptVersion='0.16.1';
 const personalKey='reclaim-personal-rules-v1';
 const domainPattern=new RegExp('^'+@@RULE_DOMAIN@@+'$');
 const simplePattern=new RegExp('^'+@@RULE_SELECTOR@@+'$');
