@@ -1,6 +1,7 @@
 """Local diagnostics for authenticated administrators and a cached release check."""
 from http.client import HTTPException
 from zoneinfo import ZoneInfo
+import os
 import fcntl
 import json
 import re
@@ -67,6 +68,19 @@ def check_release(directory, now):
         return
 
 
+def installation_method():
+    if os.environ.get("RECLAIM_INSTALL_METHOD") == "docker":
+        return "Docker"
+    if Path("/opt/reclaim/RELEASE").is_file():
+        return "Proxmox LXC"
+    try:
+        if Path("/run/systemd/container").read_text().strip() == "lxc":
+            return "LXC"
+    except OSError:
+        pass
+    return "Native"
+
+
 def software(directory, now):
     data = read_json(directory / "release-check.json")
     current = version(RELEASE)
@@ -75,6 +89,7 @@ def software(directory, now):
     if not isinstance(checked, int) or not latest:
         checked = None
     return dict(installed=RELEASE if current else None, latest=data["latest"] if latest else None,
+                method=installation_method(), ahead=bool(current and latest and current > latest),
                 checked=checked, available=bool(current and latest and latest > current),
                 failed=bool(data.get("attempt") and data["attempt"] != checked),
                 overdue=bool(checked and now - checked > 2 * DAY))
@@ -196,4 +211,7 @@ def report(db, directory, state, now):
                 add(label, "ok", "Forecast received" if key != "air" else "Updated", stamp)
     add("Storage", *storage(directory))
     add("HTTPS certificate", *certificate(now))
-    return dict(rows=rows, software=software(directory, now), time=now)
+    info = software(directory, now)
+    script = (state.get("installation") or {}).get("version")
+    info["userscript"] = "v" + script if script else None
+    return dict(rows=rows, software=info, time=now)

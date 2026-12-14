@@ -21,7 +21,7 @@ PAGES={"/dashboard/system","/dashboard/network","/dashboard/setup","/dashboard/g
 
 
 def installation(ip=None):
-    # Userscript releases can be published independently of the dashboard.
+    # Read the served file so System can detect incomplete upgrades.
     script=Path(__file__).with_name("Reclaim.user.js")
     try:
         with script.open(encoding="utf-8") as f:

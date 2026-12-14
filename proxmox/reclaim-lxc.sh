@@ -137,6 +137,10 @@ guest bash -c '
   dir=$(mktemp -d)
   trap "rm -rf -- $dir" EXIT
   tar -xzf - --strip-components=1 -C "$dir"
+  if [[ -f "$dir/VERSION" && "v$(cat "$dir/VERSION")" != "$1" ]]; then
+    echo "Archive version does not match the requested release" >&2
+    exit 1
+  fi
   bash "$dir/install.sh" </dev/null
   systemctl is-active --quiet reclaim.service
   systemctl is-active --quiet reclaim-weather-public.service

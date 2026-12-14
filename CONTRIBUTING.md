@@ -25,3 +25,11 @@ node tests/browser/sites.cjs
 The browser tests use a script generated from the example configuration and simulated pages. For a visual check, use a test installation, update the script from **Browser installation**, and reload the affected page. Confirm the card fits, navigation stays accessible, and live content remains visible.
 
 See [Development](README.md#development) for the full test suite.
+
+## Release process
+
+Set the next numeric version in [VERSION](VERSION) and add a matching first heading in CHANGELOG.md using the existing format. Treat that heading as planned until the tag is published. Never reuse a published version for changed code.
+
+Pull requests run the server, browser, Proxmox and Compose checks. A passing push to main also publishes the edge image. To publish a stable build, tag the reviewed main commit with `v` followed by the contents of VERSION and push that tag. The workflow rejects mismatches before publication. It verifies both archives, pushes the versioned image, creates the GitHub release with checksums and then updates the latest image. Check both destinations after publication because the registry and GitHub Releases are separate services.
+
+Development builds can share the upcoming script version. Reinstall from Browser installation to pick up same-version edits. Stable users can enable Tampermonkey update checks after installing from their own server.

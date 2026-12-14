@@ -1,7 +1,7 @@
 **
 !Dockerfile
 !LICENSE
-!CHANGELOG.md
+!VERSION
 !config.example.yaml
 !configure.py
 !server/

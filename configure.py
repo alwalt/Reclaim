@@ -134,10 +134,17 @@ def placement_rules(directory):
     return result
 
 
-def userscript(c):
+def release_version():
+    value = (ROOT / "VERSION").read_text(encoding="ascii").strip()
+    if not re.fullmatch(r"(?:0|[1-9][0-9]{0,7})(?:\.(?:0|[1-9][0-9]{0,7})){2}", value):
+        raise ValueError("VERSION must contain a numeric major.minor.patch release")
+    return value
+
+
+def userscript(c, *, version=None):
     admin,display=origins(c)
     text=(ROOT/"browser"/"Reclaim.user.js.template").read_text()
-    vals={"RULE_DOMAIN":json.dumps(_DOMAIN.pattern),"RULE_SELECTOR":json.dumps(_SELECTOR.pattern),
+    vals={"VERSION":version or release_version(),"RULE_DOMAIN":json.dumps(_DOMAIN.pattern),"RULE_SELECTOR":json.dumps(_SELECTOR.pattern),
           "PLACEMENT_RULES":json.dumps(placement_rules(ROOT/"rules"),separators=(",",":")),
           "CACHE_ID":hashlib.sha256(json.dumps(c,sort_keys=True).encode()).hexdigest()[:16],
           "ADMIN":admin,"DISPLAY":display,"HOST":c["server"]["address"]}
@@ -155,10 +162,8 @@ def build(c,out):
     out.mkdir(parents=True,exist_ok=True,mode=0o700)
     src=ROOT/"server"
     s=c["server"]
-    release=re.search(r"^## (v[0-9]+\.[0-9]+\.[0-9]+) ",(ROOT/"CHANGELOG.md").read_text(),re.M)
-    if not release:
-        raise ValueError("Missing release header in CHANGELOG.md")
-    vals={"RELEASE":release[1],"HTTP_PORT":str(s.get("http_port") or 0),
+    release=release_version()
+    vals={"VERSION":release,"RELEASE":"v"+release,"HTTP_PORT":str(s.get("http_port") or 0),
           "SETUP_CODE":str(int(s.get("require_setup_code",True))),
           "ADDRESS":s["address"],"HOSTNAME":s["hostname"],"API_PORT":str(s["port"]),
           "DISPLAY_PORT":str(s["display_port"]),"DB":c["database"]["path"],
@@ -168,7 +173,7 @@ def build(c,out):
             continue
         data=re.sub(r"@@([A-Z_]+)@@",lambda m:vals[m[1]],f.read_text())
         (out/f.name).write_text(data)
-    (out/"Reclaim.user.js").write_text(userscript(c))
+    (out/"Reclaim.user.js").write_text(userscript(c,version=release))
     (out/"deployment.json").write_text(json.dumps(c,indent=2)+"\n")
     (out/"install.sh").chmod(0o700)
 

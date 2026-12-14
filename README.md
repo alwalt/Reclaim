@@ -250,7 +250,7 @@ Open **System** in the signed-in dashboard. The sidebar count includes warnings,
 - **Dashboard** shows the current web process uptime. **Database** reports whether Reclaim can read the library. **Browser feed** checks the local listening port and published card snapshot. It cannot verify individual browser connections.
 - Readwise, learning cards and weather use saved sync results and refresh schedules. Disabled sources and disconnected accounts do not trigger alerts. Retry a failed Readwise import in **Integrations**.
 - A certificate warning appears within 30 days of expiration. Storage warnings use 5% of the library volume, with the threshold between 500 MiB and 5 GiB. Less than 100 MiB free triggers an error.
-- The daily content job requests the latest public Reclaim release from GitHub at most once every 24 hours. It sends no library contents, browser history or integration tokens. A failed request keeps the last known release. The server release base comes from the bundled changelog. Development builds can include newer changes. The userscript version appears separately in **Browser installation**.
+- The daily content job requests the latest public Reclaim release from GitHub at most once every 24 hours. It sends no library contents, browser history or integration tokens. A failed request keeps the last known release. The **System** panel compares the server and the userscript offered for download with the latest stable release. Development images can show the next planned version. Check the Reclaim menu in Tampermonkey for the version actually running in your browser.
 
 All notifications stay inside the dashboard. Reclaim never installs an update automatically. Use the instructions for your installation method and back up first.
 

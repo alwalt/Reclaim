@@ -150,7 +150,7 @@ def create_app(directory=runtime.DB.parent, credentials=Path("/etc/reclaim"), la
             db.executescript(SCHEMA + daily.SCHEMA + weather.SCHEMA + preferences.SCHEMA + integrations.SCHEMA)
         yield
 
-    api = FastAPI(title="Reclaim", version="1.5.0", lifespan=lifespan,
+    api = FastAPI(title="Reclaim", version="@@VERSION@@", lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
     keys = {}
     bearer = HTTPBearer(auto_error=False)

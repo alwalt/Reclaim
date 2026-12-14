@@ -30,7 +30,7 @@ function page(delay=false){
   if(req.url.endsWith('/weather')){weatherRequests++;req.onerror();return}
   const id=new URL(req.url).searchParams.get('profile')||'all';
   if(removed&&id==='work')return req.onload({status:404,responseText:JSON.stringify({profiles:catalog.slice(0,1)})});
-  const result={dashboard_port:dashboardPort,profile:id,profiles:catalog,policy:{weather:id==="all"&&sharedWeather},
+  const result={userscript_version:'999999.0.1',dashboard_port:dashboardPort,profile:id,profiles:catalog,policy:{weather:id==="all"&&sharedWeather},
    day:new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York'}).format(new Date()),
    cards:(id==='work'?['word','history']:['word','wikipedia','history','highlight']).map(kind=>({kind,body:kind+' <b>sample</b>',title:kind==='word'?'serendipity':'Title',by:'Author'}))
   };
@@ -65,6 +65,7 @@ assert.equal(seen.size,4);assert(!seen.has('Local text'));assert(seen.has('highl
 assert.equal(article.querySelector('button').textContent,'Next →');
 assert.equal(p.menus.length,1);p.menus[0]();
 const dialog=p.roots.find(r=>r.querySelector('dialog')).querySelector('dialog');
+assert(dialog.textContent.includes('Reclaim v999999.0.1 is available'));
 const tabs=dialog.querySelectorAll('nav button');
 assert.deepEqual(Array.from(tabs,t=>t.textContent),['Preview','Profile','This site','Display','My rules','Server']);
 tabs[1].click();

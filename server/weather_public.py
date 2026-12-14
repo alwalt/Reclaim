@@ -79,6 +79,7 @@ def cards(request: Request, highlights: bool = True, known: str = "", profile: s
     except (OSError, ValueError, KeyError, TypeError):
         return Response(status_code=503)
     # Only advertise the port. The browser supplies the trusted feed host.
+    data["userscript_version"]="@@VERSION@@"
     data["dashboard_port"]=network.current["port"]
     version=hashlib.sha256(json.dumps({k:v for k,v in data.items() if k!="generated"},
                                       sort_keys=True).encode()).hexdigest()[:20]

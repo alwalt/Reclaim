@@ -98,6 +98,9 @@ class Updates(unittest.TestCase):
             monitor.check_release(folder, NOW + 86399)
             self.assertEqual(fetch.call_count, 1)
             self.assertTrue(monitor.software(folder, NOW)['available'])
+            with patch.object(monitor, 'RELEASE', 'v0.11.0'):
+                self.assertTrue(monitor.software(folder, NOW)['ahead'])
+                self.assertFalse(monitor.software(folder, NOW)['available'])
             fetch.side_effect = TimeoutError()
             monitor.check_release(folder, NOW + 86400)
             monitor.check_release(folder, NOW + 86401)

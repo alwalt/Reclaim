@@ -392,9 +392,9 @@ async function checkSystem(){
    const detail=node(item,'div',row.detail);
    if(row.timestamp)node(detail,'div','Last success · '+date(row.timestamp));
   }
-  $('#versionInfo').textContent='Server release base '+(sw.installed||'unknown')+' · Latest stable '+(sw.latest||'unknown');
-  $('#releaseStatus').textContent=sw.available?'Update available':updateError?'Release check unavailable':
-   !sw.latest?'Waiting for the first release check':!sw.installed?'Unknown server version':'No newer release';
+  $('#versionInfo').textContent='Server '+(sw.installed||'unknown')+' · Userscript offered '+(sw.userscript||'unavailable')+' · Latest stable '+(sw.latest||'unknown')+' · '+(sw.method||'Unknown installation');
+  $('#releaseStatus').textContent=sw.userscript&&sw.installed&&sw.userscript!==sw.installed?'Server and userscript versions differ':sw.available?'Update available':updateError?'Release check unavailable':
+   !sw.latest?'Waiting for the first release check':!sw.installed?'Unknown server version':sw.ahead?'Ahead of the latest stable release':'No newer release';
   $('#releaseTime').textContent=(sw.checked?'Last successful check · '+date(sw.checked)+'. ':'')+
    (updateError?'GitHub information may be outdated. Reclaim will retry automatically.':'Reclaim checks GitHub daily. Updates are manual.');
  }catch{

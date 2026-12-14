@@ -56,7 +56,9 @@ def run(initialize):
     health = json.loads(request("/dashboard/system"))
     levels = {row["name"]: row["level"] for row in health["rows"]}
     assert levels["Browser feed"] == "ok" and levels["HTTPS certificate"] == "ok"
-    assert health["software"]["installed"]
+    software = health["software"]
+    assert software["method"] == "Docker"
+    assert software["installed"] == software["userscript"] == "v" + Path("/app/VERSION").read_text().strip()
     print("PASS dashboard login, userscript origin, settings and job dispatch")
 
 

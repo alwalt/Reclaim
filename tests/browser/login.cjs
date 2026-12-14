@@ -6,7 +6,7 @@ const config=JSON.parse(require('child_process').execFileSync('python3',['-c','i
  const d=w.document;
  let saved=false,action;
  const health={time:1797200100,rows:[{name:'Readwise',level:'warning',detail:'Sync overdue'}],
-  software:{installed:'v0.16.1',latest:'v0.17.0',available:true,checked:1797200100}};
+  software:{method:'Docker',userscript:'v0.16.1',installed:'v0.16.1',latest:'v0.17.0',available:true,checked:1797200100}};
  const installation={version:'1.2.3',url:'https://127.0.0.1:8443/Reclaim.user.js',preview:'http://127.0.0.1:8080/preview'};
  const integrations={connected:false,sync:'idle',weather:{enabled:true,city:'Paris',latitude:48.86,longitude:2.35,timezone:'Europe/Paris',temperature_unit:'celsius',wind_unit:'kmh'}};
  w.fetch=async(url,opts)=>{
@@ -67,6 +67,11 @@ const config=JSON.parse(require('child_process').execFileSync('python3',['-c','i
  assert.equal(d.querySelector('#systemBadge').textContent,'2');
  assert.match(d.querySelector('#checks').textContent,/Sync overdue/);
  assert.match(d.querySelector('#releaseStatus').textContent,/Update available/);
+ assert.match(d.querySelector('#versionInfo').textContent,/Userscript offered v0.16.1.*Docker/);
+ health.software.userscript='v0.16.0';
+ await d.querySelector('#refreshSystem').onclick();
+ assert.match(d.querySelector('#releaseStatus').textContent,/versions differ/);
+ health.software.userscript='v0.16.1';
  health.rows[0]={name:'Readwise',level:'off',detail:'Disconnected'};
  health.software.available=false;health.software.latest='v0.16.1';
  await d.querySelector('#refreshSystem').onclick();

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Reclaim
 // @namespace    local.reclaim
-// @version      0.16.1
+// @version      @@VERSION@@
 // @description  Show Reclaim cards in empty ad slots on websites. Pause or change placement per site.
 // @match        https://*/*
 // @match        http://*/*
@@ -49,7 +49,7 @@ function switchMode(){
 }
 // ReclaimList is validated and bundled at installation. Match domain suffixes locally.
 const placementRules=@@PLACEMENT_RULES@@;
-const scriptVersion='0.16.1';
+const scriptVersion='@@VERSION@@';
 const personalKey='reclaim-personal-rules-v1';
 const domainPattern=new RegExp('^'+@@RULE_DOMAIN@@+'$');
 const simplePattern=new RegExp('^'+@@RULE_SELECTOR@@+'$');
@@ -173,7 +173,7 @@ function syncFeed(force=false){
    const rows=v.cards.slice(0,71).filter(c=>c&&Object.hasOwn(labels,c.kind)&&typeof c.body==='string'&&
     typeof c.title==='string'&&typeof c.by==='string')
     .map(c=>({kind:c.kind,body:c.body,title:c.title,by:c.by,url:typeof c.url==='string'?c.url:null}));
-   GM_setValue(feedKey,{profile,at:Date.now(),origin:feedOrigin,dashboardPort:v.dashboard_port,version:v.version,policy:v.policy,day:v.day,rows});
+   GM_setValue(feedKey,{profile,at:Date.now(),origin:feedOrigin,dashboardPort:v.dashboard_port,scriptVersion:v.userscript_version,version:v.version,policy:v.policy,day:v.day,rows});
    feedMessage='';retryAfter=0;
    applyWeatherPolicy();
   }else{retryAfter=Date.now()+300000;feedMessage='Server unavailable.'}
@@ -802,6 +802,12 @@ function openMenu(draft){
  dialog.onclose=()=>{host.remove();if(menuDialog===dialog){menuDialog=null;updateMenu=null}};
  const top=node('div',dialog);top.className='top';
  node('h2',top,'Reclaim');node('small',top,'v'+scriptVersion);
+ const offered=cached()?.scriptVersion;
+ if(typeof offered==='string' && /^\d{1,8}\.\d{1,8}\.\d{1,8}$/.test(offered)){
+  const installed=scriptVersion.split('.').map(Number);
+  const difference=offered.split('.').map((part,i)=>Number(part)-installed[i]).find(n=>n!==0);
+  if(difference>0)node('p',dialog,'Reclaim v'+offered+' is available. Check for updates in Tampermonkey.');
+ }
  node('button',top,'Close').onclick=()=>dialog.close();
  if(paused){
   if(excluded()){

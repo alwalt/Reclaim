@@ -1,20 +1,74 @@
-name: Publish Reclaim
+name: Reclaim builds and releases
 on:
+  pull_request:
   push:
+    branches: [main]
     tags: ['v*.*.*']
 permissions:
   contents: read
 jobs:
-  release:
+  tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: write
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python3 -m pip install -r requirements-build.txt fastapi==0.120.1 pydantic==2.5.2 httpx==0.28.1 uvicorn==0.38.0
+      - run: npm install --no-save --package-lock=false --ignore-scripts jsdom@20.0.3
+      - run: PYTHONPATH=server python3 -m unittest discover -s tests/python
+      - run: |
+          for suite in tests/browser/{browser,guide,login,settings,sites}.cjs; do node "$suite"; done
+      - run: bash tests/proxmox.sh
+  compose:
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      packages: write
+    env:
+      RECLAIM_LAN: 127.0.0.1/32
+      COMPOSE_PROJECT_NAME: reclaim-ci
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate the release version
+        run: |
+          version=$(cat VERSION)
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            test "$GITHUB_REF_NAME" = "v$version"
+          fi
+          echo "RECLAIM_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Build and check setup in a disposable project
+        run: |
+          docker compose config --quiet
+          docker compose build --build-arg RECLAIM_VERSION="$RECLAIM_VERSION" dashboard
+          test "$(docker inspect -f '{{ index .Config.Labels "org.opencontainers.image.version" }}' reclaim:local)" = "$RECLAIM_VERSION"
+          docker compose up -d --no-build --wait --wait-timeout 100
+          docker compose exec -T display sh -ec 'test ! -r /etc/reclaim/server.key && test ! -r /var/lib/reclaim/library.sqlite3 && test ! -w /var/cache/reclaim-display'
+          docker compose exec -T jobs test ! -r /etc/reclaim/admin.key
+          docker compose exec -T dashboard python3 - setup < tests/docker_smoke.py
+          docker compose exec -T dashboard sha256sum /etc/reclaim/server.crt /etc/reclaim/admin.key /etc/reclaim/reader.key > "$RUNNER_TEMP/checks"
+      - name: Recreate containers and verify the saved library and credentials
+        run: |
+          docker compose down
+          docker compose up -d --no-build --wait --wait-timeout 100
+          docker compose exec -T dashboard sha256sum -c - < "$RUNNER_TEMP/checks"
+          docker compose exec -T dashboard python3 - verify < tests/docker_smoke.py
+      - if: failure()
+        run: docker compose logs --tail 40
+      - if: always()
+        run: docker compose down --volumes
       - name: Package tagged source and verify both archives
+        if: github.ref_type == 'tag'
         shell: bash
         run: |
           set -euo pipefail
@@ -33,11 +87,36 @@ jobs:
           tar -xzf "$name.tar.gz" -C "$RUNNER_TEMP/tar"
           unzip -q "$name.zip" -d "$RUNNER_TEMP/zip"
           diff -qr "$RUNNER_TEMP/tar" "$RUNNER_TEMP/zip"
+          cmp VERSION "$RUNNER_TEMP/tar/$name/VERSION"
           sha256sum "$name.tar.gz" "$name.zip" > SHA256SUMS
           sha256sum -c SHA256SUMS
+      - name: Publish the tested image
+        if: github.event_name == 'push' && github.repository == 'alwalt/Reclaim'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          repo=ghcr.io/alwalt/reclaim
+          tags=("sha-$GITHUB_SHA")
+          if [[ "$GITHUB_REF_TYPE" == branch ]]; then
+            tags+=(edge)
+          else
+            tags+=("$RECLAIM_VERSION")
+          fi
+          for tag in "${tags[@]}"; do
+            docker tag reclaim:local "$repo:$tag"
+            docker push --platform linux/amd64 "$repo:$tag"
+          done
       - name: Publish verified release assets
+        if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'alwalt/Reclaim'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "$RELEASE_TITLE" \
             --notes-file notes.md "$ARCHIVE.tar.gz" "$ARCHIVE.zip" SHA256SUMS
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          docker tag reclaim:local ghcr.io/alwalt/reclaim:latest
+          docker push --platform linux/amd64 ghcr.io/alwalt/reclaim:latest

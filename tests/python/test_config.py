@@ -9,6 +9,14 @@ import configure
 
 
 class Deployment(unittest.TestCase):
+    def test_version_format(self):
+        from unittest.mock import patch
+        with TemporaryDirectory() as temp, patch.object(configure, "ROOT", Path(temp)):
+            for bad in ("v1.2.3", "1.2", "01.2.3", "1.2.3-beta", "1.2.3\n2.3.4"):
+                Path(temp, "VERSION").write_text(bad)
+                with self.assertRaises(ValueError):
+                    configure.release_version()
+
     def test_invalid_settings(self):
         for section,key,value in [
             ("network","admin_subnets",["0.0.0.0/0"]),
@@ -78,6 +86,12 @@ class Deployment(unittest.TestCase):
                 self.assertNotIn("@@",f.read_text(),f.name)
             self.assertEqual(c,json.loads((out/"deployment.json").read_text()))
             js=(out/"Reclaim.user.js").read_text()
+            version = configure.release_version()
+            self.assertIn(f"// @version      {version}\n", js)
+            self.assertIn(f"const scriptVersion='{version}'", js)
+            self.assertIn(f'version="{version}"', (out/"app.py").read_text())
+            self.assertIn(f'RELEASE = "v{version}"', (out/"system_status.py").read_text())
+            self.assertIn(f'data["userscript_version"]="{version}"', (out/"weather_public.py").read_text())
             self.assertRegex((out/"system_status.py").read_text(),r'RELEASE = "v[0-9]+\.[0-9]+\.[0-9]+"')
             self.assertIn("system_status.py",(out/"install.sh").read_text())
             self.assertIn("https://10.66.0.7:9443/Reclaim.user.js",js)
