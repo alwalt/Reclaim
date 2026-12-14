@@ -139,7 +139,7 @@ if __name__=="__main__":
                 sys.exit("Could not open the default browser")
             sys.exit(0)
         if args.command=="weather":
-            import weather_client
+            from tools import weather_client
             weather_client.run(args, request)
             sys.exit(0)
         data=submit(args)

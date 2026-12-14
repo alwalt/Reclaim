@@ -2,11 +2,11 @@
 
 Reclaim turns empty ad slots into reading breaks. A Tampermonkey userscript places book highlights, vocabulary, history, Wikipedia excerpts, and weather cards alongside the article you’re reading.
 
-**[Try the offline demo](Test.html)** · [Browser controls](#browser-controls) · [Self-hosting](#self-hosting) · [Development](#development)
+**[Try the offline demo](demo/index.html)** · [Browser controls](#browser-controls) · [Self-hosting](#self-hosting) · [Development](#development)
 
 ## Try it in a minute
 
-1. Download the repository and open `Test.html` in a browser.
+1. Download the repository and open `demo/index.html` in a browser.
 2. Switch between **Empty slots** and **With Reclaim** to compare the layouts.
 3. Pick a card type or click **Next →**. Try the hourly and weekly weather views, then resize the window to see how the cards fit a narrow column.
 
@@ -20,7 +20,7 @@ If a blocker collapses every slot, you can enable **Restore collapsed ads** for 
 
 | Component | Role |
 | --- | --- |
-| [Userscript template](Reclaim.user.js.template) | Finds eligible slots, renders cards, and stores browser preferences. |
+| [Userscript template](browser/Reclaim.user.js.template) | Finds eligible slots, renders cards, and stores browser preferences. |
 | [Display service](server/weather_public.py) | Serves read-only snapshots of cards and weather to browsers. |
 | [Content jobs](server/) | Import Readwise highlights, collect daily learning cards, and refresh forecasts. |
 | [Dashboard](server/dashboard.html) | Manages shared schedules, batch sizes, and content distribution. |
@@ -161,25 +161,39 @@ The token is stored as a plaintext file with mode 600 in `.integrations/` beside
 - Browsers can cache learning cards and highlights for up to 48 hours.
 - Keep API keys, TLS private keys, personal exports, databases, and backups out of version control.
 
+## Repository layout
+
+Start with `install.sh` for a server install or [the offline demo](demo/index.html) for a preview. The installer builds a private bundle using `configure.py`. The second installer inside `server/` runs automatically from that bundle.
+
+| Directory | Contents |
+| --- | --- |
+| [browser](browser/) | Tampermonkey template. Install the generated copy from your dashboard. |
+| [demo](demo/) | Standalone sample page with fictional data. |
+| [server](server/) | Dashboard, API, content jobs and live preview. [systemd](server/systemd/) contains the Linux services, timers and file watchers. |
+| [tools](tools/) | Offline demo builder, weather preview helper and optional Readwise diagnostic. |
+| [tests](tests/) | Browser and Python tests. |
+
+The optional `reclaim.py` client and macOS dashboard launcher remain at the top level. Run `python3 -m tools.readwise_trial --check` from the project root for a Readwise and server connection check.
+
 ## Development
 
 Run the server tests from the repository root in a Python environment with the build requirements, FastAPI, Pydantic 2, and HTTPX installed.
 
 ```sh
-python3 -m unittest discover -s server
+PYTHONPATH=server python3 -m unittest discover -s tests/python
 ```
 
 The browser tests use Node.js and jsdom. With jsdom available, run the following from the same directory.
 
 ```sh
-node tests/browser.cjs
-node tests/sites.cjs
-node tests/settings.cjs
-node tests/login.cjs
-node tests/guide.cjs
+node tests/browser/browser.cjs
+node tests/browser/sites.cjs
+node tests/browser/settings.cjs
+node tests/browser/login.cjs
+node tests/browser/guide.cjs
 ```
 
-After changing a card renderer, run `python3 build_preview.py` to regenerate the offline demo.
+After changing a card renderer, run `python3 -m tools.build_preview` to regenerate the offline demo.
 
 ## Data sources
 

@@ -4,7 +4,7 @@ from pathlib import Path
 
 
 def preview(data):
-    script = Path(__file__).with_name("Reclaim.user.js.template").read_text()
+    script = (Path(__file__).resolve().parents[1]/"browser"/"Reclaim.user.js.template").read_text()
     render = script.split("// WEATHER VIEW START", 1)[1].split("// WEATHER VIEW END", 1)[0]
     payload = json.dumps(data, allow_nan=False).replace("<", "\\u003c")
     return """<!doctype html><html lang="en"><meta charset="utf-8">
@@ -36,7 +36,7 @@ layout.onchange=draw;draw();
 def run(args, request):
     data = request("/v1/weather", role="reader")
     if args.preview:
-        path = Path(__file__).resolve().with_name("Weather.html")
+        path = Path(__file__).resolve().parents[1]/"Weather.html"
         path.write_text(preview(data), encoding="utf-8")
         print(path)
     else:

@@ -1,7 +1,7 @@
 const {JSDOM, VirtualConsole}=require('jsdom');
 const assert=require('node:assert/strict'),fs=require('fs');
 const source=require('./fixture.cjs').script;
-const html=fs.readFileSync('Test.html','utf8');
+const html=fs.readFileSync('demo/index.html','utf8');
 const settings={'reading-cards-v1':{sources:{local:true},lines:'First\nSecond',weatherMode:'off',unit:'F',place:''}};
 function setup(markup,url='https://example.org/sample'){
  const w=new JSDOM(markup,{url,runScripts:'outside-only',virtualConsole:new VirtualConsole()}).window;

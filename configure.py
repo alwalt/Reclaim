@@ -93,7 +93,7 @@ def origins(c):
 
 def userscript(c):
     admin,display=origins(c)
-    text=(ROOT/"Reclaim.user.js.template").read_text()
+    text=(ROOT/"browser"/"Reclaim.user.js.template").read_text()
     vals={"CACHE_ID":hashlib.sha256(json.dumps(c,sort_keys=True).encode()).hexdigest()[:16],
           "ADMIN":admin,"DISPLAY":display,"HOST":c["server"]["address"]}
     if c["server"].get("http_port"):
@@ -115,8 +115,8 @@ def build(c,out):
           "ADDRESS":s["address"],"HOSTNAME":s["hostname"],"API_PORT":str(s["port"]),
           "DISPLAY_PORT":str(s["display_port"]),"DB":c["database"]["path"],
           "DATA_DIR":str(Path(c["database"]["path"]).parent)}
-    for f in src.iterdir():
-        if f.name.startswith("test_") or f.suffix not in {".py",".service",".timer",".path",".html",".sh"}:
+    for f in [*src.iterdir(), *(src/"systemd").iterdir()]:
+        if not f.is_file() or f.name.startswith("test_") or f.suffix not in {".py",".service",".timer",".path",".html",".sh"}:
             continue
         data=re.sub(r"@@([A-Z_]+)@@",lambda m:vals[m[1]],f.read_text())
         (out/f.name).write_text(data)

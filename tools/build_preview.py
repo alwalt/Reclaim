@@ -1,7 +1,7 @@
 """Build a self-contained demo with the actual userscript renderers and fictional samples."""
 from pathlib import Path
 
-root = Path(__file__).resolve().parent
+root = Path(__file__).resolve().parents[1]
 page = (root/"server/preview.html").read_text()
 from configure import userscript, load, EXAMPLE
 source = userscript(load(EXAMPLE))
@@ -48,4 +48,4 @@ document.querySelector('#empty').onclick=()=>draw(false);
 draw(true);
 </script></body></html>
 """
-(root/"Test.html").write_text(page)
+(root/"demo"/"index.html").write_text(page)

@@ -95,6 +95,6 @@ if __name__ == "__main__":
     except (KeyboardInterrupt, EOFError):
         sys.exit("Cancelled.")
     except ssl.SSLCertVerificationError:
-        sys.exit("Certificate verification failed. Run python3 readwise_trial.py --check to isolate the connection.")
+        sys.exit("Certificate verification failed. Run python3 -m tools.readwise_trial --check to isolate the connection.")
     except (OSError, ValueError, APIError, http.client.HTTPException, getpass.GetPassWarning) as exc:
         sys.exit(str(exc))
