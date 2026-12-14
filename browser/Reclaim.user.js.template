@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Reclaim
 // @namespace    local.reclaim
-// @version      0.13.3
+// @version      0.14.0
 // @description  Show Reclaim cards in empty ad slots on websites. Pause or change placement per site.
 // @match        https://*/*
 // @match        http://*/*
@@ -47,7 +47,30 @@ function switchMode(){
  restore=next;
  scan();
 }
-const selector='[data-testid="ad"],[data-testid="ad-slot"],[data-testid="ad-container"],[data-testid="ad-wrapper"],[data-testid="inline-ad"],[data-testid="inline-ad-wrapper"],[data-testid="top-ad"],[data-ad-slot],[id^="google_ads_iframe_"][id$="__container__"],div[id^="dfp-ad-"],div[id^="div-gpt-ad-"],[data-ad-unit],[data-ad-unit-id],[data-ad-client][data-ad-slot],div.ad-slot,div.ad-container,div.ad-wrapper,div.advertisement,div.ad-placeholder,div.ad-banner,div.advertising-slot,ins.adsbygoogle'+(location.origin===feedOrigin&&location.pathname==='/preview'?',div[data-reclaim-demo]':'');
+// ReclaimList is validated and bundled at installation. Match domain suffixes locally.
+const placementRules=@@PLACEMENT_RULES@@;
+const active=new Set(placementRules.generic),exceptions=new Set();
+for(let domain=site;domain.includes('.');domain=domain.slice(domain.indexOf('.')+1)){
+ for(const rule of placementRules.sites[domain]||[])active.add(rule);
+ for(const rule of placementRules.exceptions[domain]||[])exceptions.add(rule);
+}
+for(const rule of exceptions)active.delete(rule);
+const mounts=new Map();
+for(const rule of active){
+ // Only this direct-child form is supported. Avoid running :has() on every page mutation.
+ if(!rule.includes(':has('))continue;
+ active.delete(rule);
+ const [parent,child]=rule.slice(0,-1).split(':has(> ');
+ if(!active.has(parent))continue;
+ if(!mounts.has(parent))mounts.set(parent,[]);
+ mounts.get(parent).push(child);
+}
+if(location.origin===feedOrigin&&location.pathname==='/preview')active.add('div[data-reclaim-demo]');
+const selector=Array.from(active).join(',')||':not(*)';
+const observedAttributes=new Set(['style','hidden','class','id','aria-hidden','inert']);
+for(const rule of [...active,...Array.from(mounts.values()).flat()]){
+ for(const match of rule.matchAll(/\[([a-z0-9_-]+)/g))observedAttributes.add(match[1]);
+}
 const node=(type,into,text='')=>{const x=document.createElement(type);x.textContent=text;into.append(x);return x};
 const feedKey='reclaim-profiles-@@CACHE_ID@@';
 const weatherKey='weather-@@CACHE_ID@@';
@@ -357,13 +380,13 @@ function attach(slot,host,getCards=()=>cards){
 const protectedArea='[contenteditable],input,textarea,select,summary,label,[role="button"],[role="link"],[role="textbox"],[role="menu"],[role="toolbar"],nav,header,footer,aside[aria-label="Related"],figure,dialog,a,button,form,[role="dialog"],[role="navigation"]';
 const content='input,textarea,select,[contenteditable],button,a[href],h1,h2,video,form,[data-testid="article-body"]';
 let report=[];
-// Yahoo keeps a label and responsive CSS inside unfilled homepage ad slots.
-function yahooPlaceholder(slot,own){
- if(!['www.yahoo.com','yahoo.com'].includes(site)||!slot.matches('div.ad-container'))return false;
+// A scoped mount rule permits only a hidden empty div beside a plain ad label.
+function labeledPlaceholder(slot,own){
+ if(!mounts.size)return false;
  const parts=Array.from(slot.children).filter(el=>el!==own&&el.localName!=='style');
  if(parts.length!==2)return false;
  const [mount,label]=parts;
- return /^((top_center|top_right-1|mid_center_ntk)-frontpage|sda-LREC3-iframe)_\d+$/.test(mount.id)&&
+ return Array.from(mounts).some(([parent,children])=>slot.matches(parent)&&mount.matches(children.join(',')))&&
   mount.matches('div:empty')&&getComputedStyle(mount).display==='none'&&
   label.matches('div')&&!label.childElementCount&&label.textContent.trim()==='Advertisement'&&
   !getComputedStyle(label).backgroundImage?.includes('url(')&&
@@ -381,7 +404,7 @@ function placement(slot){
    return {reason:'Hidden or unsuitable reserved space'};
   const own=slots.get(slot)?.host;
   if(getComputedStyle(slot).backgroundImage?.includes('url('))return {reason:'Reserved space contains content'};
-  if(yahooPlaceholder(slot,own))return {anchor:slot,fit:true,yahoo:true};
+  if(labeledPlaceholder(slot,own))return {anchor:slot,fit:true,labeled:true};
   // Leave occupied slots alone, including ads or links added after initial placement.
   if(slot.textContent.trim()||
      Array.from(slot.children).some(el=>el!==own&&!el.matches('script,style,noscript')&&
@@ -457,19 +480,19 @@ function scanSlots(){
  for(const slot of markers)if(!watched.has(slot)){sizes?.observe(slot);watched.add(slot)}
  const planned=new Map(),anchors=new Set();
  for(const slot of markers){
-  const {anchor,depth,reason,fit=false,yahoo=false}=placement(slot);
+  const {anchor,depth,reason,fit=false,labeled=false}=placement(slot);
   if(reason||anchors.has(anchor)){report.push(reason||'Shared wrapper');continue}
   if(cfg.limit>0&&planned.size>=cfg.limit){report.push('Page limit reached');continue}
   startSources();
   if(!cards.length){report.push('No cards configured');continue}
-  anchors.add(anchor);planned.set(slot,{anchor,fit,yahoo});
+  anchors.add(anchor);planned.set(slot,{anchor,fit,labeled});
   report.push(fit?'Fitted to reserved space':depth?'Restored outside '+depth+' wrapper(s)':'Restored beside marker');
  }
  for(const [slot,item] of slots){
   const plan=planned.get(slot);
-  if(!plan||!item.host.isConnected||item.anchor!==plan.anchor||item.fit!==plan.fit)detach(slot,item);
+  if(!plan||!item.host.isConnected||item.anchor!==plan.anchor||item.fit!==plan.fit||item.labeled!==plan.labeled)detach(slot,item);
  }
- for(const [slot,{anchor,fit,yahoo}] of planned){
+ for(const [slot,{anchor,fit,labeled}] of planned){
   if(slots.has(slot))continue;
   const host=document.createElement('div');
   let position;
@@ -483,13 +506,13 @@ function scanSlots(){
    }
    host.setAttribute('data-fit','');
    host.style.cssText='position:absolute;inset:0;display:block;overflow:hidden;box-sizing:border-box;margin:0;padding:0;border:0';
-   if(yahoo)host.style.background='Canvas';
+   if(labeled)host.style.background='Canvas';
    slot.append(host);
   }else{
    host.style.cssText='display:block;max-width:728px;width:100%;margin:14px auto;clear:both;grid-column:1/-1';
    anchor.before(host);
   }
-  slots.set(slot,{...attach(slot,host),anchor,fit,position});
+  slots.set(slot,{...attach(slot,host),anchor,fit,labeled,position});
  }
 }
 let menuDialog=null, updateMenu=null;
@@ -510,7 +533,7 @@ function openMenu(){
  const dialog=node('dialog',root);menuDialog=dialog;dialog.setAttribute('aria-label','Reclaim');
  dialog.onclose=()=>{host.remove();if(menuDialog===dialog){menuDialog=null;updateMenu=null}};
  const top=node('div',dialog);top.className='top';
- node('h2',top,'Reclaim');node('small',top,'v0.13.3');
+ node('h2',top,'Reclaim');node('small',top,'v0.14.0');
  node('button',top,'Close').onclick=()=>dialog.close();
  if(paused){
   if(excluded()){
@@ -727,7 +750,7 @@ const observer=new MutationObserver(records=>{
   for(const child of r.addedNodes)if(child.nodeType===1&&(child.matches(selector)||child.querySelector(selector)))return schedule();
  }
 });
-if(!paused)observer.observe(document.body,{childList:true,subtree:true,attributes:true,characterData:true,attributeFilter:['style','hidden','class','id','data-testid','data-ad-slot','data-ad-unit','data-ad-unit-id','aria-hidden','inert','contenteditable']});
+if(!paused)observer.observe(document.body,{childList:true,subtree:true,attributes:true,characterData:true,attributeFilter:Array.from(observedAttributes)});
 window.addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(scan,350)});
 function checkFeed(){
  const old=GM_getValue(feedKey,null);

@@ -1,0 +1,34 @@
+# ReclaimList
+
+Reclaim uses a small subset of EasyList cosmetic filter syntax to find potential card placements. Keep your ad blocker enabled. Reclaim checks the page locally and skips occupied or protected spaces.
+
+| File | Example | Effect |
+| --- | --- | --- |
+| [generic.txt](generic.txt) | `##div.ad-slot` | Consider an empty div with this class on any site. |
+| [websites.txt](websites.txt) | `example.org##div[data-promo-space]` | Add a candidate on example.org and its subdomains. |
+| [exceptions.txt](exceptions.txt) | `news.example.org#@#div.ad-slot` | Cancel that exact selector on news.example.org and its subdomains. |
+
+Exceptions win regardless of order. A different selector may still match the same element. Use **Pause on this site** in Tampermonkey to disable all placements locally.
+
+## Supported syntax
+
+- Write one rule per line, up to 512 characters. Blank lines and lines starting with `!` are ignored.
+- Use one lowercase domain per scoped rule. Omit protocols, paths and wildcards.
+- Combine up to four class, ID or attribute selectors, optionally prefixed with `div`, `aside`, `section` or `ins`. Use simple ASCII names. Attribute tests support `data-*` presence or double-quoted values for `id`, `class` and `data-*` with `=`, `^=` or `$=`.
+- Skip selector lists, network filters, arbitrary CSS, scriptlets and executable actions. Full EasyList subscriptions are unsupported.
+
+## Labeled placeholders
+
+Yahoo keeps an empty, hidden ad mount next to a visible label. The following site rule identifies the mount inside an existing generic container.
+
+```text
+yahoo.com##div.ad-container:has(> div[id^="top_center-frontpage_"])
+```
+
+This exact direct-child ID-prefix pattern is the only supported form of `:has()`. Keep the spacing shown. The parent must already be in generic.txt. Reclaim checks for a hidden empty div followed by a plain div labeled “Advertisement”. Extra content, links and loaded frames prevent this placement. A matching exception can cancel the complete rule. Canceling the parent selector disables the associated mount checks too.
+
+## Distribution
+
+The installer validates all three files and embeds them in the generated userscript. Rule edits reach browsers after the server is rebuilt and Tampermonkey updates the script. There is no separate list download. Maintainers should bump both userscript version strings when shipping rule changes.
+
+See [Contributing](../CONTRIBUTING.md) for tests and reporting instructions.

@@ -1,0 +1,3 @@
+! Disable one exact selector on a domain and its subdomains.
+! Example only
+! example.org#@#div.ad-slot

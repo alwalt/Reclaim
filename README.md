@@ -95,6 +95,17 @@ Open **Tampermonkey → Reclaim** on a page where the script is enabled.
 
 Cycling is off by default. When enabled, it pauses for hidden tabs, off-screen cards, and cards you’re interacting with. The script only displays server-provided content. Older local notes and CSV entries remain on the device and are never uploaded or displayed.
 
+## ReclaimList
+
+[Placement rules](rules/README.md) use a small subset of EasyList cosmetic syntax. Reclaim bundles them with the userscript and checks them in the browser. Your server needs no extra service or settings. Keep your ad blocker enabled.
+
+| Tested placement | Coverage |
+| --- | --- |
+| Yahoo homepage | Desktop banner with an empty hidden ad mount and an Advertisement label. Tests cover late-loading ads and hidden variants. |
+| Common ad containers | Simulated empty, occupied and dynamically added slots. Individual websites may vary. |
+
+[Report a missed slot or contribute a rule](CONTRIBUTING.md). A website fix can often be a single line in [websites.txt](rules/websites.txt).
+
 ## Self-hosting
 
 ### Quick install on Debian 13
@@ -202,6 +213,7 @@ Start with `install.sh` for a server install or [the offline demo](demo/index.ht
 | Directory | Contents |
 | --- | --- |
 | [browser](browser/) | Tampermonkey template. Install the generated copy from your dashboard. |
+| [rules](rules/) | Generic selectors, site rules and exceptions for ReclaimList. |
 | [demo](demo/) | Standalone sample page with fictional data. |
 | [server](server/) | Dashboard, API, content jobs and live preview. [systemd](server/systemd/) contains the Linux services, timers and file watchers. |
 | [tools](tools/) | Offline demo builder, weather preview helper and optional Readwise diagnostic. |

@@ -69,8 +69,29 @@ function setup(markup,url='https://example.org/sample'){
  await new Promise(r=>setTimeout(r,400));
  assert(slot.querySelector('[data-fit]'));
  yahoo.w.close();
- const elsewhere=setup(banner);
+ const elsewhere=setup(banner,'https://notyahoo.com/');
  elsewhere.w.eval(source);assert(!elsewhere.d.querySelector('[data-fit]'));elsewhere.w.close();
+ // Exercise custom contributions without shipping test domains to users.
+ const custom=source.replace(/const placementRules=(.+);/,(_,json)=>{
+  const list=JSON.parse(json);
+  list.sites['example.net']=['div[data-promo-space]'];
+  list.exceptions['news.example.net']=['div.ad-slot'];
+  list.exceptions['disabled.yahoo.com']=list.sites['yahoo.com'];
+  return 'const placementRules='+JSON.stringify(list)+';';
+ });
+ const disabled=setup(banner,'https://disabled.yahoo.com/');
+ disabled.w.eval(custom);assert(!disabled.d.querySelector('[data-fit]'));disabled.w.close();
+ const markup='<div class="ad-slot"></div><div id="new"></div><div class="ad-banner"></div>';
+ const news=setup(markup,'https://m.news.example.net/');
+ news.w.eval(custom);
+ assert(!news.d.querySelector('.ad-slot [data-fit]'));
+ assert(news.d.querySelector('.ad-banner [data-fit]'));
+ news.d.querySelector('#new').setAttribute('data-promo-space','');
+ await new Promise(r=>setTimeout(r,400));
+ assert(news.d.querySelector('#new [data-fit]'));news.w.close();
+ const sibling=setup(markup,'https://sports.example.net/');
+ sibling.w.eval(custom);assert(sibling.d.querySelector('.ad-slot [data-fit]'));sibling.w.close();
+ console.log('PASS domain rules, inherited exceptions and new marker attributes');
  console.log('PASS Yahoo placeholder, hidden variants, late iframe, refill and domain isolation');
  console.log('PASS sample controls, dynamic placement, protected areas, per-host pause, no unnecessary requests, live fixture');
 })().catch(e=>{console.error(e);process.exit(1)});

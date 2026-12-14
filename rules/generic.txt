@@ -1,0 +1,23 @@
+! Empty ad containers on any site
+##[data-testid="ad"]
+##[data-testid="ad-slot"]
+##[data-testid="ad-container"]
+##[data-testid="ad-wrapper"]
+##[data-testid="inline-ad"]
+##[data-testid="inline-ad-wrapper"]
+##[data-testid="top-ad"]
+##[data-ad-slot]
+##[id^="google_ads_iframe_"][id$="__container__"]
+##div[id^="dfp-ad-"]
+##div[id^="div-gpt-ad-"]
+##[data-ad-unit]
+##[data-ad-unit-id]
+##[data-ad-client][data-ad-slot]
+##div.ad-slot
+##div.ad-container
+##div.ad-wrapper
+##div.advertisement
+##div.ad-placeholder
+##div.ad-banner
+##div.advertising-slot
+##ins.adsbygoogle
