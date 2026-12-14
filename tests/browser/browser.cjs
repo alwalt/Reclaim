@@ -32,7 +32,7 @@ function page(delay=false){
   if(removed&&id==='work')return req.onload({status:404,responseText:JSON.stringify({profiles:catalog.slice(0,1)})});
   const result={dashboard_port:dashboardPort,profile:id,profiles:catalog,policy:{weather:id==="all"&&sharedWeather},
    day:new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York'}).format(new Date()),
-   cards:(id==='work'?['word','history']:['word','wikipedia','history','highlight']).map(kind=>({kind,body:kind+' <b>sample</b>',title:'Title',by:'Author'}))
+   cards:(id==='work'?['word','history']:['word','wikipedia','history','highlight']).map(kind=>({kind,body:kind+' <b>sample</b>',title:kind==='word'?'serendipity':'Title',by:'Author'}))
   };
   deliver=()=>req.onload({status:200,responseText:JSON.stringify(result)});
   if(!delay)deliver();
@@ -47,7 +47,18 @@ p=page();assert.equal(requests,2);
 const article=p.roots.find(r=>r.querySelector('article')).querySelector('article');
 const seen=new Set();
 for(let i=0;i<5;i++){
- seen.add(article.querySelector('p').textContent);
+ const definition=article.querySelector('p'),heading=article.querySelector('h2');
+ seen.add(definition.textContent);
+ if(definition.textContent.startsWith('word ')){
+  assert.equal(heading.hidden,false);
+  assert.equal(heading.textContent,'serendipity');
+  assert.equal(heading.nextElementSibling,definition);
+  assert.equal(article.querySelector('footer').textContent,'Author');
+ }else{
+  assert(heading.hidden);
+  assert.equal(heading.textContent,'');
+  assert.equal(article.querySelector('footer').textContent,'Title · Author');
+ }
  assert(!article.querySelector('b'));article.querySelector('button').click();
 }
 assert.equal(seen.size,4);assert(!seen.has('Local text'));assert(seen.has('highlight <b>sample</b>'));
