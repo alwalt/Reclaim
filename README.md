@@ -2,7 +2,7 @@
 
 Reclaim turns empty ad slots into reading breaks. A Tampermonkey userscript places book highlights, vocabulary, history, Wikipedia excerpts, and weather cards alongside the article you’re reading.
 
-**[Try the offline demo](demo/index.html)** · [Integrations](#integrations) · [Browser controls](#browser-controls) · [Self-hosting](#self-hosting) · [Development](#development)
+**[Try the offline demo](demo/index.html)** · [Integrations](#integrations) · [Browser controls](#browser-controls) · [Proxmox LXC](#proxmox-lxc) · [Self-hosting](#self-hosting) · [Development](#development)
 
 ## Try it in a minute
 
@@ -131,6 +131,18 @@ Choose **Report website** to review a local preview. **Open GitHub draft** sends
 
 ## Self-hosting
 
+### Proxmox LXC
+
+Run Reclaim’s [standalone installer](proxmox/README.md) as root in your **Proxmox node shell** on an amd64 host with DHCP and a trusted private LAN. Review the [script](proxmox/reclaim-lxc.sh) before running it.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/alwalt/Reclaim/main/proxmox/reclaim-lxc.sh -o /root/reclaim-lxc.sh && bash /root/reclaim-lxc.sh
+```
+
+The installer confirms its plan before creating an unprivileged Debian 13 container with start on boot enabled. It verifies the latest release archive and runs the Debian installer inside the guest. Open the printed dashboard address and claim the administrator account immediately. Anyone on the allowed subnet can claim it first and read shared cards.
+
+For an existing guest, follow the [update instructions](proxmox/README.md#update-a-guest). Running the creation command again creates a separate container.
+
 ### Quick install on Debian 13
 
 Use a dedicated Debian 13 server or LXC with systemd and a stable private IPv4 address. Download the project directly on that server and run this from the project directory as an administrator (omit `sudo` as root).
@@ -246,6 +258,7 @@ Start with `install.sh` for a server install or [the offline demo](demo/index.ht
 | Directory | Contents |
 | --- | --- |
 | [browser](browser/) | Tampermonkey template. Install the generated copy from your dashboard. |
+| [proxmox](proxmox/) | Standalone LXC creation and release updates from a Proxmox node. |
 | [rules](rules/) | Generic selectors, site rules and exceptions for ReclaimList. |
 | [demo](demo/) | Standalone sample page with fictional data. |
 | [server](server/) | Dashboard, API, content jobs and live preview. [systemd](server/systemd/) contains the Linux services, timers and file watchers. |
