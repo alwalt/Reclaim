@@ -41,7 +41,7 @@ const excluded=()=> (cfg.exclusions||[]).some(name=>site===name||site.endsWith('
 const slots=new Map();
 const modeKey=site==='www.nytimes.com'?'reclaim-placement':'reclaim-placement:'+site;
 const modes=[['off','Off'],['fill','Fill existing spaces'],['restore','Restore hidden spaces']];
-const browserMode=()=>modes.some(([id])=>id===cfg.placement)?cfg.placement:'fill';
+const browserMode=()=>modes.some(([id])=>id===cfg.placement)?cfg.placement:'restore';
 function override(){
  if(GM_getValue(pauseKey,false))return 'off';
  const v=GM_getValue(modeKey,'default');
@@ -1139,7 +1139,7 @@ function openMenu(draft){
   input.value=String(current);return input;
  }
  const defaultPlacement=selectOption('Default placement','default-placement',modes,browserMode());
- node('p',display,'Site overrides take priority. Off leaves your ad blocker in control.');
+ node('p',display,'This applies to every site set to “Use browser default”. Choose a different setting under This site to make an exception.');
  const layout=selectOption('Weather layout','weather-layout',[['editorial','Editorial'],['compact','Compact']],cfg.layout||'editorial');
  const theme=selectOption('Card theme','theme',[['auto','Match system'],['light','Light'],['dark','Dark']],cfg.theme||'auto');
  const limit=selectOption('Maximum cards per page','limit',[[0,'Unlimited'],...[1,2,3,4,5,6,8,10,15,20].map(n=>[n,String(n)])],cfg.limit||0);
@@ -1166,7 +1166,7 @@ function openMenu(draft){
   mode.style.cssText='margin:12px 0;padding:14px;background:#eff5f1;border-radius:10px';
   node('strong',mode,site);
   const placement=selectOption('Placement on this site','site-placement',
-   [['default','Use browser default ('+browserMode()+')'],...modes],override(),mode);
+   [['default','Use browser default ('+modes.find(([id])=>id===browserMode())[1]+')'],...modes],override(),mode);
   placement.onchange=()=>{
    GM_setValue(modeKey,placement.value);GM_setValue(pauseKey,false);
    applyMode();renderSite();

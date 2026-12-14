@@ -18,7 +18,7 @@ The demo uses sample content and works offline without an extension, server, or 
 
 ## How it works
 
-Reclaim works alongside an ad blocker. It looks for recognizable ad markers and checks whether the space is empty. In the default **Fill** mode, a card needs a visible slot at least 220 × 80 pixels. Pages without a suitable space stay unchanged.
+Reclaim works alongside an ad blocker. It looks for recognizable ad markers and checks whether the space is empty. By default, **Restore** can add space where your blocker collapsed an ad. Choose **Fill** to use only visible slots at least 220 × 80 pixels.
 
 Choose **Display → Default placement** for this browser. Under **This site**, select **Use browser default** or set a hostname override. Changes apply across tabs. Excluded domains stay off.
 

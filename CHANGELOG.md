@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.19.1 · Restore by default
+
+### Changed
+
+- Browsers without a saved placement choice now use Restore hidden spaces. Saved browser choices and site exceptions still apply.
+- The site menu shows the full name of the browser default.
+
 ## v0.19.0 · Placement controls and EasyList
 
 ### Added

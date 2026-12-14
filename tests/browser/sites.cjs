@@ -75,6 +75,15 @@ async function redditFeed(){
  delete settings['pause:www.reddit.com'];
  delete settings[modeKey];
  const hidden=ad.replace('display:block','display:none');
+ const fresh=setup(feed(hidden),url);
+ const saved=settings['reading-cards-v1'];
+ settings['reading-cards-v1']={...saved};
+ delete settings['reading-cards-v1'].placement;
+ fresh.w.eval(source);
+ assert(fresh.d.querySelector(card));
+ fresh.w.close();
+ settings['reading-cards-v1']=saved;
+ assert.equal(saved.placement,'fill');
  const blocked=setup(feed(hidden.repeat(4)),url);
  const posts=[...blocked.d.querySelectorAll('shreddit-ad-post')];
  const before=posts.map(post=>post.outerHTML);
@@ -172,7 +181,10 @@ async function redditFeed(){
  assert.deepEqual(Object.keys(p.menus),['Reclaim']);p.menus.Reclaim();
  const menu=p.roots.find(r=>r.querySelector('dialog')).querySelector('dialog');
  const click=label=>Array.from(menu.querySelectorAll('button')).find(b=>b.textContent===label).click();
- click('This site');choose(menu,'restore');
+ click('This site');
+ assert.equal(menu.querySelector('#default-placement').value,'restore');
+ assert.equal(menu.querySelector('#site-placement').selectedOptions[0].textContent,'Use browser default (Restore hidden spaces)');
+ choose(menu,'restore');
  assert.equal(settings['reclaim-placement:example.org'],'restore');
  choose(menu,'off');assert.equal(menu.querySelector('#site-placement').value,'off');click('Close');
  assert.deepEqual(Object.keys(p.menus),['Reclaim']);p.w.close();
