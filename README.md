@@ -6,7 +6,7 @@ Reclaim turns ad space into reading breaks. Its Tampermonkey userscript fills em
 
 **[Try the offline demo](demo/index.html)** · [Integrations](#integrations) · [Browser controls](#browser-controls) · [Docker Compose](#docker-compose) · [Proxmox LXC](#proxmox-lxc) · [Self-hosting](#self-hosting) · [Development](#development)
 
-![A Readwise highlight from Michelle Obama’s Becoming in place of a sponsored post in Reddit’s dark mode feed](docs/screenshots/reddit-readwise.png)
+![A Readwise highlight from Seneca’s On the Shortness of Life in place of a sponsored post in Reddit’s dark mode feed](docs/screenshots/reddit-readwise.png)
 
 ## Try it in a minute
 
