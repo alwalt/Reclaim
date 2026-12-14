@@ -1,0 +1,136 @@
+// Exercise the actual distribution with mock Chrome messages and fake IndexedDB.
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const {JSDOM,VirtualConsole}=require('jsdom');
+global.indexedDB=require('fake-indexeddb').indexedDB;
+const path='dist/Reclaim/',file=name=>fs.readFileSync(path+name,'utf8');
+const manifest=JSON.parse(file('manifest.json'));
+const origin='chrome-extension://abcdefghijklmnopabcdefghijklmnop';
+const page=origin+'/options.html';
+function event(){return {addListener(fn){this.run=fn}}}
+const values={},changes=event(),events={onInstalled:event(),onStartup:event(),onMessage:event(),id:'reclaim',
+ getURL:name=>origin+'/'+name,getManifest:()=>manifest,openOptionsPage:async()=>{}};
+const storage={local:{get:async keys=>structuredClone(Object.fromEntries(keys.filter(k=>k in values).map(k=>[k,values[k]]))),
+ set:async data=>Object.assign(values,structuredClone(data))},onChanged:changes};
+global.chrome={runtime:events,storage,alarms:{onAlarm:event(),get:async()=>null,create:async()=>{}},action:{onClicked:event()}};
+function send(m,url=page){
+ return new Promise(resolve=>events.onMessage.run(m,{url,id:events.id},r=>resolve(structuredClone(r))));
+}
+async function ask(type,data={},url){
+ const r=await send({type,...data},url);assert(!r.error,r.error);return r.value;
+}
+const wait=async f=>{for(let i=0;i<150;i++){if(f())return;await new Promise(r=>setTimeout(r,8))}throw Error('Timed out')};
+function dom(html,url){
+ const errors=[],vc=new VirtualConsole();
+ vc.on('jsdomError',e=>{if(!e.message.includes('Could not parse CSS'))errors.push(e)});
+ const w=new JSDOM(html,{url,runScripts:'outside-only',virtualConsole:vc}).window;
+ const roots=[],attach=w.Element.prototype.attachShadow;
+ w.Element.prototype.attachShadow=function(opts){const r=attach.call(this,opts);roots.push(r);return r};
+ w.HTMLElement.prototype.getBoundingClientRect=function(){return {width:600,height:168,top:0,bottom:168}};
+ w.HTMLDialogElement.prototype.showModal=function(){this.open=true};
+ w.HTMLDialogElement.prototype.close=function(){this.open=false;this.onclose()};
+ const onMessage=event();
+ w.chrome={runtime:{...events,onMessage,sendMessage:m=>send(m,url)},storage:{...storage,onChanged:event()},permissions:{request:async()=>true}};
+ return {w,d:w.document,roots,onMessage,errors};
+}
+async function client(){
+ const env=dom('<main><div data-ad-slot></div><div data-ad-slot>Keep me</div></main>','https://example.org/');
+ const {w,d,roots,onMessage,errors}=env;
+ await w.eval(file('content.js'));
+ await wait(()=>d.querySelector('[data-fit]'));
+ assert.equal(d.querySelectorAll('[data-fit]').length,1);
+ assert.match(roots[0].textContent,/WORD OF THE DAY/);
+ onMessage.run({type:'open'},events,()=>{});
+ const dialog=roots.find(r=>r.querySelector('dialog')).querySelector('dialog');
+ assert(dialog.open);assert(!dialog.textContent.includes('Tampermonkey'));
+ Array.from(dialog.querySelectorAll("nav button")).find(b=>b.textContent==="This site").click();
+ const mode=dialog.querySelector('#site-placement');
+ mode.value='off';mode.onchange();assert.equal(d.querySelectorAll('[data-fit]').length,0);
+ dialog.querySelector('#reset-placement').click();assert.equal(d.querySelectorAll('[data-fit]').length,1);
+ await ask('status');assert.equal(errors.length,0);w.close();
+ const preview=dom(file('preview.html'),origin+'/preview.html');
+ await preview.w.eval(file('content.js'));
+ await wait(()=>preview.d.querySelectorAll('[data-fit]').length===3);
+ assert.match(preview.d.querySelector('#reclaim-preview-status').textContent,/3 of 3/);
+ preview.w.close();
+ const opt=dom(file('options.html'),page);
+ opt.w.eval(file('options.js'));
+ await wait(()=>!opt.d.querySelector('#save').disabled);
+ assert(!opt.d.querySelector('#starter').hidden);
+ assert(opt.d.querySelector('#connected').hidden);
+ opt.d.querySelector('#mix').value='weighted';opt.d.querySelector('#save').click();
+ await wait(()=>!opt.d.querySelector('#save').disabled);
+ assert.equal((await ask('status')).config.mix,'weighted');
+ assert.equal(opt.errors.length,0);opt.w.close();
+}
+async function test(){
+ let calls=0,offline=false,incremental=false;
+ global.fetch=async (url,opts)=>{
+  calls++;if(offline)throw Error('offline');
+  assert.equal(new URL(url).hostname,'readwise.io');
+  assert.equal(opts.headers.Authorization,'Token fake-example');
+  if(url.endsWith('auth/'))return new Response(null,{status:204});
+  const params=new URL(url).searchParams;
+  assert.equal(params.get('includeDeleted'),'true');
+  const n=Number(params.get('pageCursor')||0);
+  if(params.get('updatedAfter')){
+   incremental=true;
+   return Response.json({results:[{user_book_id:1,is_deleted:true}],nextPageCursor:null});
+  }
+  return Response.json({nextPageCursor:n===4?null:String(n+1),results:[{user_book_id:n,title:'Sample',author:'Test',
+   highlights:Array.from({length:5},(_,i)=>({id:n*5+i,text:'Sample '+(n*5+i)}))}]});
+ };
+ await import('../../dist/Reclaim/worker.js');
+ await events.onInstalled.run({reason:'install'});
+ assert.equal((await ask('feed')).rows.length,5);
+ assert.equal(calls,0);
+ await client();
+ assert.equal(calls,0);
+ assert((await send({type:'connect',token:'fake-example'},'https://example.org/')).error);
+ const first=await ask('connect',{token:'fake-example'});
+ assert(first.status.readwise.partial);assert.equal(first.status.readwise.count,20);
+ await chrome.alarms.onAlarm.run({name:'continue-import'});
+ const next=await ask('status');assert.equal(next.status.readwise.count,25);
+ assert(!JSON.stringify(next).includes('fake-example'));
+ const demo=dom(file('preview.html'),origin+'/preview.html');
+ await demo.w.eval(file('content.js'));
+ await wait(()=>demo.d.querySelectorAll('[data-fit]').length===3);
+ assert.match(demo.roots[0].textContent,/READWISE/);
+ Array.from(demo.roots[0].querySelectorAll('button')).find(b=>b.textContent.includes('Next')).click();
+ await ask('status');
+ assert.deepEqual((await ask('feed')).deck.seen,[]);
+ demo.w.close();
+ const batch=await ask('feed');
+ assert.equal(batch.rows.length,20);assert.equal(batch.deck.total,25);
+ assert(await ask('seen',{...batch.deck,index:0}));
+ await import('../../dist/Reclaim/worker.js?restart');
+ assert.deepEqual((await ask('feed')).deck.seen,[0]);
+ assert.equal(await ask('seen',{...batch.deck,index:0}),false);
+ for(let i=1;i<20;i++)assert(await ask('seen',{...batch.deck,index:i}));
+ assert.equal((await ask('feed')).rows.length,5);
+ let rejectFetch;
+ const original=global.fetch;
+ global.fetch=()=>new Promise((_,reject)=>{rejectFetch=reject});
+ const pending=ask('sync');
+ await wait(()=>rejectFetch);
+ const cached=ask('feed');
+ let delivered=false;
+ cached.then(()=>{delivered=true});
+ await wait(()=>delivered);
+ assert.equal((await cached).deck.page,1);
+ rejectFetch(Error('network unavailable'));await pending;
+ global.fetch=original;
+ offline=true;
+ const failed=await ask('sync');assert(failed.status.readwise.error);
+ assert.equal((await ask('feed')).deck.total,25);
+ offline=false;
+ await ask('sync');assert(incremental);assert.equal((await ask('feed')).deck.total,20);
+ assert.equal((await ask('disconnect')).status.readwise.count,0);
+ assert.equal((await ask('feed')).rows.length,5);
+ assert(!JSON.stringify(values).includes('fake-example'));
+ const providers=await import('../../dist/Reclaim/sources.js');
+ assert.equal(providers.parseWord('<span id="WOTD-rss-title">test</span><div id="WOTD-rss-description"><li>A <b>test</b>.</li></div>').body,'A test.');
+ const list=providers.parseList('[Adblock Plus 2.0]\n! Title: EasyList\n'+Array.from({length:60},(_,i)=>'##.ad-'+i).join('\n')+'\nexample.org#@#.ad-3\n##body\n##+js(x)');
+ assert.equal(list.count,59);
+ console.log('PASS packaged preview, placement controls, settings, storage isolation, incremental Readwise, resumable export, shuffle, offline fallback and disconnect');
+}
+test().catch(e=>{console.error(e);process.exit(1)});

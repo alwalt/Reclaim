@@ -1,5 +1,7 @@
 # Reclaim
 
+> **Standalone Chrome alpha** · [Install and test the extension](extension/README.md). It runs without a server or Tampermonkey. The instructions below cover the self-hosted edition.
+
 [![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?style=flat&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/alwalt)
 
 Reclaim turns ad space into reading breaks. Its Tampermonkey userscript fills empty ad slots and replaces sponsored posts in the Reddit feed with book highlights, vocabulary, history, Wikipedia excerpts, and weather cards.

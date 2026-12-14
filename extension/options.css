@@ -1,0 +1,28 @@
+*{box-sizing:border-box} [hidden]{display:none!important}
+:root{font:16px/1.5 system-ui,sans-serif;color:#183b33;background:#f6f5ee;accent-color:#245949}
+body{margin:0;padding-bottom:98px}
+.wrap{width:min(94%,1050px);margin:auto}
+header{background:#163e35;color:#fffcf1}
+header .wrap,footer .wrap,.intro,.brand,.row{display:flex;align-items:center;justify-content:space-between;gap:14px}
+header .wrap{height:78px} .brand{font:italic 32px Georgia;gap:9px}
+a{color:inherit;text-underline-offset:4px;font-weight:550;font-size:14px}
+.intro{margin:46px auto 25px}h1,h2{font:normal 58px/1.05 Georgia;margin:8px 0;letter-spacing:-.035em}
+h2{font-size:30px;margin:0 0 14px}.row h2{margin:0}
+p{font-size:15px;color:#526961;margin:10px 0 16px}
+small,#count{font-size:12px;letter-spacing:.14em;font-weight:700;color:#8f411b}
+.grid{display:grid;grid-template-columns:1.45fr 1fr;gap:22px}
+section{background:#fffef8;border:1px solid #c9d5cb;padding:26px;border-radius:14px;margin-bottom:22px}
+.accent{background:#1b473b;color:#fffbee}.accent p,.accent small{color:#daead9}.accent h2{font-size:35px;margin-top:16px}
+.callout{background:#e3eed9;padding:16px 24px}
+button,input,select{font:inherit;color:inherit;border:1px solid #91a89c;background:white;border-radius:8px;padding:10px 14px;min-width:0}
+input:not([type=checkbox]),select{width:100%}#unit{width:auto}
+button{background:#19473b;color:#fffefa;cursor:pointer;white-space:nowrap;border-color:transparent;font-weight:600}
+button:hover{filter:brightness(1.18)}button:disabled{opacity:.6;cursor:progress}
+.alt{background:#e5efe0;color:#153e31}.quiet{color:#8a3318;background:none}
+label{display:flex;align-items:center;gap:10px;margin:12px 0 6px;font-weight:550}
+input[type=checkbox]{margin:0;width:19px;height:19px}
+#learning div{border-top:1px solid #d9e1d9}#learning p{margin:3px 0 13px 29px;font-size:14px}
+#weights input{width:68px;margin-left:auto}#weights label{font-size:14px}
+#message:not(:empty){display:block;border-left:4px solid #bf6e39;padding:10px 15px;margin-bottom:20px;background:#fff4de}
+footer{position:fixed;bottom:0;width:100%;background:#fffef9;border-top:1px solid #c9d5cb;padding:14px 0}#saved{font-size:14px}
+@media(max-width:760px){.grid{display:block}.intro{display:block;margin:25px 0}h1{font-size:45px}.row,footer .wrap{flex-wrap:wrap}section{padding:20px}body{padding-bottom:150px}}

@@ -1,0 +1,102 @@
+const $=id=>document.getElementById(id);
+const labels={history:'On this day',wikipedia:'Random Wikipedia',word:'Word of the day'};
+const access={readwise:['readwise.io'],wikipedia:['en.wikipedia.org'],history:['en.wikipedia.org'],
+ word:['en.wiktionary.org'],weather:['api.open-meteo.com','air-quality-api.open-meteo.com'],
+ easylist:['easylist.to'],search:['geocoding-api.open-meteo.com']};
+const keys=Object.keys(access).filter(k=>k!=='search');
+function allow(kinds){
+ const origins=[...new Set(kinds.flatMap(k=>access[k]))].map(h=>'https://'+h+'/*');
+ return origins.length?chrome.permissions.request({origins}):Promise.resolve(true);
+}
+function el(tag,parent,text){
+ const child=document.createElement(tag);parent.append(child);
+ if(text)child.textContent=text;
+ return child;
+}
+for(const [k,v] of Object.entries(labels)){
+ const wrap=el('div',$('learning')),label=el('label',wrap),box=el('input',label);
+ box.id=k;box.type='checkbox';label.append(v);el('p',wrap).id=k+'Status';
+}
+for(const [k,v] of Object.entries({highlight:'Readwise',...labels,weather:'Weather'})){
+ const input=el('input',el('label',$('weights'),v));
+ input.type='number';input.min=1;input.max=10;input.id='weight-'+k;
+}
+let locationChoice=null,choices=[],dirty=false,busy=false;
+$('version').textContent=chrome.runtime.getManifest().version_name;
+function changed(){
+ dirty=true;$('saved').textContent='Unsaved changes';
+ $('weights').hidden=$('mix').value!=='weighted';
+}
+for(const field of document.querySelectorAll('input:not(#token,#city),select'))field.addEventListener('change',changed);
+function render({config,status,connected}){
+ $('connect').hidden=connected;$('connected').hidden=!connected;
+ $('count').textContent=status.readwise.count.toLocaleString()+' highlights';
+ $('starter').hidden=keys.some(k=>k!=='easylist'&&config[k]);
+ for(const k of keys){
+  const s=status[k],time=s.at?new Date(s.at).toLocaleString():'';
+  const stale=s.error?' · '+s.error+' · Will retry':'';
+  $(k+'Status').textContent=(config[k]?(s.partial?'Import in progress':time?'Updated '+time:'Waiting for data')+
+    (s.count>0&&k!=='weather'?' · '+s.count+' saved':'')+stale:'Off');
+  if(!dirty)$(k).checked=config[k];
+ }
+ if(!dirty){
+  locationChoice=config.location;
+  $('unit').value=config.location?.unit||'F';
+  $('place').textContent=locationChoice?.name||'No city selected';
+  $('mix').value=config.mix;$('weights').hidden=config.mix!=='weighted';
+  for(const [k,v] of Object.entries(config.weights))$('weight-'+k).value=v;
+ }
+ const errors=keys.filter(k=>config[k]&&status[k].error);
+ $('message').textContent=errors.length?'Could not update '+errors.join(', ')+'. Saved cards remain available. Check permissions or try again later.':'';
+}
+async function run(type,payload={},permissions=[]){
+ if(busy)return;
+ busy=true;
+ const granted=allow(permissions);
+ document.querySelectorAll('button,input,select').forEach(b=>b.disabled=true);
+ $('message').textContent='';$('saved').textContent=type==='status'?'Loading…':'Working…';
+ try{
+  if(!await granted)throw Error('Permission declined. No changes saved.');
+  const reply=await chrome.runtime.sendMessage({type,...payload});
+  if(reply.error)throw Error(reply.error);
+  if(type==='cities'){
+   choices=reply.value;$('places').replaceChildren();
+   $('results').hidden=!choices.length;
+   if(!choices.length)throw Error('No matching cities. Try a nearby city.');
+   choices.forEach((choice,i)=>el('option',$('places'),choice.name).value=i);
+   choose();
+  }else{
+   if(type==='save')dirty=false;
+   if(type==='disconnect'||type==='connect')$('readwise').checked=reply.value.config.readwise;
+   render(reply.value);
+  }
+  $('saved').textContent=dirty?'Unsaved changes':'Saved on this device';
+ }catch(error){
+  $('message').textContent=error.message;$('saved').textContent='Check your settings';
+ }finally{
+  busy=false;document.querySelectorAll('button,input,select').forEach(b=>b.disabled=false);
+ }
+}
+function choose(){
+ locationChoice=choices[Number($('places').value)];$('weather').checked=true;
+ $('place').textContent=locationChoice.name;changed();
+}
+$('places').onchange=choose;
+$('search').onsubmit=e=>{e.preventDefault();run('cities',{name:$('city').value.trim()},['search'])};
+$('connect').onsubmit=e=>{
+ e.preventDefault();const token=$('token').value;$('token').value='';
+ run('connect',{token},['readwise']);
+};
+$('disconnect').onclick=()=>{if(confirm('Remove the Readwise token and highlights only from this browser?'))run('disconnect')};
+$('shuffle').onclick=()=>run('shuffle');
+$('refresh').onclick=()=>run('sync');
+$('save').onclick=()=>{
+ const config=Object.fromEntries(keys.map(k=>[k,$(k).checked]));
+ if(config.weather&&!locationChoice){$('saved').textContent='Search for a city first.';return}
+ config.location=locationChoice?{...locationChoice,unit:$('unit').value}:null;
+ config.mix=$('mix').value;
+ config.weights=Object.fromEntries([...document.querySelectorAll('#weights input')].map(x=>[x.id.slice(7),Number(x.value)]));
+ run('save',{config},keys.filter(k=>config[k]));
+};
+chrome.storage.onChanged.addListener(changes=>{if(!busy&&changes.libraryRevision)run('status')});
+run('status');

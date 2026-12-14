@@ -1,0 +1,74 @@
+"""Assemble the independent MV3 distribution from reviewed local sources."""
+from pathlib import Path
+import hashlib
+import json
+import re
+import zipfile
+import shutil
+from PIL import Image, ImageDraw
+import configure
+
+root = configure.ROOT
+src = root/"extension"
+out = root/"dist"/"Reclaim"
+manifest = json.loads((src/"manifest.json").read_text())
+version = manifest["version"]
+
+
+def client():
+    template = (root/"browser/Reclaim.user.js.template").read_text()
+    blocks = dict(re.findall(r'^// @shared (\w+)\n(.*?)^// @end \1$', template, re.M | re.S))
+    text = (src/"client.js").read_text()
+    text = re.sub(r'^// @include (\w+)$', lambda m: blocks.pop(m[1]), text, flags=re.M)
+    assert not blocks
+    data = dict(VERSION=version, RULE_DOMAIN=json.dumps(configure._DOMAIN.pattern),
+                RULE_SELECTOR=json.dumps(configure._SELECTOR.pattern),
+                PLACEMENT_RULES=json.dumps(configure.placement_rules(root/"rules"),separators=(",",":")))
+    text = re.sub(r"@@([A-Z_]+)@@", lambda m:data[m[1]],text)
+    text = text.replace("GM_getValue","readPref").replace("GM_setValue","writePref")
+    text = text.replace("location.origin===feedOrigin&&location.pathname==='/preview'", "isPreview")
+    text = text.replace("location.pathname!=='/preview'||location.origin!==feedOrigin","!isPreview")
+    text = text.replace("Open Server → Test connection.","Open Library to check your sources.")
+    text = text.replace("Check your profile and choose Preview → Sync now.","Open Library and choose Refresh now.")
+    assert "GM_" not in text and "@@" not in text and "Tampermonkey" not in text
+    return text
+
+
+def icon(size):
+    # An open book, drawn at 4x the largest icon size.
+    im=Image.new("RGBA",(512,512))
+    pen=ImageDraw.Draw(im)
+    pen.rounded_rectangle((0,0,511,511),radius=124,fill="#173f35")
+    for points,color in [([(72,122),(208,150),(242,179),(242,399),(195,372),(72,345)],"#fff8e6"),
+                         ([(270,179),(304,150),(440,122),(440,345),(317,372),(270,399)],"#c9e5b0")]:
+        pen.polygon(points,fill=color)
+    pen.polygon([(343,102),(394,92),(394,235),(369,216),(343,247)],fill="#ec985e")
+    im.resize((size,size),Image.Resampling.LANCZOS).save(out/f"icon{size}.png")
+
+
+def build():
+    out.mkdir(parents=True,exist_ok=True)
+    for name in ["manifest.json","worker.js","sources.js","options.html","options.js","options.css"]:
+        shutil.copyfile(src/name,out/name)
+    shutil.copyfile(root/"LICENSE",out/"LICENSE")
+    (out/"content.js").write_text(client())
+    sample=(root/"server/preview.html").read_text().split("<footer>")[0]
+    (out/"preview.html").write_text(sample.replace("Missing cards? Check that Reclaim is enabled and uses this feed address.","Opening your library…")+
+        '<footer>Use Ctrl + Shift + Y for display preferences. <a href="options.html">Open library</a></footer>'
+        '</article></main><script src="content.js"></script></body></html>')
+    for size in manifest["icons"]:
+        icon(int(size))
+    archive=out.parent/f"Reclaim-Chrome-{version}.zip"
+    expected={"manifest.json","worker.js","sources.js","content.js","options.html","options.js","options.css",
+              "preview.html","LICENSE",*manifest["icons"].values()}
+    if {p.name for p in out.iterdir()}-expected-{".DS_Store","_metadata"}:
+        raise ValueError("Unexpected file in extension output directory")
+    with zipfile.ZipFile(archive,"w") as z:
+        for name in sorted(expected):
+            z.writestr(zipfile.ZipInfo(name),(out/name).read_bytes(),compress_type=zipfile.ZIP_DEFLATED)
+    archive.with_suffix(".sha256").write_text(hashlib.sha256(archive.read_bytes()).hexdigest()+"  "+archive.name+"\n")
+    print(out,archive,sep="\n")
+
+
+if __name__=="__main__":
+    build()

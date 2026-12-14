@@ -1,0 +1,47 @@
+{
+  "manifest_version": 3,
+  "name": "Reclaim",
+  "version": "0.99.1",
+  "version_name": "1.0.0 alpha 1",
+  "description": "Replace empty ad spaces with your own highlights, daily discoveries and local forecasts. Works alongside your ad blocker.",
+  "minimum_chrome_version": "120",
+  "permissions": [
+    "storage",
+    "alarms"
+  ],
+  "optional_host_permissions": [
+    "https://readwise.io/*",
+    "https://en.wikipedia.org/*",
+    "https://en.wiktionary.org/*",
+    "https://easylist.to/*",
+    "https://api.open-meteo.com/*",
+    "https://air-quality-api.open-meteo.com/*",
+    "https://geocoding-api.open-meteo.com/*"
+  ],
+  "background": {
+    "service_worker": "worker.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Reclaim · Open card controls"
+  },
+  "options_page": "options.html",
+  "icons": {
+    "16": "icon16.png",
+    "32": "icon32.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

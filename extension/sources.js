@@ -1,0 +1,119 @@
+// Provider responses are data. Never pass provider markup to the page.
+const finite = Number.isFinite;
+const now = () => Date.now();
+export const day = (d = new Date()) => [d.getFullYear(),d.getMonth()+1,d.getDate()].join('-');
+const dateName = d => d.toLocaleDateString('en-US',{month:'long',day:'numeric'});
+const clean = value => String(value ?? '').replace(/\s+/g,' ').trim();
+const wiki = (title,host='wikipedia') => 'https://en.'+host+'.org/wiki/'+encodeURIComponent(title.replaceAll(' ','_'));
+const credit = ' contributors · CC BY-SA 4.0';
+
+export async function request(url, headers={}, type='json'){
+ const r=await fetch(url,{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',
+   cache:'no-store',headers,signal:AbortSignal.timeout(20000)});
+ if(!r.ok)throw Error('HTTP '+r.status);
+ if(type==='auth')return r.status===204;
+ if(type==='text')return r.text();
+ return r.json();
+}
+function media(url,params={}){
+ return request(url+'?'+new URLSearchParams(params),{'Api-User-Agent':'Reclaim/1.0 (https://github.com/alwalt/Reclaim)'});
+}
+export async function historyCards(d=new Date()){
+ const suffix=[d.getMonth()+1,d.getDate()].map(v=>String(v).padStart(2,'0')).join('/');
+ const data=await media('https://en.wikipedia.org/api/rest_v1/feed/onthisday/events/'+suffix);
+ return shuffle(data.events.filter(e=>Number.isInteger(e.year)&&e.text&&e.text.length<=420)).slice(0,6)
+ .map(e=>({kind:'history',title:dateName(d)+' · '+(e.year>0?e.year:1-e.year+' BCE'),body:clean(e.text),
+   by:'Wikipedia'+credit,url:wiki(dateName(d))+'#Events'}));
+}
+export async function wikiCards(){
+ const data=await media('https://en.wikipedia.org/w/api.php',{action:'query',format:'json',formatversion:2,
+   generator:'random',grnnamespace:0,grnlimit:10,prop:'extracts',exlimit:10,explaintext:1,exintro:1,exchars:400});
+ return data.query.pages.filter(p=>p.title&&p.extract?.length>40).slice(0,6)
+  .map(p=>({kind:'wikipedia',body:clean(p.extract),title:p.title,by:'Wikipedia'+credit,url:wiki(p.title)}));
+}
+export function parseWord(markup){
+ const text=s=>clean(s.replace(/<[^>]*>/g,'').replace(/&(amp|nbsp|quot|lt|gt|apos|#\d+|#x[\da-f]+);/gi,(_,x)=>
+  x.startsWith('#')?String.fromCodePoint(Number(x.slice(1).replace(/^x/i,'0x'))):({amp:'&',nbsp:' ',quot:'"',lt:'<',gt:'>',apos:"'"})[x]));
+ const part=id=>markup.split('id="WOTD-rss-'+id+'"')[1]?.replace(/^[^>]*>/,'')||'';
+ const title=text(part('title').split('</span>')[0]);
+ const body=text(part('description').split(/<\/(?:li|td|div|ol)>/i)[0]);
+ if(title&&title.length<100&&body&&body.length<1500)return {kind:'word',title,body,by:'Wiktionary'+credit,url:wiki(title,'wiktionary')};
+}
+export async function vocabulary(d=new Date()){
+ for(const year of [d.getFullYear()+'/','']){
+  const r=await media('https://en.wiktionary.org/w/api.php',{action:'parse',format:'json',formatversion:2,
+   page:'Wiktionary:Word of the day/'+year+dateName(d),prop:'text'});
+  const card=parseWord(r.parse?.text||'');
+  if(card)return [card];
+ }
+ throw Error('Word unavailable');
+}
+export function shuffle(items){
+ for(let i=items.length-1;i>0;i--){
+  const j=Math.floor(Math.random()*(i+1));[items[i],items[j]]=[items[j],items[i]];
+ }
+ return items;
+}
+export async function cities(name){
+ const p=new URLSearchParams({name:name.slice(0,120),count:6,language:'en'});
+ const r=await request('https://geocoding-api.open-meteo.com/v1/search?'+p);
+ return (r.results||[]).map(c=>({name:[c.name,c.admin1,c.country_code].filter(Boolean).join(', '),lat:c.latitude,lon:c.longitude}));
+}
+export async function forecast({name,lat,lon,unit}){
+ if(!finite(lat)||!finite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)throw Error('Invalid coordinates');
+ const us=unit==='F';
+ const location={latitude:lat,longitude:lon,timezone:'auto',timeformat:'unixtime'};
+ const params=new URLSearchParams({...location,temperature_unit:us?'fahrenheit':'celsius',wind_speed_unit:us?'mph':'kmh',
+  current:'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m',
+  hourly:'temperature_2m,precipitation_probability,weather_code,uv_index',
+  daily:'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max'});
+ const [r,air]=await Promise.all([request('https://api.open-meteo.com/v1/forecast?'+params),
+  request('https://air-quality-api.open-meteo.com/v1/air-quality?'+new URLSearchParams({...location,current:'us_aqi'})).catch(()=>null)]);
+ const rows=obj=>obj.time.map((_,i)=>Object.fromEntries(Object.entries(obj).map(([k,v])=>[k,v[i]])));
+ if(!finite(r.current.temperature_2m))throw Error('Invalid weather');
+ new Intl.DateTimeFormat('en',{timeZone:r.timezone});
+ const fetched=Math.floor(now()/1000);
+ return {current:r.current,hours:rows(r.hourly).filter(h=>h.time<=r.current.time+21600&&h.time>r.current.time-3600),
+  days:rows(r.daily),location:name,timezone:r.timezone,air:air?.current,as_of:fetched,feeds:{forecast:{fetched}},unit,wind_unit:us?'mph':'km/h'};
+}
+export function parseList(raw){
+ if(raw.length>12000000||!raw.startsWith('[Adblock Plus')||!raw.slice(0,1000).includes('! Title: EasyList'))throw Error('Unknown list');
+ const groups=Object.create(null),rules=new Set(),lines=raw.split(/\r?\n/);
+ const excluded=new Set(lines.filter(l=>l.includes('#@#')).map(l=>l.split('#@#')[1]));
+ for(const line of lines){
+  const m=/^((?:[a-z0-9-]+\.)+[a-z]{2,}|)##([.#][a-zA-Z_][a-zA-Z0-9_-]{1,79})$/.exec(line);
+  if(!m||m[1].length>253||excluded.has(m[2])||rules.has(line))continue;
+  if(!/(^|[-_])(ad|ads|adunit|adslot|advertisement|advertising)([-_]|$)/i.test(m[2].slice(1)))continue;
+  (groups[m[1]]??=[]).push(m[2]);rules.add(line);
+ }
+ if(rules.size<50||rules.size>25000)throw Error('Unexpected list size');
+ return {groups,count:rules.size,version:now().toString(16).padStart(16,'0')};
+}
+export async function easylist(){return parseList(await request('https://easylist.to/easylist/easylist.txt',{},'text'))}
+
+const readwise='https://readwise.io/api/v2/';
+export const authorize=token=>request(readwise+'auth/',{Authorization:'Token '+token},'auth');
+export async function exportPage(token,since,cursor){
+ const p=new URLSearchParams({includeDeleted:'true'});
+ if(since)p.set('updatedAfter',since);
+ if(cursor)p.set('pageCursor',cursor);
+ const page=await request(readwise+'export/?'+p,{Authorization:'Token '+token});
+ if(!Array.isArray(page.results)||!Object.hasOwn(page,'nextPageCursor'))throw Error('Invalid export');
+ return page;
+}
+export function mergeBooks(cards,books){
+ for(const book of books){
+  const bookId=String(book.user_book_id);
+  if(book.is_deleted){
+   for(const [id,c] of cards)if(c.bookId===bookId)cards.delete(id);
+   continue;
+  }
+  for(const h of book.highlights||[]){
+   if(h.id==null)continue;
+   const id=String(h.id),body=clean(h.text);
+   if(h.is_deleted||h.is_discard||!body){cards.delete(id);continue}
+   cards.set(id,{bookId,kind:'highlight',body:body.slice(0,12000),title:clean(book.title).slice(0,512),by:clean(book.author).slice(0,512)});
+  }
+ }
+ return cards;
+}
