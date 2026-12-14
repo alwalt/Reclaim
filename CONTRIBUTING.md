@@ -20,6 +20,7 @@ python3 -m pip install -r requirements-build.txt
 npm install --no-save --package-lock=false --ignore-scripts jsdom@20.0.3
 python3 -m unittest discover -s tests/python -p test_rules.py
 node tests/browser/sites.cjs
+node tests/browser/shuffle.cjs
 ```
 
 The browser tests use a script generated from the example configuration and simulated pages. For a visual check, use a test installation, update the script from **Browser installation**, and reload the affected page. Confirm the card fits, navigation stays accessible, and live content remains visible.
@@ -29,6 +30,8 @@ See [Development](README.md#development) for the full test suite.
 ## Release process
 
 Set the next numeric version in [VERSION](VERSION) and add a matching first heading in CHANGELOG.md using the existing format. Treat that heading as planned until the tag is published. Never reuse a published version for changed code.
+
+Record user-visible changes under the upcoming release in CHANGELOG.md as they land. Group features under **Added**, behavior changes under **Changed**, and resolved bugs under **Fixed**. For fixes, describe the symptom, link the issue if available and include a regression test. Omit empty sections. Document migration steps under **Upgrade notes**. GitHub Actions copies the first release section into the public release notes and includes the changelog in both source archives.
 
 Pull requests run the server, browser, Proxmox and Compose checks. A passing push to main also publishes the edge image. To publish a stable build, tag the reviewed main commit with `v` followed by the contents of VERSION and push that tag. The workflow rejects mismatches before publication. It verifies both archives, pushes the versioned image, creates the GitHub release with checksums and then updates the latest image. Check both destinations after publication because the registry and GitHub Releases are separate services.
 

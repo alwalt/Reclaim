@@ -29,6 +29,11 @@ async function dashboard(){
  group.querySelector('[value=word]').click();
  set('schedule_timezone','Asia/Tokyo');set('mix','weighted');set('highlight_weight',45);
  assert(d.querySelector('#save').disabled);
+ set('selection','shuffle');
+ assert(form.elements.namedItem('batch').disabled&&form.elements.namedItem('rotation').disabled);
+ assert(d.querySelector('#estimate').textContent.includes('20 highlights'));
+ set('selection','batch');
+ assert(!form.elements.namedItem('batch').disabled);
  set('history_weight',15);set('batch',12);
  assert.equal(d.querySelector('#save').disabled,false);
  await form.onsubmit({preventDefault(){}});

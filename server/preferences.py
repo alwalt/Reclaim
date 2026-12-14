@@ -10,12 +10,12 @@ ZONE=ZoneInfo(runtime.LOCATION["timezone"])
 SCHEMA="""CREATE TABLE IF NOT EXISTS preferences(
  id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL, data TEXT NOT NULL);"""
 DEFAULTS=dict(schedule_timezone=ZONE.key, show_highlight=True, show_history=True, show_wikipedia=True, show_weather=runtime.WEATHER["enabled"],
-              batch=8, rotation=6, history=5, wikipedia=5, word=1,
+              selection="batch", batch=8, rotation=6, history=5, wikipedia=5, word=1,
               readwise_hour=4, readwise_interval=24, daily_hour=0,
               forecast=30, air=60, week=180, publish=10,
               mix="interleave", highlight_weight=40, history_weight=20,
               wikipedia_weight=15, word_weight=15, weather_weight=10)
-CHOICES=dict(rotation=[1,2,3,4,6,8,12,24], readwise_interval=[6,12,24],
+CHOICES=dict(selection=["batch","shuffle"], rotation=[1,2,3,4,6,8,12,24], readwise_interval=[6,12,24],
              forecast=[15,30,60,120], air=[30,60,120,180,360],
              week=[60,120,180,360,720], publish=[5,10,15,30,60],
              mix=["interleave","weighted"],word=[0,1])

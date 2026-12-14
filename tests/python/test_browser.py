@@ -32,6 +32,42 @@ class DisplayTests(unittest.TestCase):
             self.assertEqual(set(first[0]),{'kind','body','title','by'})
             self.assertEqual(db.total_changes,writes)
 
+    @patch.dict(browser.runtime.SOURCES,highlight=True)
+    def test_shuffle_projection(self):
+        with sqlite3.connect(':memory:') as db, TemporaryDirectory() as directory:
+            db.row_factory=sqlite3.Row
+            db.executescript(app.SCHEMA+daily.SCHEMA+browser.preferences.SCHEMA)
+            db.execute("INSERT INTO preferences VALUES (1,1,?)",(json.dumps({"selection":"shuffle"}),))
+            for i in range(44):
+                db.execute("""INSERT INTO cards(identity,source,external_id,kind,body,byline,title,answer,active)
+                    VALUES(?,?,?,?,?,?,?,?,?)""",(str(i),'manual' if i==43 else 'readwise','private',
+                    'highlight',str(i),'Author','Book','private',i!=42))
+            path=Path(directory)/'cards.json'
+            path.write_text(json.dumps(browser.snapshot(db,int(time.time()))))
+            with patch.object(public,'DISPLAY',path), patch.object(public,'allowed',return_value=True), TestClient(public.app) as client:
+                def fetch(**params):
+                    r=client.get('/cards',params=params)
+                    self.assertEqual(r.status_code,200)
+                    self.assertNotIn('_deck',r.text)
+                    self.assertNotIn('private',r.text)
+                    return r.json()
+                self.assertEqual(len(fetch()['cards']),8)
+                first=fetch(page=0)
+                library=first['shuffle']['library']
+                self.assertEqual(first['shuffle']['total'],42)
+                rows=[fetch(page=n,library=library)['cards'] for n in range(3)]
+                self.assertEqual([len(group) for group in rows],[20,20,2])
+                self.assertEqual({c['body'] for group in rows for c in group},{str(i) for i in range(42)})
+                self.assertNotEqual(first['cards'],fetch(page=0,cycle=1)['cards'])
+                self.assertEqual(fetch(page=1,library='obsolete')['cards'],first['cards'])
+                self.assertEqual(fetch(page=0,profile='work')['cards'],[])
+                self.assertEqual(fetch(page=0,highlights=False)['cards'],[])
+                self.assertEqual(fetch(page=0),first)
+                self.assertEqual(client.get('/cards?page=0&known='+first['version']).status_code,204)
+                self.assertEqual(client.get('/cards?page=-2').status_code,400)
+                db.execute("UPDATE preferences SET data='{}'")
+                self.assertNotIn('_deck',browser.snapshot(db,int(time.time())))
+
     def test_profile_filter(self):
         with TemporaryDirectory() as directory:
             path=Path(directory)/"cards.json"

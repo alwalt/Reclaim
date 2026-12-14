@@ -445,6 +445,7 @@ function profileValues(){
 function build(){
  inputs.schedule_timezone=$('#scheduleZone');
  for(const zone of ['UTC',...(Intl.supportedValuesOf?.('timeZone')||[])])node($('#zones'),'option',zone).value=zone;
+ field('batch','selection','Readwise selection',v=>v==='shuffle'?'Shuffle full library':'Scheduled batches');
  field('batch','batch','Quotes per batch',String,1,50);
  field('batch','rotation','Rotate quotes every',hours);
  field('batch','history','History events',String,0,10);
@@ -462,14 +463,17 @@ function build(){
  field('schedule','daily_hour','New learning day',time);
  for(const [k,label] of [['forecast','Current & hourly weather'],['air','Air quality'],['week','Seven-day outlook'],['publish','Publish card snapshot']])field('schedule',k,label,mins);
 }
-function values(){return Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.type==='checkbox'?(k==='word'?Number(v.checked):v.checked):k==='mix'||k==='schedule_timezone'?v.value.trim():Number(v.value)]))}
+function values(){return Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.type==='checkbox'?(k==='word'?Number(v.checked):v.checked):k==='mix'||k==='selection'||k==='schedule_timezone'?v.value.trim():Number(v.value)]))}
 function update(){
  const v=values(),weighted=v.mix==='weighted';
  $('#weighted').hidden=!weighted;$('#hint').hidden=weighted;
- inputs.batch.disabled=inputs.rotation.disabled=!v.show_highlight;
+ inputs.selection.disabled=!v.show_highlight;
+ inputs.batch.disabled=inputs.rotation.disabled=!v.show_highlight||v.selection==='shuffle';
  inputs.history.disabled=!v.show_history;inputs.wikipedia.disabled=!v.show_wikipedia;
  for(const k of ['forecast','air','week'])inputs[k].disabled=!v.show_weather;
- $('#estimate').textContent=!v.show_highlight?'Readwise cards are hidden.':(v.batch*24/v.rotation)+' quote slots per day across all devices.';
+ $('#estimate').textContent=!v.show_highlight?'Readwise cards are hidden.':v.selection==='shuffle'?
+ 'Browsers request 20 highlights at a time. Anyone with feed access can page through all active highlights. Each browser tracks its own progress after 3 seconds at 50% visibility or Next.':
+ (v.batch*24/v.rotation)+' quote slots per day across all devices.';
  $('#meter').replaceChildren();
  let sum=0;
  sources.forEach((k,i)=>{const w=v[k+'_weight'];sum+=w;const bar=node($('#meter'),'span');bar.style.width=w+'%';bar.style.background=colors[i]});

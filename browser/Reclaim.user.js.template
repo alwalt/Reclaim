@@ -143,13 +143,36 @@ function cached(){
  }
  return x;
 }
+// Progress stays in this Tampermonkey profile. Only request the next page, never report views.
+const progressKey=()=>feedKey+'-shuffle-'+feedOrigin;
+const progress=()=>GM_getValue(progressKey(),{page:0,cycle:0,library:'',seen:[]});
+const samePage=(a,b)=>a&&b&&a.page===b.page&&a.cycle===b.cycle&&a.library===b.library;
+function consumed(card){
+ if(!card?.deck)return false;
+ const p=progress();
+ return !samePage(card.deck,p)||p.seen.includes(card.index);
+}
+function markSeen(card){
+ if(!card?.deck||card.origin!==feedOrigin||paused)return;
+ const p=progress();
+ if(!samePage(card.deck,p)||p.seen.includes(card.index))return;
+ p.seen.push(card.index);
+ if(p.seen.length>=Math.min(20,card.deck.total-p.page*20)){
+  p.seen=[];p.page++;
+  if(p.page*20>=card.deck.total){p.page=0;p.cycle=(p.cycle+1)%2147483648}
+ }
+ GM_setValue(progressKey(),p);
+}
 function syncFeed(force=false){
  const cache=cached();
  if(paused||loadingFeed)return;
- if(!force&&(Date.now()<retryAfter||(cache&&Date.now()-cache.at<300000)))return;
+ const cursor=progress();
+ const refill=cache?.deck&&!samePage(cache.deck,cursor);
+ if(!force&&(Date.now()<retryAfter||(!refill&&cache&&Date.now()-cache.at<300000)))return;
  loadingFeed=true;
  const profile=activeProfile,request=generation;
- const params=new URLSearchParams();
+ const params=new URLSearchParams({page:cursor.page,cycle:cursor.cycle});
+ if(cursor.library)params.set('library',cursor.library);
  if(profile!=='all')params.set('profile',profile);
  if(!force&&cache?.version)params.set('known',cache.version);
  const known=params.has('known');
@@ -157,6 +180,7 @@ function syncFeed(force=false){
   if(request!==generation||profile!==GM_getValue(profileKey,'all'))return;
   loadingFeed=false;
   if(paused)return;
+  if(!samePage(cursor,progress())){syncFeed(true);return}
   if(s===204&&known){
    const current=cached();
    if(current?.version===cache.version)GM_setValue(feedKey,{...current,at:Date.now()});
@@ -174,7 +198,14 @@ function syncFeed(force=false){
    const rows=v.cards.slice(0,71).filter(c=>c&&Object.hasOwn(labels,c.kind)&&typeof c.body==='string'&&
     typeof c.title==='string'&&typeof c.by==='string')
     .map(c=>({kind:c.kind,body:c.body,title:c.title,by:c.by,url:typeof c.url==='string'?c.url:null}));
-   GM_setValue(feedKey,{profile,at:Date.now(),origin:feedOrigin,dashboardPort:v.dashboard_port,scriptVersion:v.userscript_version,version:v.version,policy:v.policy,day:v.day,rows});
+   const deck=v.shuffle;
+   if(deck&&typeof deck.library==='string'&&/^[a-f0-9]{16}$/.test(deck.library)&&
+      Number.isSafeInteger(deck.page)&&deck.page>=0&&Number.isSafeInteger(deck.total)&&
+      deck.total>deck.page*20&&deck.cycle===cursor.cycle&&
+      rows.filter(c=>c.kind==='highlight').length===Math.min(20,deck.total-deck.page*20)){
+    if(!samePage(deck,cursor))GM_setValue(progressKey(),{...deck,seen:[]});
+   }else if(deck){feedMessage='Invalid shuffle page.';return}
+   GM_setValue(feedKey,{profile,deck,at:Date.now(),origin:feedOrigin,dashboardPort:v.dashboard_port,scriptVersion:v.userscript_version,version:v.version,policy:v.policy,day:v.day,rows});
    feedMessage='';retryAfter=0;
    applyWeatherPolicy();
   }else{retryAfter=Date.now()+300000;feedMessage='Server unavailable.'}
@@ -190,7 +221,8 @@ function mix(){
  const cache=cached();
  const groups=[];
  for(const kind of Object.keys(labels)){
-  const group=(cache?.rows||[]).filter(c=>c.kind===kind).map(c=>({
+  const group=(cache?.rows||[]).filter(c=>c.kind===kind).map((c,index)=>({
+   ...(kind==='highlight'&&cache.deck?{deck:cache.deck,index,origin:feedOrigin}:{}),
    kind,label:labels[kind],body:c.body,
    word:kind==='word'?c.title:'',
    by:kind==='word'?c.by:[c.title,c.by].filter(Boolean).join(' \u00b7 '),
@@ -345,8 +377,10 @@ function distribute(items,policy){
  }
  return result;
 }
+let shufflePool=[];
 function readCards(){
  const mixed=mix();
+ shufflePool=mixed.filter(c=>c.deck);
  if(weather&&weatherEnabled())mixed.unshift({forecast:weather});
  return distribute(mixed,cached()?.policy);
 }
@@ -354,6 +388,35 @@ let cards=readCards(), offset=Math.floor(Math.random()*Math.max(1,cards.length))
 function refresh(){const wasEmpty=!cards.length;cards=readCards();if(wasEmpty&&cards.length)offset=Math.floor(Math.random()*cards.length); for(const item of slots.values())item.draw();scan();updateMenu?.()}
 function getWeather(){
  if(!paused&&!pending&&weatherEnabled())serverWeather();
+}
+// A single observer tracks placed highlights only. Previews never consume a quote.
+const reading=new Map();
+function timeReading(host,entry){
+ clearTimeout(entry.timer);
+ if(!entry.visible||document.hidden||!document.hasFocus()||menuDialog?.open||stopInspector||consumed(entry.card))return;
+ entry.timer=setTimeout(()=>{
+  if(host.isConnected&&entry.visible&&!document.hidden&&document.hasFocus()&&!menuDialog?.open&&!stopInspector)
+   markSeen(entry.card);
+ },3000);
+}
+const visibility=typeof IntersectionObserver==='function'?new IntersectionObserver(changes=>{
+ for(const change of changes){
+  const entry=reading.get(change.target);
+  if(!entry)continue;
+  entry.visible=change.isIntersecting&&change.intersectionRatio>=0.5;
+  timeReading(change.target,entry);
+ }
+},{threshold:[0,0.5]}):null;
+function restartReading(){for(const [host,entry] of reading)timeReading(host,entry)}
+document.addEventListener('visibilitychange',restartReading);
+window.addEventListener('focus',restartReading);
+window.addEventListener('blur',()=>{for(const entry of reading.values())clearTimeout(entry.timer)});
+function trackReading(host,card){
+ const old=reading.get(host);
+ if(old?.card===card)return;
+ if(old){clearTimeout(old.timer);visibility?.unobserve(host);reading.delete(host)}
+ if(!card?.deck||!visibility)return;
+ reading.set(host,{card,visible:false});visibility.observe(host);
 }
 function attach(slot,host,getCards=()=>cards){
  const root=host.attachShadow({mode:'closed'});
@@ -379,15 +442,27 @@ function attach(slot,host,getCards=()=>cards){
  node('style',root,':host([data-fit]) .forecast{height:100%;overflow:auto} .forecast{max-height:370px;overflow:auto}');
  const holder=node('div',root);holder.className='forecast';
  const box=node('article',root),header=node('header',box),title=node('span',header),next=node('button',header,'Next \u2192'),word=node('h2',box),text=node('p',box),by=node('footer',box);
- let index=serial++ + offset;
+ let index=serial++ + offset,shown;
  function draw(){
   const cards=getCards();
-  const multiple=cards.some(item=>item!==cards[0]);
+  const multiple=cards.some(item=>item!==cards[0])||!!cards[0]?.deck;
   const dark=cfg.theme==='dark',fixed=dark||cfg.theme==='light';
   box.style.background=fixed?(dark?'#1d2b29':'#f6f4ed'):'';
   box.style.color=fixed?(dark?'#fffaf1':'#193a35'):'';
   header.style.color=by.style.color=fixed?(dark?'#afd7c6':'#38675b'):'';
-  const card=cards[index%cards.length];host.hidden=!card;
+  let card=cards[index%cards.length];
+  if(slot&&card?.deck){
+   // Weighted mixes may contain several copies of a single highlight.
+   const p=progress();
+   const available=shufflePool.filter(c=>samePage(c.deck,p)&&!p.seen.includes(c.index));
+   const busy=new Set(Array.from(reading.entries()).filter(([h])=>h!==host).map(([,e])=>e.card.index));
+   if(!available.includes(card)||busy.has(card.index)){
+    card=available.find(c=>!busy.has(c.index))||available[0]||cards.find(c=>!c.deck);
+   }
+  }
+  shown=card;
+  if(slot)trackReading(host,card);
+  host.hidden=!card;
   holder.replaceChildren();holder.hidden=!card?.forecast;
   box.hidden=!card||!!card.forecast;
   if(!card)return;
@@ -408,12 +483,16 @@ function attach(slot,host,getCards=()=>cards){
   }
  }
  }
- function advance(){
+ function advance(manual=true){
+  if(slot&&manual)markSeen(shown);
+  if(slot&&shufflePool.length&&!samePage(shufflePool[0].deck,progress())){
+   syncFeed();return;
+  }
   const items=getCards(),current=items[index%items.length];
   for(let n=0;n<items.length&&items[index%items.length]===current;n++)index++;
   draw();
  }
- next.onclick=advance;draw();return {host,draw,advance:()=>{index++;draw()}};
+ next.onclick=advance;draw();return {host,draw,advance:()=>advance(false)};
 }
 const protectedArea='[contenteditable],input,textarea,select,summary,label,[role="button"],[role="link"],[role="textbox"],[role="menu"],[role="toolbar"],nav,header,footer,aside[aria-label="Related"],figure,dialog,a,button,form,[role="dialog"],[role="navigation"]';
 const content='input,textarea,select,[contenteditable],button,a[href],h1,h2,video,form,[data-testid="article-body"]';
@@ -518,6 +597,7 @@ function placement(slot){
  return {reason:'No visible wrapper at least 220px wide'};
 }
 function detach(slot,item){
+ trackReading(item.host,null);
  item.host.remove();
  if(item.sponsored&&slot.style.display==='none'&&slot.style.getPropertyPriority('display')==='important'){
   slot.style.setProperty('display',item.display.value,item.display.priority);
@@ -554,6 +634,9 @@ function scanSlots(){
   if(cfg.limit>0&&planned.size>=cfg.limit){report.push('Page limit reached');continue}
   startSources();
   if(!cards.length){report.push('No cards configured');continue}
+  if(!slots.has(slot)&&cards.every(c=>c.deck)&&shufflePool.length&&!samePage(shufflePool[0].deck,progress())){
+   report.push('Waiting for the next shuffle page');continue;
+  }
   anchors.add(anchor);planned.set(slot,{anchor,fit,labeled,sponsored});
   report.push(sponsored?'Sponsored content replacement':fit?'Fitted to reserved space':depth?'Restored outside '+depth+' wrapper(s)':'Restored beside marker');
  }
@@ -763,7 +846,7 @@ function startInspector(){
  function stop(){
   document.removeEventListener('keydown',escape,true);
   window.removeEventListener('pagehide',stop);
-  host.remove();stopInspector=null;
+  host.remove();stopInspector=null;restartReading();
  }
  function escape(e){
   if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();stop()}
@@ -812,7 +895,7 @@ function startInspector(){
   window.open(url.href,'_blank','noopener,noreferrer');
  };
  copyRule.onclick=()=>copy(selection.line);copyInfo.onclick=()=>copy(selection.info);
- again.onclick=reset;exit.onclick=stop;stopInspector=stop;
+ again.onclick=reset;exit.onclick=stop;stopInspector=stop;restartReading();
  screen.onpointermove=e=>pick(e,false);
  screen.onclick=e=>{e.preventDefault();e.stopPropagation();pick(e,true)};
  screen.onpointerdown=e=>e.stopPropagation();
@@ -837,7 +920,7 @@ function openMenu(draft){
  [hidden]{display:none!important}details{margin:10px 0}summary{cursor:pointer}
  output{display:block;margin:8px 0;color:#764210}input{width:100%}p{margin:8px 0}`);
  const dialog=node('dialog',root);menuDialog=dialog;dialog.setAttribute('aria-label','Reclaim');
- dialog.onclose=()=>{host.remove();if(menuDialog===dialog){menuDialog=null;updateMenu=null}};
+ dialog.onclose=()=>{host.remove();if(menuDialog===dialog){menuDialog=null;updateMenu=null;restartReading()}};
  const top=node('div',dialog);top.className='top';
  node('h2',top,'Reclaim');node('small',top,'v'+scriptVersion);
  const offered=cached()?.scriptVersion;
@@ -944,6 +1027,14 @@ function openMenu(draft){
  const info=node('p',home);
  const sync=node('button',home,'Sync now');
  sync.onclick=()=>{syncFeed(true);getWeather();updateMenu?.()};
+ const progressInfo=node('p',home);
+ const reshuffle=node('button',home,'Reshuffle highlights');
+ reshuffle.onclick=()=>{
+  const p=progress();
+  if(!confirm('Start a new shuffle for this browser? Previously seen highlights can appear again.'))return;
+  GM_setValue(progressKey(),{...p,page:0,seen:[],cycle:(p.cycle+1)%2147483648});
+  syncFeed(true);
+ };
  const manage=node('button',home,'Placement on '+site);
  manage.onclick=()=>select(sitePage);
  const profileLabel=node('label',editor,'Profile for this browser');profileLabel.htmlFor='profile';
@@ -1015,6 +1106,12 @@ function openMenu(draft){
    picker.value=activeProfile;
   }
   const feed=cached();
+  progressInfo.hidden=reshuffle.hidden=!feed?.deck;
+  reshuffle.disabled=loadingFeed;
+  if(feed?.deck){
+   const p=progress(),seen=p.page*20+p.seen.length;
+   progressInfo.textContent='Shuffle · '+seen+' of '+feed.deck.total+' highlights seen in this browser';
+  }
   const counts=Object.entries({highlight:'Readwise',history:'History',wikipedia:'Wikipedia',word:'Vocabulary'})
    .map(([kind,label])=>[label,feed?.rows.filter(c=>c.kind===kind).length||0])
    .filter(([,count])=>count).map(([label,count])=>label+' ('+count+')');
@@ -1029,7 +1126,7 @@ function openMenu(draft){
   card.draw();
   if(!sitePage.hidden)renderSite();
  };
- select(draft?personal:home);updateMenu();dialog.showModal();
+ select(draft?personal:home);updateMenu();dialog.showModal();restartReading();
 }
 GM_registerMenuCommand('Reclaim',()=>openMenu());
 let cycleTimer;
@@ -1037,8 +1134,10 @@ function configureCycle(){
  clearInterval(cycleTimer);
  if(paused||![30,60,120].includes(cfg.cycle))return;
  cycleTimer=setInterval(()=>{
-  if(document.hidden||menuDialog?.open||stopInspector||cards.length<2)return;
+  if(document.hidden||menuDialog?.open||stopInspector||(cards.length<2&&!cards[0]?.deck))return;
+  if(shufflePool.length&&!samePage(shufflePool[0].deck,progress())){syncFeed();return}
   for(const {host,advance} of slots.values()){
+   if(reading.has(host)&&(!reading.get(host).visible||!document.hasFocus()))continue;
    const r=host.getBoundingClientRect();
    if(r.bottom<=0||r.top>=innerHeight||host.matches(':hover,:focus-within'))continue;
    advance();

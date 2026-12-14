@@ -60,6 +60,12 @@ The Reclaim server fetches content for all connected browsers. Select **Integrat
 
 By default, Reclaim selects eight highlights from the local library every six hours. Rotating the selection does not contact Readwise.
 
+For more variety, choose **Dashboard → Quotes & learning → Readwise selection → Shuffle full library** and save. Use a current userscript. Each browser requests up to 20 highlights at a time from the local server. The next page becomes available when all highlights on the current page have been seen. Import timing stays independent.
+
+A placed highlight counts after three continuous seconds at least 50% in view with the tab focused, or when you click **Next**. Preview, cached and off-screen cards do not count. This measures an opportunity to read. Progress stays in Tampermonkey across tabs and profiles using the same feed. Other browsers have independent progress. Open **Preview** to check progress or reshuffle. Changes to active library membership start a new pass.
+
+**Privacy** — Shuffle makes all active highlights retrievable in pages by anyone who can access the feed. Enable it only on a trusted network. The feed remains read-only and receives a page number, shuffle cycle and library fingerprint. No reading timestamps or visited website addresses are submitted.
+
 Use one Readwise account per library. **Disconnect** removes the active token and stops sharing highlights in new batches. Previously imported highlights and cached cards remain. Revoke the token at Readwise if needed.
 
 ### Wikipedia and Wiktionary

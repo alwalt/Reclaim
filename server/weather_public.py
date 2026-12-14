@@ -5,6 +5,8 @@ from fastapi import FastAPI, Request, Response
 import runtime
 import network
 import hashlib
+import random
+from functools import lru_cache
 import json
 import time
 
@@ -45,12 +47,34 @@ def forecast(request: Request):
 DISPLAY = Path("/var/cache/reclaim-display/cards.json")
 
 
+@lru_cache(maxsize=1)
+def published(path, inode, modified):
+    # The publisher atomically replaces the file. Never mutate the cached projection.
+    return json.loads(path.read_bytes())
+
+
+@lru_cache(maxsize=4)
+def shuffle_order(count, cycle):
+    order = list(range(count))
+    random.Random(f"reclaim-shuffle-{cycle}").shuffle(order)
+    return order
+
+
 @app.get("/cards")
-def cards(request: Request, highlights: bool = True, known: str = "", profile: str = "all"):
+def cards(request: Request, highlights: bool = True, known: str = "", profile: str = "all",
+          page: int = -1, cycle: int = 0, library: str = ""):
     if not request.client or not allowed(request.client.host):
         return Response(status_code=403)
     try:
-        data = json.loads(DISPLAY.read_bytes())
+        stamp = DISPLAY.stat()
+        data = published(DISPLAY, stamp.st_ino, stamp.st_mtime_ns).copy()
+        deck = data.pop("_deck", None)
+        revision = data.pop("_library", None)
+        data.pop("build", None)
+        if "policy" in data:
+            data["policy"] = data["policy"].copy()
+        if page < -1 or page > 10000000 or not 0 <= cycle <= 2147483647:
+            return Response(status_code=400)
         if data.get("deployment")!=runtime.DISPLAY_ID:
             return Response(status_code=503)
         if time.time() - data["generated"] > 86400:
@@ -60,12 +84,14 @@ def cards(request: Request, highlights: bool = True, known: str = "", profile: s
         data["profiles"]=[{"id":"all","name":"All shared"}]+[
             {"id":p["id"],"name":p["name"]} for p in profiles]
         data["profile"]=profile
+        include = highlights
         if profile!="all":
             selected=next((p for p in profiles if p["id"]==profile),None)
             if selected is None:
                 return Response(json.dumps({"profiles":data["profiles"]}),status_code=404,
                                 media_type="application/json",headers={"Cache-Control":"no-store"})
             kinds=selected["sources"]
+            include = include and "highlight" in kinds
             data["cards"]=[card for card in data["cards"] if card["kind"] in kinds]
             policy=data["policy"]
             policy["weather"]=policy["weather"] and "weather" in kinds
@@ -74,6 +100,15 @@ def cards(request: Request, highlights: bool = True, known: str = "", profile: s
                 active.add("weather")
             if not any(policy["weights"].get(k) for k in active):
                 policy["mix"]="interleave"
+        if include and page >= 0 and deck and revision:
+            # Shuffle-aware clients receive a bounded page instead of the legacy batch.
+            if library != revision or page * 20 >= len(deck):
+                page = 0
+            start = page * 20
+            order = shuffle_order(len(deck), cycle)
+            data["cards"] = [c for c in data["cards"] if c["kind"] != "highlight"]
+            data["cards"].extend(deck[i] for i in order[start:start + 20])
+            data["shuffle"] = dict(library=revision, page=page, cycle=cycle, total=len(deck))
         if not highlights:
             data["cards"] = [row for row in data["cards"] if row["kind"] != "highlight"]
     except (OSError, ValueError, KeyError, TypeError):

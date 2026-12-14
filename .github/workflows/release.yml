@@ -24,7 +24,7 @@ jobs:
       - run: npm install --no-save --package-lock=false --ignore-scripts jsdom@20.0.3
       - run: PYTHONPATH=server python3 -m unittest discover -s tests/python
       - run: |
-          for suite in tests/browser/{browser,guide,login,settings,sites}.cjs; do node "$suite"; done
+          for suite in tests/browser/{browser,guide,login,settings,shuffle,sites}.cjs; do node "$suite"; done
       - run: bash tests/proxmox.sh
   compose:
     needs: tests

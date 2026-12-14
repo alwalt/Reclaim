@@ -1,8 +1,16 @@
 # Changelog
 
-## v0.18.0 · Reddit feed cards
+## v0.18.0 · Readwise Shuffle and Reddit feed cards
 
+### Added
+
+- Choose **Shuffle full library** under **Quotes & learning**. Reclaim fetches 20 highlights at a time and keeps progress in this browser. Scheduled batches remain the default.
+- Count a highlight as seen after three consecutive seconds with at least half the card in view in a focused tab, or when you click Next. Check progress or reshuffle from Preview.
 - Show a compact card in place of a verified sponsored Reddit feed post. Pausing Reclaim restores the post.
+
+### Upgrade notes
+
+Update both the server and userscript for Shuffle. Only enable it on a trusted display network. Anyone with feed access can page through all active Readwise highlights. Older scripts continue to receive the scheduled batch.
 
 ## v0.17.0 · Docker Compose and system health
 
