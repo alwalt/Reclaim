@@ -2,7 +2,7 @@ import {day,historyCards,wikiCards,vocabulary,easylist,forecast,authorize,export
 
 const hour=3600000, providers={history:historyCards,wikipedia:wikiCards,word:vocabulary,easylist};
 const kinds=['readwise',...Object.keys(providers),'weather'];
-const defaults={history:false,wikipedia:false,word:false,weather:false,easylist:false,readwise:false,
+const defaults={history:false,wikipedia:false,word:false,weather:false,easylist:true,readwise:false,
  location:null,mix:'interleave',weights:{highlight:4,word:1,history:2,wikipedia:2,weather:1}};
 const database=new Promise((resolve,reject)=>{
  const req=indexedDB.open('reclaim-local',1);

@@ -2,6 +2,7 @@
 
 ## Standalone Chrome alpha 1
 
+- Enable daily EasyList placement markers by default in new profiles and preserve existing preferences.
 - Include third-party notices in the Chrome ZIP and show data credits in the library and on cards.
 - Run Reclaim locally in Chrome with offline cards and optional Readwise, weather, Wikipedia, history, vocabulary and EasyList refreshes.
 - Manage sources in the extension library. Each Chrome profile has independent settings and shuffle progress.

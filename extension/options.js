@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id);
 const labels={history:'On this day',wikipedia:'Random Wikipedia',word:'Word of the day'};
 const access={readwise:['readwise.io'],wikipedia:['en.wikipedia.org'],history:['en.wikipedia.org'],
  word:['en.wiktionary.org'],weather:['api.open-meteo.com','air-quality-api.open-meteo.com'],
- easylist:['easylist.to'],search:['geocoding-api.open-meteo.com']};
+ easylist:[],search:['geocoding-api.open-meteo.com']};
 const keys=Object.keys(access).filter(k=>k!=='search');
 function allow(kinds){
  const origins=[...new Set(kinds.flatMap(k=>access[k]))].map(h=>'https://'+h+'/*');

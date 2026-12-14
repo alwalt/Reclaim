@@ -9,11 +9,11 @@
     "storage",
     "alarms"
   ],
+  "host_permissions": ["https://easylist.to/*"],
   "optional_host_permissions": [
     "https://readwise.io/*",
     "https://en.wikipedia.org/*",
     "https://en.wiktionary.org/*",
-    "https://easylist.to/*",
     "https://api.open-meteo.com/*",
     "https://air-quality-api.open-meteo.com/*",
     "https://geocoding-api.open-meteo.com/*"

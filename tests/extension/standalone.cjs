@@ -57,6 +57,7 @@ async function client(){
  await wait(()=>!opt.d.querySelector('#save').disabled);
  assert(!opt.d.querySelector('#starter').hidden);
  const placement=opt.d.querySelector('#easylist').closest('section');
+ assert(opt.d.querySelector('#easylist').checked);
  assert.match(placement.textContent,/The EasyList authors/);
  for(const href of ['https://easylist.to/','https://easylist.to/easylist/easylist.txt','https://creativecommons.org/licenses/by-sa/3.0/']){
   assert(placement.querySelector('a[href="'+href+'"]'));
@@ -105,8 +106,16 @@ async function creditCards(){
  console.log('PASS rendered provider credits, source and license links');
 }
 async function test(){
- let calls=0,offline=false,incremental=false;
+ let calls=0,offline=false,incremental=false,downloads=0;
+ assert.deepEqual(manifest.host_permissions,['https://easylist.to/*']);
+ assert(!manifest.optional_host_permissions.includes('https://easylist.to/*'));
  global.fetch=async (url,opts)=>{
+  if(url==='https://easylist.to/easylist/easylist.txt'){
+   downloads++;
+   assert.equal(opts.credentials,'omit');
+   assert.equal(opts.referrerPolicy,'no-referrer');
+   return new Response('[Adblock Plus 2.0]\n! Title: EasyList\n'+Array.from({length:60},(_,i)=>'##.ad-'+i).join('\n'));
+  }
   calls++;if(offline)throw Error('offline');
   assert.equal(new URL(url).hostname,'readwise.io');
   assert.equal(opts.headers.Authorization,'Token fake-example');
@@ -125,8 +134,23 @@ async function test(){
  await events.onInstalled.run({reason:'install'});
  assert.equal((await ask('feed')).rows.length,5);
  assert.equal(calls,0);
+ assert.equal(downloads,1);
+ assert.equal((await ask('markers')).count,60);
  await client();
  assert.equal(calls,0);
+ assert.equal(downloads,1);
+ const {config}=await ask('status');
+ assert.equal(config.easylist,true);
+ await ask('save',{config:{...config,easylist:false}});
+ await import('../../dist/Reclaim/worker.js?optout');
+ await events.onInstalled.run({reason:'update'});
+ await events.onStartup.run();
+ await ask('sync');
+ assert.equal((await ask('status')).config.easylist,false);
+ assert.equal(await ask('markers'),null);
+ assert.equal(downloads,1);
+ assert.equal((await ask('feed')).rows.length,5);
+ console.log('PASS EasyList default download, cache reuse, opt-out across update, restart and refresh');
  assert((await send({type:'connect',token:'fake-example'},'https://example.org/')).error);
  const first=await ask('connect',{token:'fake-example'});
  assert(first.status.readwise.partial);assert.equal(first.status.readwise.count,20);
