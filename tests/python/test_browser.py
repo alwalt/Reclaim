@@ -14,6 +14,17 @@ import network
 
 
 class DisplayTests(unittest.TestCase):
+    def test_preview_hostname(self):
+        with patch.object(public,"allowed",return_value=True), patch.object(public.runtime,"LIVE",True), patch.object(
+                network,"current",dict(network.DEFAULTS,hostname="reclaim.home.arpa",display_port=8080)), TestClient(public.app) as client:
+            target="http://reclaim.home.arpa:8080/preview"
+            response=client.get("http://192.168.1.38:8080/preview/",follow_redirects=False)
+            self.assertEqual(response.status_code,307)
+            self.assertEqual(response.headers["Location"],target)
+            self.assertIn("reclaim-preview-status",client.get(target,follow_redirects=False).text)
+            with patch.object(public,"allowed",return_value=False):
+                self.assertEqual(client.get(target).status_code,403)
+
     @patch.dict(browser.runtime.SOURCES,highlight=True)
     def test_projection_and_rotation(self):
         with sqlite3.connect(':memory:') as db:

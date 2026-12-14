@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.20.1 · Clearer site controls and preview
+
+### Changed
+
+- Show the active placement mode with three choices. A separate reset button appears for site exceptions.
+
+### Fixed
+
+- Direct preview links to the configured feed hostname and show placement status and troubleshooting steps.
+
 ## v0.20.0 · Network recovery and browser shortcut
 
 ### Added

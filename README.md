@@ -20,7 +20,7 @@ The demo uses sample content and works offline without an extension, server, or 
 
 Reclaim works alongside an ad blocker. It looks for recognizable ad markers and checks whether the space is empty. By default, **Restore** can add space where your blocker collapsed an ad. Choose **Fill** to use only visible slots at least 220 × 80 pixels.
 
-Choose **Display → Default placement** for this browser. Under **This site**, select **Use browser default** or set a hostname override. Changes apply across tabs. Excluded domains stay off.
+Choose **Display → Default placement** for this browser. **This site** shows the active mode. Choose a different mode for that site, or select **Reset to browser setting** to follow the browser again. Changes apply across tabs. Excluded domains stay off.
 
 - **Off** removes Reclaim cards and leaves your blocker in control.
 - **Fill** uses existing spaces and skips sponsored posts.

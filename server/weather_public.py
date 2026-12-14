@@ -131,10 +131,16 @@ def cards(request: Request, highlights: bool = True, known: str = "", profile: s
     })
 
 
+@app.get("/preview/")
 @app.get("/preview")
 def preview(request: Request):
     if not request.client or not allowed(request.client.host):
         return Response(status_code=403)
+    # Match the origin of the installed userscript, even for old IP bookmarks.
+    host = network.advertised(network.address(request))
+    authority = f"{host}:{network.current['display_port']}"
+    if runtime.LIVE and (request.url.path != "/preview" or request.headers.get("host","").lower() != authority):
+        return Response(status_code=307, headers={"Location":f"http://{authority}/preview","Cache-Control":"no-store"})
     return Response(Path(__file__).with_name("preview.html").read_bytes(), media_type="text/html",
                     headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff",
                              "Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"})

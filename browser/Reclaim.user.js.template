@@ -704,12 +704,28 @@ function startSources(){
  started=true;
  startupPending=true;
 }
+function previewStatus(){
+ if(location.pathname!=='/preview'||location.origin!==feedOrigin)return;
+ const note=document.getElementById('reclaim-preview-status');
+ if(!note)return;
+ const count=document.querySelectorAll('[data-reclaim-demo] > [data-fit]').length;
+ const status=excluded()?'This site is excluded. Open Reclaim to review exclusions.':
+  onBreak()?'Reclaim is paused. Resume it under This site.':
+  paused?'Placement is off. Choose Fill or Restore under This site.':
+  count?'Live · '+count+' of 3 cards placed'+(count<3&&cfg.limit===count?' · Page limit reached':''):
+  loadingFeed?'Connecting to your feed…':
+  feedMessage?feedMessage+' Open Server → Test connection.':
+  !cards.length?'No cards available. Check your profile and choose Preview → Sync now.':
+  report[0]||'Open This site to check placement.';
+ if(note.textContent!==status)note.textContent=status;
+}
 function scan(){
- if(paused)return;
+ if(paused){previewStatus();return}
  const previous=slots.size;
  scanSlots();
  if(previous!==slots.size)updateMenu?.();
  if(startupPending){startupPending=false;checkFeed();if(!weather)getWeather()}
+ previewStatus();
 }
 function scanSlots(){
  report=[];
@@ -1139,7 +1155,7 @@ function openMenu(draft){
   input.value=String(current);return input;
  }
  const defaultPlacement=selectOption('Default placement','default-placement',modes,browserMode());
- node('p',display,'This applies to every site set to “Use browser default”. Choose a different setting under This site to make an exception.');
+ node('p',display,'Applies across sites unless you choose a different mode under This site.');
  const layout=selectOption('Weather layout','weather-layout',[['editorial','Editorial'],['compact','Compact']],cfg.layout||'editorial');
  const theme=selectOption('Card theme','theme',[['auto','Match system'],['light','Light'],['dark','Dark']],cfg.theme||'auto');
  const limit=selectOption('Maximum cards per page','limit',[[0,'Unlimited'],...[1,2,3,4,5,6,8,10,15,20].map(n=>[n,String(n)])],cfg.limit||0);
@@ -1165,12 +1181,16 @@ function openMenu(draft){
   const mode=node('section',sitePage);
   mode.style.cssText='margin:12px 0;padding:14px;background:#eff5f1;border-radius:10px';
   node('strong',mode,site);
-  const placement=selectOption('Placement on this site','site-placement',
-   [['default','Use browser default ('+modes.find(([id])=>id===browserMode())[1]+')'],...modes],override(),mode);
-  placement.onchange=()=>{
-   GM_setValue(modeKey,placement.value);GM_setValue(pauseKey,false);
+  const placement=selectOption('Placement on this site','site-placement',modes,effective(),mode);
+  function setMode(value){
+   GM_setValue(modeKey,value);GM_setValue(pauseKey,false);
    applyMode();renderSite();
-  };
+  }
+  placement.onchange=()=>setMode(placement.value===browserMode()?'default':placement.value);
+  if(override()!=='default'){
+   const reset=node('button',mode,'Reset to browser setting');
+   reset.id='reset-placement';reset.onclick=()=>setMode('default');
+  }
   node('p',mode,paused?'Off. Your ad blocker stays in control.':restore?
    'Restore can add space beside hidden ad slots and replace verified Reddit ads.':
    'Fill uses existing space and skips hidden slots and sponsored posts.');
@@ -1269,7 +1289,7 @@ function pauseSite(){
  generation++;loadingFeed=false;pending=false;clearInterval(cycleTimer);clearTimeout(timer);timer=0;
  observer.disconnect();sizes?.disconnect();
  for(const [slot,item] of slots)detach(slot,item);
- watched.clear();report=[];
+ watched.clear();report=[];previewStatus();
 }
 let timer;
 function schedule(){if(!timer)timer=setTimeout(()=>{timer=0;scan()},250)}
