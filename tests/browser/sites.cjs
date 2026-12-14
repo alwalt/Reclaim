@@ -69,6 +69,44 @@ function setup(markup,url='https://example.org/sample'){
  await new Promise(r=>setTimeout(r,400));
  assert(slot.querySelector('[data-fit]'));
  yahoo.w.close();
+ const railMarkup=`<div class="cls-ad-rail ad-container"><div>
+  <div class="mb-3 flex" id="sda-LREC3-iframe_1024"></div>
+  <div class="flex size-full" style="height:600px;width:300px">Advertisement</div></div>
+  <div><div id="sda-LREC4-iframe_1024"></div><span></span></div></div>`;
+ const rail=setup(railMarkup+'<div class="sidebar-ad"></div><div class="ad-slot">Story</div><a href="/private">Account</a>','https://www.yahoo.com/?secret=private');
+ const mount=rail.d.getElementById('sda-LREC3-iframe_1024'),label=mount.nextElementSibling;
+ label.getBoundingClientRect=()=>({left:2,top:3,width:300,height:600});
+ rail.w.eval(source);
+ assert(label.querySelector('[data-fit]'));assert.equal(rail.d.querySelectorAll('.ad-container [data-fit]').length,1);
+ rail.menus.Reclaim();
+ const buttons=(root,title)=>Array.from(root.querySelectorAll('button')).find(b=>b.textContent===title);
+ const options=rail.roots.find(r=>r.querySelector('dialog'));
+ buttons(options,'This site').click();buttons(options,'Inspect placement').click();
+ const inspector=rail.roots.at(-1),screen=inspector.querySelector('.screen');
+ let target=label.querySelector('[data-fit]'),copied='';
+ rail.d.elementsFromPoint=()=>[inspector.host,target];
+ rail.w.navigator.clipboard={writeText:async value=>{copied=value}};
+ const requests=rail.requests.length;
+ screen.onpointermove({clientX:2,clientY:4});
+ assert.equal(inspector.querySelector('.frame').style.width,'300px');
+ screen.click();buttons(inspector,'Copy diagnostics').click();
+ assert.match(copied,/300 × 600/);assert.match(copied,/Placed/);assert(!copied.includes('private'));
+ assert.match(copied,/sda-LREC3-iframe_1024/);
+ buttons(inspector,'Copy rule').click();
+ assert.equal(copied,'yahoo.com##div[id^="sda-LREC3-iframe_"] + div');
+ buttons(inspector,'Pick another').click();target=rail.d.querySelector('.sidebar-ad');screen.click();
+ buttons(inspector,'Copy rule').click();assert.equal(copied,'www.yahoo.com##div.sidebar-ad');
+ buttons(inspector,'Pick another').click();target=rail.d.querySelector('.ad-slot');screen.click();
+ assert.match(inspector.querySelector('pre').textContent,/Skipped/);
+ buttons(inspector,'Pick another').click();target=rail.d.querySelector('a');screen.click();
+ assert.match(inspector.querySelector('pre').textContent,/Protected/);assert(buttons(inspector,'Copy rule').hidden);
+ rail.d.dispatchEvent(new rail.w.KeyboardEvent('keydown',{key:'Escape'}));
+ assert(!inspector.host.isConnected);assert.equal(rail.requests.length,requests);
+ mount.append(rail.d.createElement('iframe'));await new Promise(r=>setTimeout(r,400));
+ assert(!label.querySelector('[data-fit]'));assert(mount.querySelector('iframe'));rail.w.close();
+ const otherRail=setup(railMarkup,'https://elsewhere.org/');otherRail.w.eval(source);
+ assert(!otherRail.d.querySelector('[data-fit]'));otherRail.w.close();
+ console.log('PASS rail placement, picker, rule copying, private URL omission, Escape and late ads');
  const elsewhere=setup(banner,'https://notyahoo.com/');
  elsewhere.w.eval(source);assert(!elsewhere.d.querySelector('[data-fit]'));elsewhere.w.close();
  // Exercise custom contributions without shipping test domains to users.

@@ -2,4 +2,4 @@
 yahoo.com##div.ad-container:has(> div[id^="top_center-frontpage_"])
 yahoo.com##div.ad-container:has(> div[id^="top_right-1-frontpage_"])
 yahoo.com##div.ad-container:has(> div[id^="mid_center_ntk-frontpage_"])
-yahoo.com##div.ad-container:has(> div[id^="sda-LREC3-iframe_"])
+yahoo.com##div[id^="sda-LREC3-iframe_"] + div

@@ -95,13 +95,19 @@ Open **Tampermonkey → Reclaim** on a page where the script is enabled.
 
 Cycling is off by default. When enabled, it pauses for hidden tabs, off-screen cards, and cards you’re interacting with. The script only displays server-provided content. Older local notes and CSV entries remain on the device and are never uploaded or displayed.
 
+### Inspect a placement
+
+Open **Tampermonkey → Reclaim → This site → Inspect placement**. Point to a reserved space or an existing card. Green means eligible or placed, amber means skipped, red means protected and blue means no rule matched. Click to freeze the details. Choose **Pick another** to continue or press **Esc** to leave.
+
+**Copy rule** copies a matching rule or a suggested selector for review. The button stays hidden when there is no reliable selector. **Copy diagnostics** includes the hostname, dimensions, placement decision and any detected ad ID or rule. Review the text before sharing. The inspector does not upload the selection, change rules or submit reports.
+
 ## ReclaimList
 
 [Placement rules](rules/README.md) use a small subset of EasyList cosmetic syntax. Reclaim bundles them with the userscript and checks them in the browser. Your server needs no extra service or settings. Keep your ad blocker enabled.
 
 | Tested placement | Coverage |
 | --- | --- |
-| Yahoo homepage | Desktop banner with an empty hidden ad mount and an Advertisement label. Tests cover late-loading ads and hidden variants. |
+| Yahoo homepage | Desktop banner and 300 × 600 sidebar placeholder. Tests cover late-loading ads and hidden variants. |
 | Common ad containers | Simulated empty, occupied and dynamically added slots. Individual websites may vary. |
 
 [Report a missed slot or contribute a rule](CONTRIBUTING.md). A website fix can often be a single line in [websites.txt](rules/websites.txt).

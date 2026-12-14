@@ -27,6 +27,16 @@ yahoo.com##div.ad-container:has(> div[id^="top_center-frontpage_"])
 
 This exact direct-child ID-prefix pattern is the only supported form of `:has()`. Keep the spacing shown. The parent must already be in generic.txt. Reclaim checks for a hidden empty div followed by a plain div labeled “Advertisement”. Extra content, links and loaded frames prevent this placement. A matching exception can cancel the complete rule. Canceling the parent selector disables the associated mount checks too.
 
+For a rail with multiple slots, match the label next to a single empty mount.
+
+```text
+yahoo.com##div[id^="sda-LREC3-iframe_"] + div
+```
+
+The exact adjacent-sibling form above is restricted to scoped rules and exceptions. Only a plain “Advertisement” label following an empty mount qualifies. Reclaim checks the label’s own dimensions and withdraws the card when the mount fills.
+
+Use **This site → Inspect placement** to copy a matching rule or inspect why a slot was skipped. Review any suggested selector against other pages before submitting it.
+
 ## Distribution
 
 The installer validates all three files and embeds them in the generated userscript. Rule edits reach browsers after the server is rebuilt and Tampermonkey updates the script. There is no separate list download. Maintainers should bump both userscript version strings when shipping rule changes.

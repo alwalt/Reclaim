@@ -25,9 +25,9 @@ class ReclaimList(unittest.TestCase):
 
     def test_reject_invalid_rules_with_location(self):
         for name, rules in {
-            "generic": ["##*", "##div", "##.a,body", "##div.ad:remove()", "site.org##.ad",
+            'generic': ['##div[id^="ad_"] + div', "##*", "##div", "##.a,body", "##div.ad:remove()", "site.org##.ad",
                         "##[id]", "##div.ad-slot:has(> div[id^=\"ad_\"])"],
-            "websites": ["##.ad", "bad..org##.ad", "example.org##+js(foo)", "||example.org^",
+            'websites': ['example.org##div[id^="ad_"] + a', "##.ad", "bad..org##.ad", "example.org##+js(foo)", "||example.org^",
                          "example.org##div.ad-slot:has(> iframe)", "example.org##.a{display:none}",
                          'example.org##.unknown:has(> div[id^="ad_"])'],
             "exceptions": ["#@#.ad", "example.org##.ad", "example.org#@#body"],

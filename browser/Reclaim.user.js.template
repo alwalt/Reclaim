@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Reclaim
 // @namespace    local.reclaim
-// @version      0.14.0
+// @version      0.15.0
 // @description  Show Reclaim cards in empty ad slots on websites. Pause or change placement per site.
 // @match        https://*/*
 // @match        http://*/*
@@ -55,6 +55,7 @@ for(let domain=site;domain.includes('.');domain=domain.slice(domain.indexOf('.')
  for(const rule of placementRules.exceptions[domain]||[])exceptions.add(rule);
 }
 for(const rule of exceptions)active.delete(rule);
+const adjacent=Array.from(active).filter(rule=>rule.endsWith(' + div')).join(',');
 const mounts=new Map();
 for(const rule of active){
  // Only this direct-child form is supported. Avoid running :has() on every page mutation.
@@ -394,8 +395,15 @@ function labeledPlaceholder(slot,own){
 }
 function placement(slot){
  if(!slot.matches('div,section,aside,ins'))return {reason:'Unsupported element'};
- if(slot.parentElement?.closest(selector))return {reason:'Nested marker'};
+ const siblingLabel=adjacent&&slot.matches(adjacent);
+ if(!siblingLabel&&slot.parentElement?.closest(selector))return {reason:'Nested marker'};
  if(slot.closest(protectedArea)||slot.querySelector(content))return {reason:'Protected page content'};
+ if(siblingLabel){
+  const mount=slot.previousElementSibling;
+  if(!mount.matches('div:empty')||getComputedStyle(mount).backgroundImage?.includes('url(')||
+     slot.textContent.trim()!=='Advertisement'||Array.from(slot.children).some(el=>el!==slots.get(slot)?.host))
+   return {reason:'Ad mount or label contains content'};
+ }
  const rect=slot.getBoundingClientRect();
  if(rect.width>0 && rect.height>0){
   if(rect.width<220||rect.height<80)return {reason:'Reserved space too small'};
@@ -404,7 +412,7 @@ function placement(slot){
    return {reason:'Hidden or unsuitable reserved space'};
   const own=slots.get(slot)?.host;
   if(getComputedStyle(slot).backgroundImage?.includes('url('))return {reason:'Reserved space contains content'};
-  if(labeledPlaceholder(slot,own))return {anchor:slot,fit:true,labeled:true};
+  if(siblingLabel||labeledPlaceholder(slot,own))return {anchor:slot,fit:true,labeled:true};
   // Leave occupied slots alone, including ads or links added after initial placement.
   if(slot.textContent.trim()||
      Array.from(slot.children).some(el=>el!==own&&!el.matches('script,style,noscript')&&
@@ -515,8 +523,122 @@ function scanSlots(){
   slots.set(slot,{...attach(slot,host),anchor,fit,labeled,position});
  }
 }
+// The picker runs only on request. Never collect page text, URLs or form values.
+let stopInspector=null;
+function inspectRegion(target){
+ const placed=Array.from(slots).find(([,item])=>item.host===target);
+ const marker=placed?.[0]||target.closest(selector);
+ const hint=/(^|[-_])(ad|ads|advertisement|advertising|adslot|adunit|sponsor|sponsored)([-_]|$)/i;
+ let candidate=marker||target,proposal='';
+ if(!marker&&/^(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*$/.test(site)){
+  for(let el=target,depth=0;el&&depth<4;el=el.parentElement,depth++){
+   if(!el.matches('div,section,aside,ins'))continue;
+   const cls=Array.from(el.classList).find(c=>/^[a-zA-Z_][\w-]{0,63}$/.test(c)&&hint.test(c));
+   const attr=el.getAttributeNames().find(a=>/^data-[a-z0-9_-]{1,64}$/.test(a)&&hint.test(a));
+   if(!cls&&!attr)continue;
+   candidate=el;
+   proposal=el.localName+(attr?'['+attr+']':'.'+cls);
+   break;
+  }
+ }
+ const bounds=(placed&&!placed[1].fit?placed[1].host:candidate).getBoundingClientRect();
+ let rule=marker&&Array.from(active).find(r=>candidate.matches(r));
+ if(rule&&mounts.size){
+  const mount=candidate.firstElementChild;
+  for(const [parent,children] of mounts){
+   const child=children.find(c=>mount?.matches(c));
+   if(child&&candidate.matches(parent)){rule=parent+':has(> '+child+')';break}
+  }
+ }
+ const scope=rule&&Object.keys(placementRules.sites).find(d=>
+  (site===d||site.endsWith('.'+d))&&placementRules.sites[d].includes(rule));
+ const result=placement(candidate);
+ const protectedNode=target.closest(protectedArea+',a[href],video,iframe')||result.reason==='Protected page content';
+ let status,detail,color;
+ if(protectedNode){status='Protected';detail='Interactive or protected page content';color='#ef5350';proposal=''}
+ else if(!marker){
+  status='Unknown';color='#429bff';
+  detail='No matching rule';
+  if(result.reason){detail+=' · '+result.reason;proposal=''}
+  if(exceptions.has(proposal)){detail='Excluded by a site exception';proposal=''}
+ }else if(result.reason){status='Skipped';detail=result.reason;color='#ffbf32'}
+ else if(slots.has(candidate)){status='Placed';detail='Reclaim card in this space';color='#26bb83'}
+ else if(!cards.length||cfg.limit>0&&slots.size>=cfg.limit){
+  status='Skipped';detail=cards.length?'Page limit reached':'No cards available';color='#ffbf32';
+ }else{status='Eligible';detail=result.fit?'Fits reserved space':'Restored placement';color='#26bb83'}
+ const line=rule?(scope||'')+'##'+rule:proposal?site+'##'+proposal:'';
+ const size=Math.round(bounds.width)+' × '+Math.round(bounds.height);
+ const mount=adjacent&&candidate.matches(adjacent)?candidate.previousElementSibling:candidate.firstElementChild;
+ const id=mount?.id&&/^[\w-]{1,80}$/.test(mount.id)&&rule?.includes('[id^=')?mount.id:'';
+ const info=['Website  '+site,'Size  '+size+' px','Element  '+candidate.localName,
+  id&&'Ad ID  '+id,'Status  '+status,'Reason  '+detail,
+  line?(rule?'Matched rule  ':'Suggested rule  ')+line:'No safe rule to suggest'].filter(Boolean).join('\n');
+ return {bounds,status,detail,color,size,line,info};
+}
+function startInspector(){
+ stopInspector?.();
+ const host=document.createElement('div'),root=host.attachShadow({mode:'closed'});
+ host.style.cssText='all:initial!important;position:fixed!important;inset:0!important;display:block!important;z-index:2147483647!important;pointer-events:auto!important';
+ node('style',root,'.screen,.frame,section{position:fixed;box-sizing:border-box}.screen{inset:0;cursor:crosshair}.frame{pointer-events:none;border:3px solid;box-shadow:0 0 0 1px #0005;z-index:1}section{z-index:2;top:12px;right:12px;width:min(380px,94vw);max-height:80vh;overflow:auto;padding:16px;border-radius:12px;background:#153832;color:white;font:14px/1.5 system-ui;box-shadow:0 4px 24px #0004}section.bottom{top:auto;bottom:12px}strong{display:block;border-left:5px solid #bedccb;padding-left:9px;margin-bottom:6px}pre,textarea{white-space:pre-wrap;overflow-wrap:anywhere;width:100%;user-select:text;font:13px/1.5 monospace}button{padding:7px 10px;border:0;border-radius:6px;color:#163932;background:#e4efda;cursor:pointer;margin:10px 5px 5px 0}[role=status]{font-size:12px;color:#c6e4d9}[hidden]{display:none!important}');
+ const screen=node('div',root);screen.className='screen';
+ const frame=node('div',root);frame.className='frame';frame.hidden=true;
+ const panel=node('section',root);panel.setAttribute('aria-label','Reclaim inspector');
+ const head=node('strong',panel,'Reclaim · Inspect placement');
+ const message=node('div',panel,'Point to a space and click to inspect. Esc exits.');
+ const info=node('pre',panel);info.hidden=true;
+ const actions=node('div',panel);
+ const copyRule=node('button',actions,'Copy rule'),copyInfo=node('button',actions,'Copy diagnostics');
+ const again=node('button',actions,'Pick another'),exit=node('button',actions,'Close');
+ const notice=node('div',panel);notice.setAttribute('role','status');
+ let selection=null;
+ function reset(){
+  selection=null;frame.hidden=true;info.hidden=copyRule.hidden=copyInfo.hidden=again.hidden=true;
+  head.style.borderColor='';message.textContent='Point to a space and click to inspect. Esc exits.';
+  notice.textContent='';panel.className='';
+ }
+ function stop(){
+  document.removeEventListener('keydown',escape,true);
+  window.removeEventListener('pagehide',stop);
+  host.remove();stopInspector=null;
+ }
+ function escape(e){
+  if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();stop()}
+ }
+ function pick(e,lock){
+  if(selection)return;
+  const target=document.elementsFromPoint(e.clientX,e.clientY).find(el=>el!==host);
+  if(!target||target===document.body||target===document.documentElement){reset();return}
+  const item=inspectRegion(target),r=item.bounds;
+  frame.hidden=false;
+  Object.assign(frame.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',borderColor:item.color});
+  head.style.borderColor=item.color;
+  panel.className=e.clientY<innerHeight/2?'bottom':'';
+  message.textContent=item.status+' · '+item.size+' · '+item.detail+(lock?'':' · Click to inspect');
+  if(!lock)return;
+  selection=item;info.textContent=item.info;
+  info.hidden=copyInfo.hidden=again.hidden=false;copyRule.hidden=!item.line;
+  notice.textContent='Review before sharing. Nothing is sent automatically.';
+  copyInfo.focus();
+ }
+ async function copy(value){
+  try{await navigator.clipboard.writeText(value);notice.textContent='Copied.'}
+  catch{
+   const field=node('textarea',panel);field.readOnly=true;field.value=value;field.select();
+   field.onblur=()=>field.remove();notice.textContent='Use Ctrl+C or ⌘C to copy the selected text.';
+  }
+ }
+ copyRule.onclick=()=>copy(selection.line);copyInfo.onclick=()=>copy(selection.info);
+ again.onclick=reset;exit.onclick=stop;stopInspector=stop;
+ screen.onpointermove=e=>pick(e,false);
+ screen.onclick=e=>{e.preventDefault();e.stopPropagation();pick(e,true)};
+ screen.onpointerdown=e=>e.stopPropagation();
+ document.addEventListener('keydown',escape,true);
+ window.addEventListener('pagehide',stop);
+ reset();document.body.append(host);exit.focus({preventScroll:true});
+}
 let menuDialog=null, updateMenu=null;
 function openMenu(){
+ stopInspector?.();
  if(menuDialog?.open)return;
  if(!paused){startSources();scan()}
  const host=document.createElement('div'),root=host.attachShadow({mode:'closed'});document.body.append(host);
@@ -533,7 +655,7 @@ function openMenu(){
  const dialog=node('dialog',root);menuDialog=dialog;dialog.setAttribute('aria-label','Reclaim');
  dialog.onclose=()=>{host.remove();if(menuDialog===dialog){menuDialog=null;updateMenu=null}};
  const top=node('div',dialog);top.className='top';
- node('h2',top,'Reclaim');node('small',top,'v0.14.0');
+ node('h2',top,'Reclaim');node('small',top,'v0.15.0');
  node('button',top,'Close').onclick=()=>dialog.close();
  if(paused){
   if(excluded()){
@@ -676,6 +798,7 @@ function openMenu(){
   mode.style.cssText='margin:12px 0;padding:14px;background:#eff5f1;border-radius:10px';
   node('strong',mode,site);
   node('p',mode,restore?'Restoring collapsed slots can add space to the page.':'Strict replacement uses only empty, reserved spaces.');
+  node('button',mode,'Inspect placement').onclick=()=>{dialog.close();startInspector()};
   const toggle=node('button',mode,restore?'Switch to strict replacement':'Restore collapsed ads');
   toggle.onclick=()=>{switchMode();renderSite()};
   node('button',mode,'Pause on this site').onclick=()=>{GM_setValue(pauseKey,true);pauseSite()};
@@ -722,7 +845,7 @@ function configureCycle(){
  clearInterval(cycleTimer);
  if(paused||![30,60,120].includes(cfg.cycle))return;
  cycleTimer=setInterval(()=>{
-  if(document.hidden||menuDialog?.open||cards.length<2)return;
+  if(document.hidden||menuDialog?.open||stopInspector||cards.length<2)return;
   for(const {host,advance} of slots.values()){
    const r=host.getBoundingClientRect();
    if(r.bottom<=0||r.top>=innerHeight||host.matches(':hover,:focus-within'))continue;
@@ -745,6 +868,7 @@ const observer=new MutationObserver(records=>{
  if(timer)return;
  for(const r of records){
   const el=r.target.nodeType===1?r.target:r.target.parentElement;
+  if(adjacent&&el?.nextElementSibling&&(watched.has(el.nextElementSibling)||el.nextElementSibling.matches(adjacent)))return schedule();
   if(el&&(watched.has(el)||el.closest(selector)||(watched.size&&r.type==='attributes'&&el.querySelector(selector))))return schedule();
   if(r.removedNodes.length&&watched.size)return schedule();
   for(const child of r.addedNodes)if(child.nodeType===1&&(child.matches(selector)||child.querySelector(selector)))return schedule();

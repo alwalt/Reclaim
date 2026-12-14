@@ -124,6 +124,8 @@ def placement_rules(directory):
                 if group == "generic" or parent not in result["generic"] or not re.fullmatch(
                         r'div\[id\^="[a-zA-Z0-9_-]+"\]\)', child):
                     invalid("Expected a generic parent and a scoped direct child ID prefix")
+            elif group != "generic" and re.fullmatch(r'div\[id\^="[a-zA-Z0-9_-]+"\] \+ div', selector):
+                pass  # A plain label immediately following an empty ad mount.
             elif not _SELECTOR.fullmatch(selector):
                 invalid("Unsupported placement selector")
             if selector in rules:
