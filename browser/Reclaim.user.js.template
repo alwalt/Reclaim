@@ -518,16 +518,33 @@ function redditPlacement(slot){
     slot.querySelector('shreddit-post,shreddit-feed')||slot.closest(protectedArea)){
   return {reason:'Unverified sponsored post'};
  }
+ // Some feed elements use display:contents, so measure their containing block.
+ let container=feed;
+ while(container&&getComputedStyle(container).display==='contents')container=container.parentElement;
+ if(!container||feed.closest('[hidden],[inert],[aria-hidden="true"]')||
+    getComputedStyle(feed).visibility==='hidden'||
+    getComputedStyle(feed).opacity==='0'||getComputedStyle(container).display==='none'||
+    container.checkVisibility?.({visibilityProperty:true,opacityProperty:true})===false||
+    container.getBoundingClientRect().height<1)return {reason:'Hidden parent feed'};
+ if(container.getBoundingClientRect().width<220)return {reason:'Narrow parent feed'};
  const item=slots.get(slot);
- // Reclaim hides the original while placed. Measure the visible sibling on rescans.
- const box=item?.sponsored?item.host:slot;
- const rect=box.getBoundingClientRect();
- const style=getComputedStyle(slot);
- if(slot.closest('[hidden],[inert],[aria-hidden="true"]')||style.visibility==='hidden'||
-    style.opacity==='0'||getComputedStyle(box).display==='none'||
+ // Only measure our sibling instead of the post if we hid the post ourselves.
+ const owned=item?.display&&slot.style.display==='none'&&slot.style.getPropertyPriority('display')==='important';
+ const box=owned?item.host:slot;
+ const rect=box.getBoundingClientRect(),style=getComputedStyle(box);
+ const hidden=box.matches('[hidden],[inert],[aria-hidden="true"]')||
+    style.visibility==='hidden'||style.opacity==='0'||style.display==='none'||
     box.checkVisibility?.({visibilityProperty:true,opacityProperty:true})===false||
-    rect.width<220||rect.height<1)return {reason:'Hidden or narrow sponsored post'};
- return {anchor:slot,sponsored:true};
+    rect.width<1||rect.height<1;
+ if(hidden&&!owned){
+  if(!restore)return {reason:'Hidden sponsored post'};
+  return {anchor:slot,sponsored:'restored'};
+ }
+ if(rect.width<220)return {reason:'Narrow sponsored post'};
+ return {anchor:slot,sponsored:'replace'};
+}
+function sponsoredDetail(mode){
+ return mode==='restored'?'Restored sponsored placement':'Sponsored content replacement';
 }
 function placement(slot){
  if(slot.localName==='shreddit-ad-post')return redditPlacement(slot);
@@ -599,7 +616,7 @@ function placement(slot){
 function detach(slot,item){
  trackReading(item.host,null);
  item.host.remove();
- if(item.sponsored&&slot.style.display==='none'&&slot.style.getPropertyPriority('display')==='important'){
+ if(item.display&&slot.style.display==='none'&&slot.style.getPropertyPriority('display')==='important'){
   slot.style.setProperty('display',item.display.value,item.display.priority);
  }
  if(item.position && slot.style.position==='relative' && !slot.style.getPropertyPriority('position')){
@@ -638,12 +655,12 @@ function scanSlots(){
    report.push('Waiting for the next shuffle page');continue;
   }
   anchors.add(anchor);planned.set(slot,{anchor,fit,labeled,sponsored});
-  report.push(sponsored?'Sponsored content replacement':fit?'Fitted to reserved space':depth?'Restored outside '+depth+' wrapper(s)':'Restored beside marker');
+  report.push(sponsored?sponsoredDetail(sponsored):fit?'Fitted to reserved space':depth?'Restored outside '+depth+' wrapper(s)':'Restored beside marker');
  }
  for(const [slot,item] of slots){
   const plan=planned.get(slot);
-  const moved=item.sponsored&&(item.host.nextElementSibling!==slot||slot.style.display!=='none'||
-    slot.style.getPropertyPriority('display')!=='important');
+  const moved=item.sponsored&&(item.host.nextElementSibling!==slot||plan?.sponsored!==item.sponsored||
+    (item.display&&(slot.style.display!=='none'||slot.style.getPropertyPriority('display')!=='important')));
   if(!plan||moved||!item.host.isConnected||item.anchor!==plan.anchor||item.fit!==plan.fit||item.labeled!==plan.labeled)detach(slot,item);
  }
  for(const [slot,{anchor,fit,labeled,sponsored}] of planned){
@@ -653,7 +670,7 @@ function scanSlots(){
   if(sponsored){
    host.setAttribute('data-reclaim-sponsored','');
    host.style.cssText='display:block;width:100%;min-width:0;box-sizing:border-box;margin:8px 0';
-   display={value:slot.style.display,priority:slot.style.getPropertyPriority('display')};
+   if(sponsored==='replace')display={value:slot.style.display,priority:slot.style.getPropertyPriority('display')};
   }else if(fit){
    if(getComputedStyle(slot).position==='static'){
     position={value:slot.style.position,priority:slot.style.getPropertyPriority('position')};
@@ -673,7 +690,7 @@ function scanSlots(){
   const card=attach(slot,host);
   if(sponsored){
    slot.before(host);
-   slot.style.setProperty('display','none','important');
+   if(display)slot.style.setProperty('display','none','important');
   }
   slots.set(slot,{...card,anchor,fit,labeled,position,sponsored,display});
  }
@@ -802,10 +819,10 @@ function inspectRegion(target){
   if(result.reason){detail+=' · '+result.reason;proposal=''}
   if(exceptions.has(proposal)){detail='Excluded by a site exception';proposal=''}
  }else if(result.reason){status='Skipped';detail=result.reason;color='#ffbf32'}
- else if(slots.has(candidate)){status='Placed';detail=result.sponsored?'Sponsored content replacement':'Reclaim card in this space';color='#26bb83'}
+ else if(slots.has(candidate)){status='Placed';detail=result.sponsored?sponsoredDetail(result.sponsored):'Reclaim card in this space';color='#26bb83'}
  else if(!cards.length||cfg.limit>0&&slots.size>=cfg.limit){
   status='Skipped';detail=cards.length?'Page limit reached':'No cards available';color='#ffbf32';
- }else{status='Eligible';detail=result.sponsored?'Sponsored content replacement':result.fit?'Fits reserved space':'Restored placement';color='#26bb83'}
+ }else{status='Eligible';detail=result.sponsored?sponsoredDetail(result.sponsored):result.fit?'Fits reserved space':'Restored placement';color='#26bb83'}
  const line=rule?(scope||'')+'##'+rule:proposal?site+'##'+proposal:'';
  const size=Math.round(bounds.width)+' × '+Math.round(bounds.height);
  const mount=adjacent&&candidate.matches(adjacent)?candidate.previousElementSibling:candidate.firstElementChild;
@@ -1085,7 +1102,7 @@ function openMenu(draft){
   toggle.onclick=()=>{switchMode();renderSite()};
   node('button',mode,'Pause on this site').onclick=()=>{GM_setValue(pauseKey,true);pauseSite()};
   const details=node('details',sitePage);
-  if(site==='www.reddit.com'&&active.has('shreddit-ad-post'))node('p',mode,'Both modes replace verified sponsored feed posts. Pause to restore them.');
+  if(site==='www.reddit.com'&&active.has('shreddit-ad-post'))node('p',mode,'Both modes replace visible sponsored posts. Restore mode also adds cards beside hidden ads.');
   node('summary',details,report.length+' ad markers \u00b7 '+slots.size+' inline cards');
   const breakdown=new Map();
   for(const line of report)breakdown.set(line,(breakdown.get(line)||0)+1);

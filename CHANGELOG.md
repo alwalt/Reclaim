@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.18.1 · Reddit placement with ad blockers
+
+### Fixed
+
+- Restore mode now inserts a card beside a verified Reddit ad hidden by a blocker when the feed is visible and wide enough. Strict mode skips hidden ads. Switching modes or pausing leaves the blocker’s styling intact.
+
 ## v0.18.0 · Readwise Shuffle and Reddit feed cards
 
 ### Added

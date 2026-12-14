@@ -19,7 +19,7 @@ Exceptions win regardless of order. A different selector may still match the sam
 
 ## Reddit feed posts
 
-The bundled rule `www.reddit.com##shreddit-ad-post` is the only rule allowed to replace occupied content. It requires a direct child of the Reddit feed with the promoted class and label. Reclaim keeps the original node and restores it on pause. Both placement modes support it. Visual replacement does not block downloads or tracking.
+The bundled rule `www.reddit.com##shreddit-ad-post` is the only rule allowed to replace occupied content. It requires a direct child of the Reddit feed with the promoted class and label. Reclaim keeps the original node and restores it on pause. Both modes handle visible ads. When a blocker hides an ad, Restore mode can insert a sibling card in a visible feed. Strict mode skips it. Visual replacement does not block downloads or tracking.
 
 To leave these posts alone, add `www.reddit.com#@#shreddit-ad-post` in **My rules**. Personal rules cannot authorize replacement of occupied content.
 
