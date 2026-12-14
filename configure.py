@@ -126,6 +126,8 @@ def placement_rules(directory):
                     invalid("Expected a generic parent and a scoped direct child ID prefix")
             elif group != "generic" and re.fullmatch(r'div\[id\^="[a-zA-Z0-9_-]+"\] \+ div', selector):
                 pass  # A plain label immediately following an empty ad mount.
+            elif domain == "www.reddit.com" and selector == "shreddit-ad-post":
+                pass  # Dedicated feed component, verified separately in the browser.
             elif not _SELECTOR.fullmatch(selector):
                 invalid("Unsupported placement selector")
             if selector in rules:

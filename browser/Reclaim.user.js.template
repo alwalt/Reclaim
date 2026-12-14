@@ -2,7 +2,7 @@
 // @name         Reclaim
 // @namespace    local.reclaim
 // @version      @@VERSION@@
-// @description  Show Reclaim cards in empty ad slots on websites. Pause or change placement per site.
+// @description  Show cards in empty ad slots and replace verified Reddit feed ads. Pause or change placement per site.
 // @match        https://*/*
 // @match        http://*/*
 // @updateURL    @@ADMIN@@/Reclaim.user.js
@@ -67,7 +67,8 @@ function parsePersonal(text){
   if((domain&&(domain.length>253||!domainPattern.test(domain)))||(!domain&&op==='#@#'))fail('Use one lowercase domain without a path.');
   const nested=/^(.+):has\(> div\[id\^="[a-zA-Z0-9_-]+"\]\)$/.exec(rule);
   const special=domain&&(nested?placementRules.generic.includes(nested[1]):/^div\[id\^="[a-zA-Z0-9_-]+"\] \+ div$/.test(rule));
-  if(!simplePattern.test(rule)&&!special)fail('Unsupported ReclaimList selector.');
+  const optOut=op==='#@#'&&domain==='www.reddit.com'&&rule==='shreddit-ad-post';
+  if(!simplePattern.test(rule)&&!special&&!optOut)fail('Unsupported ReclaimList selector.');
   if(seen.has(line))fail('Duplicate rule.');
   seen.add(line);entries.push({domain,rule,exclude:op==='#@#'});
  }
@@ -365,6 +366,8 @@ function attach(slot,host,getCards=()=>cards){
  h2:not([hidden])+p{margin:5px 0 10px;font-size:clamp(16px,2.7cqi,19px);line-height:1.4}
  footer{font-weight:400;letter-spacing:.3px}button,a{font:inherit;color:inherit;cursor:pointer}button{background:transparent;border:0;padding:4px}
  @container (max-width:360px){article{padding:12px}p{font-size:17px}}
+ :host([data-reclaim-sponsored]) article{min-height:180px;display:flex;flex-direction:column;justify-content:space-between;border-radius:14px}
+ :host([data-reclaim-sponsored]) article[hidden]{display:none}
  :host([data-fit]){container-type:size}
  :host([data-fit]) article{height:100%;max-height:none}
  @container (max-height:125px){article{padding:5px 12px}p{font-size:16px;margin:3px 0}
@@ -427,7 +430,28 @@ function labeledPlaceholder(slot,own){
   !getComputedStyle(label).backgroundImage?.includes('url(')&&
   !Array.from(slot.childNodes).some(n=>n.nodeType===3&&n.textContent.trim());
 }
+// Only a bundled, exact-host rule can replace an occupied post.
+function redditPlacement(slot){
+ const feed=slot.parentElement;
+ if(site!=='www.reddit.com'||!active.has('shreddit-ad-post')||
+    !feed?.matches('shreddit-feed')||!slot.matches('.promotedlink')||
+    !slot.querySelector('.promoted-name-container .promoted-label')||
+    slot.querySelector('shreddit-post,shreddit-feed')||slot.closest(protectedArea)){
+  return {reason:'Unverified sponsored post'};
+ }
+ const item=slots.get(slot);
+ // Reclaim hides the original while placed. Measure the visible sibling on rescans.
+ const box=item?.sponsored?item.host:slot;
+ const rect=box.getBoundingClientRect();
+ const style=getComputedStyle(slot);
+ if(slot.closest('[hidden],[inert],[aria-hidden="true"]')||style.visibility==='hidden'||
+    style.opacity==='0'||getComputedStyle(box).display==='none'||
+    box.checkVisibility?.({visibilityProperty:true,opacityProperty:true})===false||
+    rect.width<220||rect.height<1)return {reason:'Hidden or narrow sponsored post'};
+ return {anchor:slot,sponsored:true};
+}
 function placement(slot){
+ if(slot.localName==='shreddit-ad-post')return redditPlacement(slot);
  if(!slot.matches('div,section,aside,ins'))return {reason:'Unsupported element'};
  const siblingLabel=adjacent&&slot.matches(adjacent);
  if(!siblingLabel&&slot.parentElement?.closest(selector))return {reason:'Nested marker'};
@@ -495,6 +519,9 @@ function placement(slot){
 }
 function detach(slot,item){
  item.host.remove();
+ if(item.sponsored&&slot.style.display==='none'&&slot.style.getPropertyPriority('display')==='important'){
+  slot.style.setProperty('display',item.display.value,item.display.priority);
+ }
  if(item.position && slot.style.position==='relative' && !slot.style.getPropertyPriority('position')){
   slot.style.setProperty('position',item.position.value,item.position.priority);
  }
@@ -522,23 +549,29 @@ function scanSlots(){
  for(const slot of markers)if(!watched.has(slot)){sizes?.observe(slot);watched.add(slot)}
  const planned=new Map(),anchors=new Set();
  for(const slot of markers){
-  const {anchor,depth,reason,fit=false,labeled=false}=placement(slot);
+  const {anchor,depth,reason,fit=false,labeled=false,sponsored=false}=placement(slot);
   if(reason||anchors.has(anchor)){report.push(reason||'Shared wrapper');continue}
   if(cfg.limit>0&&planned.size>=cfg.limit){report.push('Page limit reached');continue}
   startSources();
   if(!cards.length){report.push('No cards configured');continue}
-  anchors.add(anchor);planned.set(slot,{anchor,fit,labeled});
-  report.push(fit?'Fitted to reserved space':depth?'Restored outside '+depth+' wrapper(s)':'Restored beside marker');
+  anchors.add(anchor);planned.set(slot,{anchor,fit,labeled,sponsored});
+  report.push(sponsored?'Sponsored content replacement':fit?'Fitted to reserved space':depth?'Restored outside '+depth+' wrapper(s)':'Restored beside marker');
  }
  for(const [slot,item] of slots){
   const plan=planned.get(slot);
-  if(!plan||!item.host.isConnected||item.anchor!==plan.anchor||item.fit!==plan.fit||item.labeled!==plan.labeled)detach(slot,item);
+  const moved=item.sponsored&&(item.host.nextElementSibling!==slot||slot.style.display!=='none'||
+    slot.style.getPropertyPriority('display')!=='important');
+  if(!plan||moved||!item.host.isConnected||item.anchor!==plan.anchor||item.fit!==plan.fit||item.labeled!==plan.labeled)detach(slot,item);
  }
- for(const [slot,{anchor,fit,labeled}] of planned){
+ for(const [slot,{anchor,fit,labeled,sponsored}] of planned){
   if(slots.has(slot))continue;
   const host=document.createElement('div');
-  let position;
-  if(fit){
+  let position,display;
+  if(sponsored){
+   host.setAttribute('data-reclaim-sponsored','');
+   host.style.cssText='display:block;width:100%;min-width:0;box-sizing:border-box;margin:8px 0';
+   display={value:slot.style.display,priority:slot.style.getPropertyPriority('display')};
+  }else if(fit){
    if(getComputedStyle(slot).position==='static'){
     position={value:slot.style.position,priority:slot.style.getPropertyPriority('position')};
     slot.style.position='relative';
@@ -554,7 +587,12 @@ function scanSlots(){
    host.style.cssText='display:block;max-width:728px;width:100%;margin:14px auto;clear:both;grid-column:1/-1';
    anchor.before(host);
   }
-  slots.set(slot,{...attach(slot,host),anchor,fit,labeled,position});
+  const card=attach(slot,host);
+  if(sponsored){
+   slot.before(host);
+   slot.style.setProperty('display','none','important');
+  }
+  slots.set(slot,{...card,anchor,fit,labeled,position,sponsored,display});
  }
 }
 // The picker runs only on request. Never collect page text, URLs or form values.
@@ -681,10 +719,10 @@ function inspectRegion(target){
   if(result.reason){detail+=' · '+result.reason;proposal=''}
   if(exceptions.has(proposal)){detail='Excluded by a site exception';proposal=''}
  }else if(result.reason){status='Skipped';detail=result.reason;color='#ffbf32'}
- else if(slots.has(candidate)){status='Placed';detail='Reclaim card in this space';color='#26bb83'}
+ else if(slots.has(candidate)){status='Placed';detail=result.sponsored?'Sponsored content replacement':'Reclaim card in this space';color='#26bb83'}
  else if(!cards.length||cfg.limit>0&&slots.size>=cfg.limit){
   status='Skipped';detail=cards.length?'Page limit reached':'No cards available';color='#ffbf32';
- }else{status='Eligible';detail=result.fit?'Fits reserved space':'Restored placement';color='#26bb83'}
+ }else{status='Eligible';detail=result.sponsored?'Sponsored content replacement':result.fit?'Fits reserved space':'Restored placement';color='#26bb83'}
  const line=rule?(scope||'')+'##'+rule:proposal?site+'##'+proposal:'';
  const size=Math.round(bounds.width)+' × '+Math.round(bounds.height);
  const mount=adjacent&&candidate.matches(adjacent)?candidate.previousElementSibling:candidate.firstElementChild;
@@ -950,12 +988,13 @@ function openMenu(draft){
   const mode=node('section',sitePage);
   mode.style.cssText='margin:12px 0;padding:14px;background:#eff5f1;border-radius:10px';
   node('strong',mode,site);
-  node('p',mode,restore?'Restoring collapsed slots can add space to the page.':'Strict replacement uses only empty, reserved spaces.');
+  node('p',mode,restore?'Restoring collapsed slots can add space to the page.':'Strict mode skips collapsed ad slots.');
   node('button',mode,'Inspect placement').onclick=()=>{dialog.close();startInspector()};
   const toggle=node('button',mode,restore?'Switch to strict replacement':'Restore collapsed ads');
   toggle.onclick=()=>{switchMode();renderSite()};
   node('button',mode,'Pause on this site').onclick=()=>{GM_setValue(pauseKey,true);pauseSite()};
   const details=node('details',sitePage);
+  if(site==='www.reddit.com'&&active.has('shreddit-ad-post'))node('p',mode,'Both modes replace verified sponsored feed posts. Pause to restore them.');
   node('summary',details,report.length+' ad markers \u00b7 '+slots.size+' inline cards');
   const breakdown=new Map();
   for(const line of report)breakdown.set(line,(breakdown.get(line)||0)+1);

@@ -7,3 +7,5 @@ yahoo.com##div[id^="sda-LREC3-iframe_"] + div
 www.yahoo.com##div.yahoo-nebula-ad-placeholder-image
 ! New York Times top advertisement
 www.nytimes.com##div#top.place-ad[data-position="top"][data-size-key="top"]
+! Reddit sponsored feed posts
+www.reddit.com##shreddit-ad-post

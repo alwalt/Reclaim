@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.18.0 · Reddit feed cards
+
+- Show a compact card in place of a verified sponsored Reddit feed post. Pausing Reclaim restores the post.
+
 ## v0.17.0 · Docker Compose and system health
 
 - Fill empty New York Times top ad slots and withdraw the card if an ad loads.

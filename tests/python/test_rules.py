@@ -39,6 +39,14 @@ class ReclaimList(unittest.TestCase):
                     configure.placement_rules(self.root)
             (self.root / (name + ".txt")).write_text(original)
 
+    def test_sponsored_scope(self):
+        self.write("websites", "www.reddit.com##shreddit-ad-post")
+        self.assertEqual(configure.placement_rules(self.root)["sites"]["www.reddit.com"], ["shreddit-ad-post"])
+        for rule in ("example.com##shreddit-ad-post", "www.reddit.com##shreddit-post", "reddit.com##shreddit-ad-post"):
+            self.write("websites", rule)
+            with self.assertRaises(ValueError):
+                configure.placement_rules(self.root)
+
     def test_duplicate(self):
         self.write("generic", "##.ad\n##.ad")
         with self.assertRaisesRegex(ValueError, "generic.txt:4 Duplicate"):

@@ -20,6 +20,76 @@ function setup(markup,url='https://example.org/sample'){
  };
  return {w,d,roots,menus,requests};
 }
+async function redditFeed(){
+ const url='https://www.reddit.com/';
+ const ad='<shreddit-ad-post class="promotedlink" style="display:block!important"><div class="promoted-name-container"><a href="/"><span class="promoted-label">Ad</span></a></div><img><button>Vote</button></shreddit-ad-post>';
+ const feed=body=>'<shreddit-feed>'+body+'</shreddit-feed>';
+ const card='[data-reclaim-sponsored]';
+ const tick=()=>new Promise(resolve=>setTimeout(resolve,400));
+ const normal=ad.replaceAll('shreddit-ad-post','shreddit-post');
+ const p=setup(feed(normal+ad+ad.replace('promoted-label','other')+ad.replace('display:block','display:none')+ad.replace('promotedlink','other')),url);
+ const {d,w}=p,original=d.querySelector('shreddit-ad-post'),parent=original.parentElement;
+ w.eval(source);
+ assert.equal(d.querySelectorAll(card).length,1);
+ assert.equal(original.style.display,'none');
+ assert(original.previousElementSibling.matches(card));
+ assert.equal(d.querySelector('shreddit-post').style.display,'block');
+ const video=original.cloneNode(true);
+ video.style.display='block';
+ video.querySelector('img').replaceWith(d.createElement('video'));
+ parent.append(video);await tick();
+ assert.equal(d.querySelectorAll(card).length,2);
+ parent.prepend(video);await tick();
+ assert.equal(d.querySelectorAll(card).length,2);
+ assert(video.previousElementSibling.matches(card));
+ const previous=video.previousElementSibling;
+ video.remove();await tick();
+ assert(!previous.isConnected);
+ assert.equal(video.style.display,'block');
+ const label=original.querySelector('.promoted-label');
+ label.remove();await tick();
+ assert(!d.querySelector(card));
+ original.querySelector('a').append(label);await tick();
+ assert(original.previousElementSibling.matches(card));
+ original.classList.remove('promotedlink');await tick();
+ assert.equal(original.style.display,'block');
+ assert.equal(original.style.getPropertyPriority('display'),'important');
+ assert(!d.querySelector(card));
+ original.classList.add('promotedlink');await tick();
+ assert(original.previousElementSibling.matches(card));
+ p.menus.Reclaim();
+ const dialog=p.roots.find(r=>r.querySelector('dialog')).querySelector('dialog');
+ const click=label=>Array.from(dialog.querySelectorAll('button')).find(b=>b.textContent===label).click();
+ click('This site');
+ assert(dialog.textContent.includes('Sponsored content replacement'));
+ click('Pause on this site');
+ assert.equal(original.style.display,'block');
+ assert(!d.querySelector(card));
+ assert(original.querySelector('button'));
+ w.close();
+ delete settings['pause:www.reddit.com'];
+ const blocked=setup(feed(ad.replace('display:block','display:none')),url);
+ blocked.w.GM_getValue=(key,fallback)=>key==='reclaim-placement:www.reddit.com'?'restore':fallback;
+ blocked.w.eval(source);
+ assert(!blocked.d.querySelector(card));
+ assert.equal(blocked.requests.length,0);
+ blocked.w.close();
+ for(const [markup,origin,rule] of [[feed(ad),'https://example.net/',''],[ad,url,''],[feed(ad),url,'www.reddit.com#@#shreddit-ad-post'],[feed(normal),url,'www.reddit.com##shreddit-post']]){
+  const test=setup(markup,origin);
+  test.w.GM_getValue=(key,fallback)=>key==='reclaim-personal-rules-v1'?rule:fallback;
+  test.w.eval(source);
+  assert(!test.d.querySelector(card));
+  test.w.close();
+ }
+ const empty=setup(feed(ad),url);
+ empty.w.GM_getValue=(key,fallback)=>fallback;
+ empty.w.GM_xmlhttpRequest=()=>{};
+ empty.w.eval(source);
+ assert(!empty.d.querySelector(card));
+ assert.equal(empty.d.querySelector('shreddit-ad-post').style.display,'block');
+ empty.w.close();
+ console.log('PASS Reddit scope, image and video, scrolling, removal, verification, pause, exceptions and no cards');
+}
 (async()=>{
  const sample=setup(html);
  sample.w.eval(sample.d.querySelector('script').textContent);
@@ -57,6 +127,7 @@ function setup(markup,url='https://example.org/sample'){
  const other=setup(fs.readFileSync('server/preview.html','utf8'),'http://127.0.0.1:8080/preview');
  other.w.eval(source);assert.equal(other.d.querySelectorAll('[data-fit]').length,3);
  other.w.close();
+ await redditFeed();
  const nytMarkup='<div class="ad top-wrapper css-rfqw0c" style="min-height:250px"><div id="top" class="place-ad" data-position="top" data-size-key="top" data-lazy-load="true" data-lazy-load-offset=""></div></div>';
  const nytURL='https://www.nytimes.com/story';
  const nyt=setup(nytMarkup,nytURL);
