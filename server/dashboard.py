@@ -250,6 +250,7 @@ def register(api, database, private, directory, *, origin=ORIGIN):
         except OSError:
             pass
         return dict(username=integrations.read(db,"admin_username","admin"),
+                    placement=integrations.read(db,"easylist_status",{}),
                     guide=integrations.read(db,"guide","done"),installation=installation(network.address(req)),
                     network=network.info(req) if runtime.LIVE and origin==ORIGIN else None,
                     profiles=prefs.profiles(db),integrations=integrations.status(directory,db),
@@ -328,7 +329,7 @@ def register(api, database, private, directory, *, origin=ORIGIN):
             db.execute("INSERT OR REPLACE INTO preferences VALUES(1,?,?)",(revision+1,json.dumps(config)))
             result=state(db,req)
         now=time.time()
-        if (prefs.learning_day(previous,now)!=prefs.learning_day(config,now)
+        if (config["easylist"]!=previous["easylist"] or prefs.learning_day(previous,now)!=prefs.learning_day(config,now)
                 or any(config[k]>previous[k] for k in daily_kinds)):
             (directory/"daily.request").touch()
         (directory/"display.request").touch()

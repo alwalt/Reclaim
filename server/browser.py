@@ -42,6 +42,10 @@ def snapshot(db, now):
             "forecast":config["forecast"],"rotation":config["rotation"]}
     result = {"day":day.isoformat(), "generated":now, "profiles":preferences.profiles(db), "cards":cards,"revision":revision,
             "policy":policy,"window":now//period,"deployment":runtime.DISPLAY_ID}
+    if config["easylist"]:
+        rules = integrations.read(db,"easylist_data")
+        if rules:
+            result["_placements"] = rules
     if deck:
         result["_deck"] = deck
         result["_library"] = library

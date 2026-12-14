@@ -280,6 +280,12 @@ main>div>h1,main>form>h1{margin:26px 0 16px;outline:none}
 <p>Save settings to publish. Anyone on the display network can see profile names and switch profiles.</p>
 </section>
 <div class="grid">
+<section><h2>Placement rules</h2>
+<p>ReclaimList is built in. Choose Off, Fill or Restore in Tampermonkey.</p>
+<label><input type="checkbox" id="easylist" name="easylist"> Add EasyList ad markers</label>
+<p>Check daily for simple ad classes and IDs. Browsers match locally. No browsing history is sent.</p>
+<p id="listState"></p>
+<small>Adapted from <a href="https://easylist.to/">the EasyList authors</a> under <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.</small></section>
 <section><h2>Quotes & learning</h2><div id="batch"></div><p id="estimate"></p>
 <p>A daily limit of zero hides that source. Increases may take until the next hourly check.</p></section>
 <section><h2>Content mix</h2><div id="mode"></div><p id="hint">Interleaving alternates sources until each runs out.</p>
@@ -443,7 +449,7 @@ function profileValues(){
   sources:Array.from(g.querySelectorAll('input:checked'),x=>x.value)}));
 }
 function build(){
- inputs.schedule_timezone=$('#scheduleZone');
+ inputs.schedule_timezone=$('#scheduleZone');inputs.easylist=$('#easylist');
  for(const zone of ['UTC',...(Intl.supportedValuesOf?.('timeZone')||[])])node($('#zones'),'option',zone).value=zone;
  field('batch','selection','Readwise selection',v=>v==='shuffle'?'Shuffle full library':'Scheduled batches');
  field('batch','batch','Quotes per batch',String,1,50);
@@ -638,6 +644,9 @@ listener.onsubmit=async e=>{
 function show(data,refreshIntegrations=true){
  if(refreshIntegrations)showNetwork(data.network);
  state=data;
+ const list=data.placement||{};
+ $('#listState').textContent=!data.config.easylist?'EasyList is off.':(list.failed?'Refresh failed. ':'')+
+  (list.updated?list.accepted+' accepted · '+list.skipped+' skipped · Last successful update '+new Date(list.updated*1000).toLocaleString():'Waiting for first download. Reload for status.');
  $('#activeZone').textContent=state.config.schedule_timezone;
  showInstallation(data.installation);
  if(refreshIntegrations&&data.integrations){

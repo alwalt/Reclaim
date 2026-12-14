@@ -8,7 +8,7 @@ Reclaim uses a small subset of EasyList cosmetic filter syntax to find potential
 | [websites.txt](websites.txt) | `example.org##div[data-promo-space]` | Add a candidate on example.org and its subdomains. |
 | [exceptions.txt](exceptions.txt) | `news.example.org#@#div.ad-slot` | Cancel that exact selector on news.example.org and its subdomains. |
 
-Exceptions win regardless of order. A different selector may still match the same element. Use **Pause on this site** in Tampermonkey to disable all placements locally.
+Exceptions win regardless of order. A different selector may still match the same element. Choose **This site → Off** in Tampermonkey to disable all placements locally.
 
 ## Supported syntax
 
@@ -19,7 +19,7 @@ Exceptions win regardless of order. A different selector may still match the sam
 
 ## Reddit feed posts
 
-The bundled rule `www.reddit.com##shreddit-ad-post` is the only rule allowed to replace occupied content. It requires a direct child of the Reddit feed with the promoted class and label. Reclaim keeps the original node and restores it on pause. Both modes handle visible ads. When a blocker hides an ad, Restore mode can insert a sibling card in a visible feed. Strict mode skips it. Visual replacement does not block downloads or tracking.
+The bundled rule `www.reddit.com##shreddit-ad-post` is the only rule allowed to replace occupied content. It requires a direct child of the Reddit feed with the promoted class and label. Reclaim keeps the original node and restores it on pause. Restore handles visible sponsored posts and can insert a sibling card when a blocker hides one. Fill skips sponsored posts. Visual replacement does not block downloads or tracking.
 
 To leave these posts alone, add `www.reddit.com#@#shreddit-ad-post` in **My rules**. Personal rules cannot authorize replacement of occupied content.
 
@@ -42,6 +42,10 @@ yahoo.com##div[id^="sda-LREC3-iframe_"] + div
 The exact adjacent-sibling form above is restricted to scoped rules and exceptions. Only a plain “Advertisement” label following an empty mount qualifies. Reclaim checks the label’s own dimensions and withdraws the card when the mount fills.
 
 Use **This site → Inspect placement** to copy a matching rule or inspect why a slot was skipped. Review any suggested selector against other pages before submitting it.
+
+## Optional EasyList markers
+
+The server accepts only a single ad-like class or ID on a generic or single-domain rule. It discards tokens with matching cosmetic exceptions, even when the exception is site-specific. The browser revalidates tokens, checks page classes and IDs locally, and activates at most 128 additional matched selectors per page. Imported rules cannot replace occupied posts. ReclaimList and personal exceptions remain in control.
 
 ## Distribution
 

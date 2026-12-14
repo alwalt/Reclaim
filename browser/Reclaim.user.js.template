@@ -33,19 +33,37 @@ function endpoint(value){
 let feedOrigin=endpoint(GM_getValue(connectionKey,null))||originalFeed;
 const site=location.hostname;
 const pauseKey='pause:'+site;
-let paused=GM_getValue(pauseKey,false);
+const breakKey='reclaim-pause-until';
 const key='reading-cards-v1';
 let cfg=GM_getValue(key,{}),weather='',pending=false;
 const excluded=()=> (cfg.exclusions||[]).some(name=>site===name||site.endsWith('.'+name));
-if(excluded())paused=true;
+
 const slots=new Map();
 const modeKey=site==='www.nytimes.com'?'reclaim-placement':'reclaim-placement:'+site;
-let restore=GM_getValue(modeKey,'strict')==='restore';
-function switchMode(){
- const next=!restore;
- GM_setValue(modeKey,next?'restore':'strict');
- restore=next;
- scan();
+const modes=[['off','Off'],['fill','Fill existing spaces'],['restore','Restore hidden spaces']];
+const browserMode=()=>modes.some(([id])=>id===cfg.placement)?cfg.placement:'fill';
+function override(){
+ if(GM_getValue(pauseKey,false))return 'off';
+ const v=GM_getValue(modeKey,'default');
+ return v==='strict'?'fill':modes.some(([id])=>id===v)?v:'default';
+}
+function effective(){return override()==='default'?browserMode():override()}
+function onBreak(){const end=GM_getValue(breakKey,0);return end===-1||end>Date.now()}
+let paused=excluded()||onBreak()||effective()==='off',restore=effective()==='restore',wake;
+function scheduleResume(){
+ clearTimeout(wake);
+ const end=GM_getValue(breakKey,0);
+ if(end>Date.now())wake=setTimeout(()=>{applyMode();updateMenu?.()},end-Date.now()+50);
+}
+function applyMode(){
+ scheduleResume();
+ restore=effective()==='restore';
+ if(excluded()||onBreak()||effective()==='off'){pauseSite();return}
+ if(paused){
+  paused=false;
+  try{applyRules(savedRules())}catch{applyRules('')}
+ }
+ configureCycle();refresh();
 }
 // ReclaimList is validated and bundled at installation. Match domain suffixes locally.
 const placementRules=@@PLACEMENT_RULES@@;
@@ -76,6 +94,47 @@ function parsePersonal(text){
 }
 function savedRules(){return GM_getValue(personalKey,'')}
 let active,exceptions,adjacent,mounts,selector,observedAttributes,scopes;
+const listKey='reclaim-easylist-v1';
+let community=new Map(),communityVersion='none',baseSelector,discovered=new Set();
+function loadCommunity(){
+ const cache=GM_getValue(listKey,null);
+ community.clear();communityVersion='none';
+ if(cache?.origin!==feedOrigin||Date.now()-cache.time>48*3600000)return;
+ const list=cache.list;
+ if(!list?.groups||!/^[a-f0-9]{16}$/.test(list.version))return;
+ communityVersion=list.version;
+ // Only index ad-like classes and IDs. Never run external CSS or scriptlets.
+ for(let domain=site;;domain=domain.includes('.')?domain.slice(domain.indexOf('.')+1):''){
+  const tokens=list.groups[domain];
+  if(Array.isArray(tokens))for(const token of tokens.slice(0,25000)){
+   if(typeof token==='string'&&/^[.#][a-zA-Z_][a-zA-Z0-9_-]{1,79}$/.test(token)&&
+      /(^|[-_])(ad|ads|adunit|adslot|advertisement|advertising)([-_]|$)/i.test(token.slice(1))&&
+      !community.has(token))community.set(token,domain);
+  }
+  if(!domain)break;
+ }
+}
+loadCommunity();
+function discover(root,deep=true){
+ if(!community.size||paused||discovered.size>=128)return false;
+ const before=discovered.size;
+ function check(el){
+  for(const token of ['#'+el.id,...Array.from(el.classList,c=>'.'+c)]){
+   if(discovered.size>=128)break;
+   if(!community.has(token)||active.has(token)||exceptions.has(token)||exceptions.has(el.localName+token))continue;
+   discovered.add(token);active.add(token);scopes.set(token,community.get(token));
+  }
+ }
+ if(root.matches('div,section,aside,ins'))check(root);
+ if(deep)for(const el of root.querySelectorAll('div,section,aside,ins'))check(el);
+ if(before===discovered.size)return false;
+ selector=Array.from(active).join(',');return true;
+}
+function useList(list){
+ GM_setValue(listKey,list?{origin:feedOrigin,time:Date.now(),list}:null);
+ loadCommunity();
+ if(!cancelTrial){try{compileRules(parsePersonal(savedRules()))}catch{compileRules([])}}
+}
 function compileRules(entries){
  active=new Set(placementRules.generic);exceptions=new Set();scopes=new Map();
  for(let domain=site;domain.includes('.');domain=domain.slice(domain.indexOf('.')+1)){
@@ -100,7 +159,8 @@ function compileRules(entries){
   mounts.get(parent).push(child);
  }
  if(location.origin===feedOrigin&&location.pathname==='/preview')active.add('div[data-reclaim-demo]');
- selector=Array.from(active).join(',')||':not(*)';
+ baseSelector=selector=Array.from(active).join(',')||':not(*)';
+ discovered.clear();discover(document.body);
  observedAttributes=new Set(['style','hidden','class','id','aria-hidden','inert']);
  for(const rule of [...active,...Array.from(mounts.values()).flat()]){
   for(const match of rule.matchAll(/\[([a-z0-9_-]+)/g))observedAttributes.add(match[1]);
@@ -171,7 +231,7 @@ function syncFeed(force=false){
  if(!force&&(Date.now()<retryAfter||(!refill&&cache&&Date.now()-cache.at<300000)))return;
  loadingFeed=true;
  const profile=activeProfile,request=generation;
- const params=new URLSearchParams({page:cursor.page,cycle:cursor.cycle});
+ const params=new URLSearchParams({page:cursor.page,cycle:cursor.cycle,placements:communityVersion});
  if(cursor.library)params.set('library',cursor.library);
  if(profile!=='all')params.set('profile',profile);
  if(!force&&cache?.version)params.set('known',cache.version);
@@ -198,6 +258,8 @@ function syncFeed(force=false){
    const rows=v.cards.slice(0,71).filter(c=>c&&Object.hasOwn(labels,c.kind)&&typeof c.body==='string'&&
     typeof c.title==='string'&&typeof c.by==='string')
     .map(c=>({kind:c.kind,body:c.body,title:c.title,by:c.by,url:typeof c.url==='string'?c.url:null}));
+   if(v.placement_version==='off'&&community.size)useList(null);
+   else if(v.placements&&v.placements.version===v.placement_version)useList(v.placements);
    const deck=v.shuffle;
    if(deck&&typeof deck.library==='string'&&/^[a-f0-9]{16}$/.test(deck.library)&&
       Number.isSafeInteger(deck.page)&&deck.page>=0&&Number.isSafeInteger(deck.total)&&
@@ -527,6 +589,7 @@ function redditPlacement(slot){
     container.checkVisibility?.({visibilityProperty:true,opacityProperty:true})===false||
     container.getBoundingClientRect().height<1)return {reason:'Hidden parent feed'};
  if(container.getBoundingClientRect().width<220)return {reason:'Narrow parent feed'};
+
  const item=slots.get(slot);
  // Only measure our sibling instead of the post if we hid the post ourselves.
  const owned=item?.display&&slot.style.display==='none'&&slot.style.getPropertyPriority('display')==='important';
@@ -540,6 +603,7 @@ function redditPlacement(slot){
   if(!restore)return {reason:'Hidden sponsored post'};
   return {anchor:slot,sponsored:'restored'};
  }
+ if(!restore)return {reason:'Sponsored post requires Restore'};
  if(rect.width<220)return {reason:'Narrow sponsored post'};
  return {anchor:slot,sponsored:'replace'};
 }
@@ -550,7 +614,15 @@ function placement(slot){
  if(slot.localName==='shreddit-ad-post')return redditPlacement(slot);
  if(!slot.matches('div,section,aside,ins'))return {reason:'Unsupported element'};
  const siblingLabel=adjacent&&slot.matches(adjacent);
- if(!siblingLabel&&slot.parentElement?.closest(selector))return {reason:'Nested marker'};
+ if(discovered.size&&!slot.matches(baseSelector)){
+  if(slot.closest('shreddit-ad-post,[role="alert"],[role="status"],[aria-live]')||
+     slot.querySelector(baseSelector)||Array.from(slot.children).some(el=>el!==slots.get(slot)?.host)||
+     slot.textContent.trim()||getComputedStyle(slot).backgroundImage?.includes('url(')){
+   return {reason:'Community marker contains content'};
+  }
+  if(Array.from(exceptions).some(r=>simplePattern.test(r)&&slot.matches(r)))return {reason:'Excluded by rule'};
+ }
+ if(!siblingLabel&&slot.parentElement?.closest(baseSelector))return {reason:'Nested marker'};
  if(slot.closest(protectedArea)||slot.querySelector(content))return {reason:'Protected page content'};
  if(siblingLabel){
   const mount=slot.previousElementSibling;
@@ -576,7 +648,7 @@ function placement(slot){
   return {anchor:slot,fit:true};
  }
  if(slot.textContent.trim()||slot.querySelector('img,iframe,canvas,svg,audio'))return {reason:'Occupied marker'};
- if(!restore)return {reason:'Collapsed \u00b7 skipped in strict mode'};
+ if(!restore)return {reason:'Collapsed \u00b7 skipped in Fill mode'};
  let anchor=slot;
  for(let depth=0;depth<=12;depth++){
   const parent=anchor.parentElement;
@@ -829,7 +901,7 @@ function inspectRegion(target){
  const id=mount?.id&&/^[\w-]{1,80}$/.test(mount.id)&&rule?.includes('[id^=')?mount.id:'';
  const info=['Website  '+site,'Size  '+size+' px','Element  '+candidate.localName,
   id&&'Ad ID  '+id,'Status  '+status,'Reason  '+detail,
-  line?(rule?'Matched rule  ':'Suggested rule  ')+line:'No safe rule to suggest'].filter(Boolean).join('\n');
+  line?(rule?(discovered.has(rule)?'EasyList rule  ':'Matched rule  '):'Suggested rule  ')+line:'No safe rule to suggest'].filter(Boolean).join('\n');
  return {bounds,status,detail,color,size,line,info,suggested:!!proposal};
 }
 function startInspector(){
@@ -947,18 +1019,13 @@ function openMenu(draft){
   if(difference>0)node('p',dialog,'Reclaim v'+offered+' is available. Check for updates in Tampermonkey.');
  }
  node('button',top,'Close').onclick=()=>dialog.close();
- if(paused){
-  if(excluded()){
+ if(excluded()){
    node('p',dialog,'Excluded by your browser settings. Edit the list from Reclaim on another site or remove the matching rule below.');
    node('button',dialog,'Remove matching exclusions and reload').onclick=()=>{
     cfg.exclusions=cfg.exclusions.filter(n=>site!==n&&!site.endsWith('.'+n));
     GM_setValue(key,cfg);dialog.close();location.reload();
    };
    dialog.showModal();return;
-  }
-  node('p',dialog,'Paused on '+site);
-  node('button',dialog,'Resume and reload').onclick=()=>{GM_setValue(pauseKey,false);dialog.close();location.reload()};
-  dialog.showModal();return;
  }
  const nav=node('nav',dialog);nav.setAttribute('aria-label','Reclaim sections');
  const panels=['Preview','Profile','This site','Display','My rules','Server'].map(label=>{
@@ -1065,12 +1132,14 @@ function openMenu(draft){
  const placementInfo=node('p',editor);placementInfo.id='page-placement';
  const status=node('p',editor,weatherStatus);
  node('p',display,'These preferences apply to this browser only.');
- function selectOption(title,id,choices,current){
-  const label=node('label',display,title);label.htmlFor=id;
-  const input=node('select',display);input.id=id;
+ function selectOption(title,id,choices,current,parent=display){
+  const label=node('label',parent,title);label.htmlFor=id;
+  const input=node('select',parent);input.id=id;
   for(const [value,text] of choices)node('option',input,text).value=value;
   input.value=String(current);return input;
  }
+ const defaultPlacement=selectOption('Default placement','default-placement',modes,browserMode());
+ node('p',display,'Site overrides take priority. Off leaves your ad blocker in control.');
  const layout=selectOption('Weather layout','weather-layout',[['editorial','Editorial'],['compact','Compact']],cfg.layout||'editorial');
  const theme=selectOption('Card theme','theme',[['auto','Match system'],['light','Light'],['dark','Dark']],cfg.theme||'auto');
  const limit=selectOption('Maximum cards per page','limit',[[0,'Unlimited'],...[1,2,3,4,5,6,8,10,15,20].map(n=>[n,String(n)])],cfg.limit||0);
@@ -1086,23 +1155,42 @@ function openMenu(draft){
   if(exclusions.some(n=>n.length>253||!n.split('.').every(part=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(part)))){
    error.textContent='Enter a hostname such as example.org.';return;
   }
-  cfg={...cfg,layout:layout.value,theme:theme.value,limit:Number(limit.value),cycle:Number(cycle.value),exclusions};
-  GM_setValue(key,cfg);configureCycle();
-  if(excluded()){pauseSite();return}
-  refresh();select(home);
+  cfg={...cfg,placement:defaultPlacement.value,layout:layout.value,theme:theme.value,limit:Number(limit.value),cycle:Number(cycle.value),exclusions};
+  GM_setValue(key,cfg);applyMode();
+  if(excluded()){dialog.close();return}
+  select(paused?sitePage:home);
  };
  function renderSite(){
   sitePage.replaceChildren();
   const mode=node('section',sitePage);
   mode.style.cssText='margin:12px 0;padding:14px;background:#eff5f1;border-radius:10px';
   node('strong',mode,site);
-  node('p',mode,restore?'Restoring collapsed slots can add space to the page.':'Strict mode skips collapsed ad slots.');
+  const placement=selectOption('Placement on this site','site-placement',
+   [['default','Use browser default ('+browserMode()+')'],...modes],override(),mode);
+  placement.onchange=()=>{
+   GM_setValue(modeKey,placement.value);GM_setValue(pauseKey,false);
+   applyMode();renderSite();
+  };
+  node('p',mode,paused?'Off. Your ad blocker stays in control.':restore?
+   'Restore can add space beside hidden ad slots and replace verified Reddit ads.':
+   'Fill uses existing space and skips hidden slots and sponsored posts.');
+  if(onBreak()){
+   const end=GM_getValue(breakKey,0);
+   node('p',mode,end===-1?'All sites paused.':'All sites paused until '+new Date(end).toLocaleString());
+   node('button',mode,'Resume all sites').onclick=()=>{GM_setValue(breakKey,0);applyMode();renderSite()};
+  }else{
+   const duration=selectOption('Pause Reclaim across this browser','pause-duration',
+    [['0','Choose duration'],['15','15 minutes'],['60','1 hour'],['day','Until tomorrow'],['manual','Until resumed']],'0',mode);
+   duration.onchange=()=>{
+    const v=duration.value;if(v==='0')return;
+    const end=v==='manual'?-1:v==='day'?new Date().setHours(24,0,0,0):Date.now()+Number(v)*60000;
+    GM_setValue(breakKey,end);applyMode();renderSite();
+   };
+  }
+  if(paused)return;
+  if(community.size)node('p',mode,'EasyList · '+discovered.size+' matching ad selectors');
   node('button',mode,'Inspect placement').onclick=()=>{dialog.close();startInspector()};
-  const toggle=node('button',mode,restore?'Switch to strict replacement':'Restore collapsed ads');
-  toggle.onclick=()=>{switchMode();renderSite()};
-  node('button',mode,'Pause on this site').onclick=()=>{GM_setValue(pauseKey,true);pauseSite()};
   const details=node('details',sitePage);
-  if(site==='www.reddit.com'&&active.has('shreddit-ad-post'))node('p',mode,'Both modes replace visible sponsored posts. Restore mode also adds cards beside hidden ads.');
   node('summary',details,report.length+' ad markers \u00b7 '+slots.size+' inline cards');
   const breakdown=new Map();
   for(const line of report)breakdown.set(line,(breakdown.get(line)||0)+1);
@@ -1143,7 +1231,7 @@ function openMenu(draft){
   card.draw();
   if(!sitePage.hidden)renderSite();
  };
- select(draft?personal:home);updateMenu();dialog.showModal();restartReading();
+ select(paused?sitePage:draft?personal:home);updateMenu();dialog.showModal();restartReading();
 }
 GM_registerMenuCommand('Reclaim',()=>openMenu());
 let cycleTimer;
@@ -1164,15 +1252,22 @@ function configureCycle(){
 configureCycle();
 function pauseSite(){
  if(paused)return;
- paused=true;cancelTrial?.();stopInspector?.();started=false;clearInterval(cycleTimer);
+ paused=true;cancelTrial?.();stopInspector?.();started=false;startupPending=false;
+ generation++;loadingFeed=false;pending=false;clearInterval(cycleTimer);clearTimeout(timer);timer=0;
  observer.disconnect();sizes?.disconnect();
  for(const [slot,item] of slots)detach(slot,item);
- menuDialog?.close();
+ watched.clear();report=[];
 }
 let timer;
 function schedule(){if(!timer)timer=setTimeout(()=>{timer=0;scan()},250)}
 // Avoid repeatedly scanning busy pages unless a candidate appears or changes.
 const observer=new MutationObserver(records=>{
+ if(community.size&&discovered.size<128){
+  for(const r of records){
+   if(r.type==='attributes'&&['class','id'].includes(r.attributeName)&&discover(r.target,false))schedule();
+   for(const child of r.addedNodes)if(child.nodeType===1&&discover(child))schedule();
+  }
+ }
  if(timer)return;
  for(const r of records){
   const el=r.target.nodeType===1?r.target:r.target.parentElement;
@@ -1186,7 +1281,7 @@ function observeMarkers(){
  observer.disconnect();
  if(!paused)observer.observe(document.body,{childList:true,subtree:true,attributes:true,characterData:true,attributeFilter:Array.from(observedAttributes)});
 }
-observeMarkers();
+observeMarkers();scheduleResume();
 window.addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(scan,350)});
 function checkFeed(){
  const old=GM_getValue(feedKey,null);
@@ -1198,18 +1293,23 @@ function changeFeed(value){
  if(target===feedOrigin)return;
  feedOrigin=target;generation++;loadingFeed=false;pending=false;weather='';retryAfter=0;feedMessage='';
  GM_setValue(feedKey,null);GM_setValue(weatherKey,null);GM_setValue(catalogKey,[{id:'all',name:'All shared'}]);
- activeProfile='all';GM_setValue(profileKey,'all');
+ activeProfile='all';GM_setValue(profileKey,'all');useList(null);
  refresh();if(started&&!paused)syncFeed(true);
 }
 if(typeof GM_addValueChangeListener==='function'){
+ GM_addValueChangeListener(listKey,(_k,_old,_new,remote)=>{
+  if(remote){loadCommunity();if(!paused&&!cancelTrial)applyRules(savedRules())}
+ });
  GM_addValueChangeListener(personalKey,(_k,_old,value,remote)=>{
   if(remote&&!paused&&!cancelTrial)applyRules(value||'');
  });
  GM_addValueChangeListener(connectionKey,(_k,_old,value,remote)=>{if(remote)changeFeed(value)});
  GM_addValueChangeListener(profileKey,(_k,_old,id,remote)=>{if(remote)chooseProfile(id)});
- GM_addValueChangeListener(pauseKey,(_k,_old,value,remote)=>{if(remote&&value)pauseSite()});
+ for(const k of [pauseKey,modeKey,breakKey])GM_addValueChangeListener(k,(_k,_old,value,remote)=>{
+  if(remote){applyMode();updateMenu?.()}
+ });
  GM_addValueChangeListener(feedKey,(_k,_old,_new,remote)=>{if(remote&&started&&(_old?.version!==_new?.version||!_new)){applyWeatherPolicy();refresh()}});
- GM_addValueChangeListener(key,(_k,_old,value,remote)=>{if(remote&&value){cfg=value;if(excluded()){pauseSite();return}configureCycle();weather='';refresh();if(started){checkFeed();getWeather()}}});
+ GM_addValueChangeListener(key,(_k,_old,value,remote)=>{if(remote&&value){cfg=value;weather='';applyMode();if(started){checkFeed();getWeather()}}});
 }
 scan();
 setInterval(()=>{if(started&&!document.hidden)checkFeed()},300000);

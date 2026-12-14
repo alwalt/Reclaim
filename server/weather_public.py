@@ -62,12 +62,15 @@ def shuffle_order(count, cycle):
 
 @app.get("/cards")
 def cards(request: Request, highlights: bool = True, known: str = "", profile: str = "all",
-          page: int = -1, cycle: int = 0, library: str = ""):
+          page: int = -1, cycle: int = 0, library: str = "", placements: str = ""):
     if not request.client or not allowed(request.client.host):
         return Response(status_code=403)
     try:
         stamp = DISPLAY.stat()
         data = published(DISPLAY, stamp.st_ino, stamp.st_mtime_ns).copy()
+        rules = data.pop("_placements", None)
+        if placements:
+            data["placement_version"] = rules["version"] if rules else "off"
         deck = data.pop("_deck", None)
         revision = data.pop("_library", None)
         data.pop("build", None)
@@ -118,7 +121,9 @@ def cards(request: Request, highlights: bool = True, known: str = "", profile: s
     data["dashboard_port"]=network.current["port"]
     version=hashlib.sha256(json.dumps({k:v for k,v in data.items() if k!="generated"},
                                       sort_keys=True).encode()).hexdigest()[:20]
-    if known==version:
+    if placements and rules and placements!=rules["version"]:
+        data["placements"] = rules
+    elif known==version:
         return Response(status_code=204,headers={"Cache-Control":"no-store"})
     data["version"]=version
     return Response(json.dumps(data), media_type="application/json", headers={

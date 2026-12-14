@@ -1,4 +1,4 @@
-"""Daily learning cards. Only public Wikimedia endpoints are contacted."""
+"""Refresh daily learning cards and optional community placement rules."""
 import calendar
 import preferences
 from hashlib import sha256
@@ -201,8 +201,10 @@ def read(db, day, kind=None, count=21, cooldown=0, draw=False):
 if __name__=="__main__":
     import integrations
     import system_status
+    import easylist
     db = sqlite3.connect(runtime.DB, timeout=15)
     try:
+        easylist.update(db)
         day=today(db)
         failures=refresh(db,day)
         if db.total_changes:

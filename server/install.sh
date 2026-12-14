@@ -14,7 +14,7 @@ install -d -m 700 -o reclaim -g reclaim @@DATA_DIR@@
 install -d -m 755 -o root -g root /opt/reclaim
 install -d -m 750 -o root -g reclaim /etc/reclaim
 install -d -m 755 -o reclaim -g reclaim /var/lib/reclaim-network
-install -m 644 network.py system_status.py serve.py first_run.py integrations.py dashboard.py dashboard.html preferences.py readwise_sync.py runtime.py deployment.json Reclaim.user.js preview.html browser.py app.py daily.py weather.py weather_public.py /opt/reclaim/
+install -m 644 easylist.py network.py system_status.py serve.py first_run.py integrations.py dashboard.py dashboard.html preferences.py readwise_sync.py runtime.py deployment.json Reclaim.user.js preview.html browser.py app.py daily.py weather.py weather_public.py /opt/reclaim/
 install -m 644 reclaim-*.path reclaim-readwise.service reclaim-readwise.timer reclaim-display.service reclaim-display.timer reclaim-daily.service reclaim-daily.timer reclaim-weather.service reclaim-weather.timer reclaim-weather-public.service /etc/systemd/system/
 install -m 644 reclaim.service /etc/systemd/system/reclaim.service
 umask 077

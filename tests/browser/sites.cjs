@@ -20,14 +20,19 @@ function setup(markup,url='https://example.org/sample'){
  };
  return {w,d,roots,menus,requests};
 }
+function choose(menu,value,id='site-placement'){
+ const select=menu.querySelector('#'+id);select.value=value;select.onchange();
+}
 async function redditFeed(){
+ const modeKey='reclaim-placement:www.reddit.com';
+ settings[modeKey]='restore';
  const url='https://www.reddit.com/';
  const ad='<shreddit-ad-post class="promotedlink" style="display:block!important"><div class="promoted-name-container"><a href="/"><span class="promoted-label">Ad</span></a></div><img><button>Vote</button></shreddit-ad-post>';
  const feed=body=>'<shreddit-feed>'+body+'</shreddit-feed>';
  const card='[data-reclaim-sponsored]';
  const tick=()=>new Promise(resolve=>setTimeout(resolve,400));
  const normal=ad.replaceAll('shreddit-ad-post','shreddit-post');
- const p=setup(feed(normal+ad+ad.replace('promoted-label','other')+ad.replace('display:block','display:none')+ad.replace('promotedlink','other')),url);
+ const p=setup(feed(normal+ad+ad.replace('promoted-label','other')+ad.replace('promotedlink','other')),url);
  const {d,w}=p,original=d.querySelector('shreddit-ad-post'),parent=original.parentElement;
  w.eval(source);
  assert.equal(d.querySelectorAll(card).length,1);
@@ -62,12 +67,13 @@ async function redditFeed(){
  const click=label=>Array.from(dialog.querySelectorAll('button')).find(b=>b.textContent===label).click();
  click('This site');
  assert(dialog.textContent.includes('Sponsored content replacement'));
- click('Pause on this site');
+ choose(dialog,'off');
  assert.equal(original.style.display,'block');
  assert(!d.querySelector(card));
  assert(original.querySelector('button'));
  w.close();
  delete settings['pause:www.reddit.com'];
+ delete settings[modeKey];
  const hidden=ad.replace('display:block','display:none');
  const blocked=setup(feed(hidden.repeat(4)),url);
  const posts=[...blocked.d.querySelectorAll('shreddit-ad-post')];
@@ -80,7 +86,7 @@ async function redditFeed(){
  const press=label=>Array.from(controls.querySelectorAll('button')).find(b=>b.textContent===label).click();
  press('This site');
  assert(controls.textContent.includes('Hidden sponsored post'));
- press('Restore collapsed ads');
+ choose(controls,'restore');
  assert.equal(blocked.d.querySelectorAll(card).length,4);
  assert(controls.textContent.includes('Restored sponsored placement'));
  assert(posts.every(post=>post.previousElementSibling.matches(card)));
@@ -88,9 +94,9 @@ async function redditFeed(){
  await tick();
  assert.equal(first,posts[0].previousElementSibling);
  assert.deepEqual(posts.map(post=>post.outerHTML),before);
- press('Switch to strict replacement');
+ choose(controls,'fill');
  assert(!blocked.d.querySelector(card));
- press('Restore collapsed ads');
+ choose(controls,'restore');
  const stream=posts[0].parentElement;
  stream.hidden=true;await tick();
  assert(!blocked.d.querySelector(card));
@@ -98,11 +104,12 @@ async function redditFeed(){
  assert.equal(blocked.d.querySelectorAll(card).length,4);
  posts[0].remove();await tick();
  assert.equal(blocked.d.querySelectorAll(card).length,3);
- press('Pause on this site');
+ choose(controls,'off');
  assert(!blocked.d.querySelector(card));
  assert.deepEqual(posts.map(post=>post.outerHTML),before);
  blocked.w.close();
  delete settings['pause:www.reddit.com'];
+ settings[modeKey]='restore';
  const css=setup('<style>shreddit-ad-post{display:none!important}</style>'+feed(ad.replace('style="display:block!important"','')),url);
  css.w.eval(source);
  assert(css.d.querySelector(card));
@@ -165,17 +172,50 @@ async function redditFeed(){
  assert.deepEqual(Object.keys(p.menus),['Reclaim']);p.menus.Reclaim();
  const menu=p.roots.find(r=>r.querySelector('dialog')).querySelector('dialog');
  const click=label=>Array.from(menu.querySelectorAll('button')).find(b=>b.textContent===label).click();
- click('This site');click('Restore collapsed ads');
+ click('This site');choose(menu,'restore');
  assert.equal(settings['reclaim-placement:example.org'],'restore');
- click('Pause on this site');assert.equal(menu.open,false);
+ choose(menu,'off');assert.equal(menu.querySelector('#site-placement').value,'off');click('Close');
  assert.deepEqual(Object.keys(p.menus),['Reclaim']);p.w.close();
  const paused=setup('<div class="ad-slot"></div>');paused.w.eval(source);
  assert.equal(paused.requests.length,0);assert.equal(paused.roots.length,0);assert.deepEqual(Object.keys(paused.menus),['Reclaim']);
- paused.menus.Reclaim();assert(paused.roots[0].querySelector('dialog').textContent.includes('Resume and reload'));paused.w.close();
+ paused.menus.Reclaim();
+ const controls=paused.roots[0].querySelector('dialog');
+ assert.equal(controls.querySelector('#site-placement').value,'off');
+ choose(controls,'default');assert(paused.d.querySelector('[data-fit]'));
+ choose(controls,'manual','pause-duration');assert(!paused.d.querySelector('[data-fit]'));
+ Array.from(controls.querySelectorAll('button')).find(b=>b.textContent==='Resume all sites').click();
+ assert(paused.d.querySelector('[data-fit]'));
+ const control=label=>Array.from(controls.querySelectorAll('button')).find(b=>b.textContent===label).click();
+ control('Display');controls.querySelector('#default-placement').value='off';control('Save display');
+ assert(!paused.d.querySelector('[data-fit]'));
+ choose(controls,'fill');assert(paused.d.querySelector('[data-fit]'));
+ choose(controls,'default');assert(!paused.d.querySelector('[data-fit]'));
+ control('Display');controls.querySelector('#default-placement').value='fill';control('Save display');
+ assert(paused.d.querySelector('[data-fit]'));paused.w.close();
  const other=setup(fs.readFileSync('server/preview.html','utf8'),'http://127.0.0.1:8080/preview');
  other.w.eval(source);assert.equal(other.d.querySelectorAll('[data-fit]').length,3);
  other.w.close();
  await redditFeed();
+ const communityURL='https://news.sample.org/story';
+ const community=setup('<main><div class="ad-rail"></div><div class="ad-promo"><img></div><div class="ad-denied"></div><div class="ad-ignored"></div><div class="not-an-advert"></div></main>',communityURL);
+ const cacheKey='reclaim-easylist-v1';
+ settings[cacheKey]={time:Date.now(),origin:source.match(/const originalFeed='([^']+)'/)[1],
+  list:{version:'1234567890abcdef',groups:{'':['.ad-rail','.ad-promo','.ad-denied','.not-an-advert','.ad-x,body'],
+   'sample.org':['#ad-late'],'other.org':['.ad-ignored']}}};
+ settings['reclaim-personal-rules-v1']='sample.org#@#.ad-denied';
+ community.w.eval(source);
+ assert.equal(community.d.querySelectorAll('[data-fit]').length,1);
+ assert(community.d.querySelector('.ad-rail [data-fit]'));
+ assert(!community.requests.some(req=>req.url.includes('sample.org')));
+ community.d.querySelector('main').insertAdjacentHTML('beforeend','<div id="ad-late"></div>');
+ await new Promise(r=>setTimeout(r,400));
+ assert(community.d.querySelector('#ad-late [data-fit]'));
+ community.d.querySelector('.ad-rail').append('content');
+ await new Promise(r=>setTimeout(r,400));
+ assert(!community.d.querySelector('.ad-rail [data-fit]'));
+ community.w.close();
+ delete settings[cacheKey];delete settings['reclaim-personal-rules-v1'];
+ console.log('PASS local EasyList matching, exceptions, late insertion, occupied and unsafe elements');
  const nytMarkup='<div class="ad top-wrapper css-rfqw0c" style="min-height:250px"><div id="top" class="place-ad" data-position="top" data-size-key="top" data-lazy-load="true" data-lazy-load-offset=""></div></div>';
  const nytURL='https://www.nytimes.com/story';
  const nyt=setup(nytMarkup,nytURL);

@@ -18,9 +18,15 @@ The demo uses sample content and works offline without an extension, server, or 
 
 ## How it works
 
-Reclaim works alongside an ad blocker. It looks for recognizable ad markers and checks whether the space is empty. In the default **strict** mode, a card needs a visible slot at least 220 × 80 pixels. Pages without a suitable space stay unchanged.
+Reclaim works alongside an ad blocker. It looks for recognizable ad markers and checks whether the space is empty. In the default **Fill** mode, a card needs a visible slot at least 220 × 80 pixels. Pages without a suitable space stay unchanged.
 
-If a blocker collapses every slot, you can enable **Restore collapsed ads** for that site. Reclaim can then insert a card beside a hidden placeholder, which may move the surrounding text.
+Choose **Display → Default placement** for this browser. Under **This site**, select **Use browser default** or set a hostname override. Changes apply across tabs. Excluded domains stay off.
+
+- **Off** removes Reclaim cards and leaves your blocker in control.
+- **Fill** uses existing spaces and skips sponsored posts.
+- **Restore** also inserts cards beside suitable collapsed placeholders and replaces verified Reddit feed ads. It can shift surrounding text. A removed element leaves no reliable anchor.
+
+Use **This site → Pause Reclaim across this browser** to take a break for 15 minutes, an hour, until local midnight or until you resume. A pause preserves your site choices.
 
 | Component | Role |
 | --- | --- |
@@ -102,8 +108,8 @@ Open **Tampermonkey → Reclaim** on a page where the script is enabled.
 | --- | --- |
 | **Preview** | Browse available cards and sync the latest published set. |
 | **Profile** | Switch profiles and check loaded sources and page placement. |
-| **This site** | Inspect placement decisions, locate cards, change placement mode, or pause the site. |
-| **Display** | Set a theme and weather layout, limit cards per page, cycle every 30, 60, or 120 seconds, and exclude domains. |
+| **This site** | Inspect placements, override the browser default, or temporarily pause all sites. |
+| **Display** | Choose a default placement, set a theme and weather layout, limit cards per page, cycle every 30, 60, or 120 seconds, and exclude domains. |
 | **My rules** | Try, edit, disable, delete, import or export personal placement rules. |
 | **Server** | Test the connection or change the feed address. |
 
@@ -131,6 +137,12 @@ Open **My rules** to edit the list. Use one [ReclaimList rule](rules/README.md) 
 Choose **Report website** to review a local preview. **Open GitHub draft** sends the displayed site and diagnostic details to GitHub in the draft URL. Remove sensitive information before sharing and submit the issue yourself on GitHub. The draft omits page paths, query strings and card contents. Saving a personal rule does not submit it for community use. See [Contributing](CONTRIBUTING.md) to propose a rule for a future release.
 
 ## ReclaimList
+
+**Optional EasyList markers** — In **Dashboard → Placement rules**, check **Add EasyList ad markers** and save. After the first download, open **Tampermonkey → Reclaim → Preview → Sync now** to load them immediately. Reload the dashboard to see the last successful check and rule counts.
+
+The server checks daily, keeps the last working set on failure, and retries failed downloads hourly. The browser receives a filtered index with its card sync and matches locally. No page URL is needed. Reclaim cannot see uBlock’s internal decisions. Disabling this option clears imported rules on the next successful sync. No additional browser permissions are needed.
+
+Only simple ad-related class and ID selectors are eligible. Rules from [the EasyList authors](https://easylist.to/) are filtered, deduplicated and grouped by domain under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). They remain separate from the MIT-licensed code.
 
 [Placement rules](rules/README.md) use a small subset of EasyList cosmetic syntax. Reclaim bundles them with the userscript and checks them in the browser. Your server needs no extra service or settings. Keep your ad blocker enabled.
 

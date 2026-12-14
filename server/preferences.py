@@ -9,7 +9,7 @@ import integrations
 ZONE=ZoneInfo(runtime.LOCATION["timezone"])
 SCHEMA="""CREATE TABLE IF NOT EXISTS preferences(
  id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL, data TEXT NOT NULL);"""
-DEFAULTS=dict(schedule_timezone=ZONE.key, show_highlight=True, show_history=True, show_wikipedia=True, show_weather=runtime.WEATHER["enabled"],
+DEFAULTS=dict(easylist=False,schedule_timezone=ZONE.key, show_highlight=True, show_history=True, show_wikipedia=True, show_weather=runtime.WEATHER["enabled"],
               selection="batch", batch=8, rotation=6, history=5, wikipedia=5, word=1,
               readwise_hour=4, readwise_interval=24, daily_hour=0,
               forecast=30, air=60, week=180, publish=10,

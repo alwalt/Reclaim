@@ -1,10 +1,19 @@
 # Changelog
 
-## v0.18.1 · Reddit placement with ad blockers
+## v0.19.0 · Placement controls and EasyList
+
+### Added
+
+- Choose Off, Fill or Restore for your browser and override it on individual sites. Pause across tabs for 15 minutes, an hour, until tomorrow, or until you resume.
+- Optionally use a restricted subset of EasyList ad markers with the existing placement checks.
+
+### Changed
+
+- Use Restore to replace sponsored Reddit posts. Fill leaves them alone. Existing Restore and paused site preferences carry over.
 
 ### Fixed
 
-- Restore mode now inserts a card beside a verified Reddit ad hidden by a blocker when the feed is visible and wide enough. Strict mode skips hidden ads. Switching modes or pausing leaves the blocker’s styling intact.
+- Restore mode now inserts a card beside a verified Reddit ad hidden by a blocker when the feed is visible and wide enough. Fill mode skips hidden ads. Switching modes or pausing leaves the blocker’s styling intact.
 
 ## v0.18.0 · Readwise Shuffle and Reddit feed cards
 
