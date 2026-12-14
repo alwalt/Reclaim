@@ -4,15 +4,23 @@ set -euo pipefail
 cd "$(dirname "$0")"
 if (( EUID != 0 )); then echo "Run sudo bash install.sh on the server." >&2; exit 1; fi
 if [[ ! -d /run/systemd/system ]]; then echo "Reclaim needs a server running systemd." >&2; exit 1; fi
-if (( $# == 0 )); then
+upgrade=false
+if [[ ${1:-} == --repair-network ]]; then
+    shift
+    [[ $# == 1 || ( $# == 2 && $2 == --renew-certificate ) ]] || { echo "Expected DNS name or ip, optionally --renew-certificate"; exit 1; }
+    upgrade=true
+elif (( $# == 0 )); then
     if [[ -e /opt/reclaim/deployment.json ]]; then
-        set -- --config /opt/reclaim/deployment.json
+        upgrade=true
     elif [[ -e /etc/reclaim || -e /var/lib/reclaim ]]; then
         echo "Existing installation detected. Supply --config /path/to/config.yaml." >&2
         exit 1
     else
         set -- --auto
     fi
+elif [[ $# == 2 && $1 == --config && $2 == /opt/reclaim/deployment.json ]]; then
+    shift 2
+    upgrade=true
 elif [[ $# != 2 || $1 != --config ]]; then
     echo "Usage: sudo bash install.sh [--config /absolute/path/to/config.yaml]" >&2
     exit 1
@@ -35,5 +43,13 @@ if sys.version_info < (3,11) or not pydantic.VERSION.startswith("2."):
     sys.exit("Reclaim requires Python 3.11+ and Pydantic 2.")'
 stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
-/usr/bin/python3 -I configure.py "$@" --output "$stage"
-bash "$stage/install.sh"
+if $upgrade; then
+    /usr/bin/python3 -I network_repair.py --output "$stage" "$@"
+else
+    /usr/bin/python3 -I configure.py "$@" --output "$stage"
+fi
+if $upgrade && (( $# )); then
+    bash "$stage/install.sh" "$1"
+else
+    bash "$stage/install.sh"
+fi

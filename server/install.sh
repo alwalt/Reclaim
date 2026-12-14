@@ -7,14 +7,18 @@ bundle="$PWD"
 ip -4 -o addr show | awk '{print $4}' | cut -d/ -f1 | grep -Fx '@@ADDRESS@@' >/dev/null
 if [ -e /etc/reclaim/server.crt ] || [ -e /etc/reclaim/server.key ]; then
     test -s /etc/reclaim/server.key
-    openssl x509 -in /etc/reclaim/server.crt -noout -checkip '@@ADDRESS@@' | grep -F 'does match'
+    openssl x509 -in /etc/reclaim/server.crt -noout -checkend 0 >/dev/null || echo 'Review certificate expiry' >&2
+    if ! openssl x509 -in /etc/reclaim/server.crt -noout -checkip '@@ADDRESS@@' | grep -Fq 'does match'; then
+        echo 'The current IP is missing from the HTTPS certificate. Use a matching DNS name or run install.sh --repair-network ip --renew-certificate.' >&2
+    fi
+    python3 -I -c 'import ssl; ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER).load_cert_chain("/etc/reclaim/server.crt","/etc/reclaim/server.key")'
 fi
 id -u reclaim >/dev/null 2>&1 || useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin reclaim
 install -d -m 700 -o reclaim -g reclaim @@DATA_DIR@@
 install -d -m 755 -o root -g root /opt/reclaim
 install -d -m 750 -o root -g reclaim /etc/reclaim
 install -d -m 755 -o reclaim -g reclaim /var/lib/reclaim-network
-install -m 644 easylist.py network.py system_status.py serve.py first_run.py integrations.py dashboard.py dashboard.html preferences.py readwise_sync.py runtime.py deployment.json Reclaim.user.js preview.html browser.py app.py daily.py weather.py weather_public.py /opt/reclaim/
+install -m 644 listener_repair.py easylist.py network.py system_status.py serve.py first_run.py integrations.py dashboard.py dashboard.html preferences.py readwise_sync.py runtime.py deployment.json Reclaim.user.js preview.html browser.py app.py daily.py weather.py weather_public.py /opt/reclaim/
 install -m 644 reclaim-*.path reclaim-readwise.service reclaim-readwise.timer reclaim-display.service reclaim-display.timer reclaim-daily.service reclaim-daily.timer reclaim-weather.service reclaim-weather.timer reclaim-weather-public.service /etc/systemd/system/
 install -m 644 reclaim.service /etc/systemd/system/reclaim.service
 umask 077
@@ -42,6 +46,9 @@ if [ @@HTTP_PORT@@ != 0 ]; then
     install -m 644 "$bundle/reclaim-http.service" /etc/systemd/system/
 elif [ -f /etc/systemd/system/reclaim-http.service ]; then
     systemctl disable --now reclaim-http.service
+fi
+if [[ $# == 1 ]]; then
+    runuser -u reclaim -- /usr/bin/python3 -I /opt/reclaim/listener_repair.py "$1"
 fi
 read -r dashboard_port display_port dashboard_host < <(/usr/bin/python3 -B -c 'import sys; sys.path.insert(0, "/opt/reclaim"); import network; n=network.read(); print(n["port"],n["display_port"],n["hostname"] or "@@ADDRESS@@")')
 systemctl daemon-reload

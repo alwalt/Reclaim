@@ -7,7 +7,7 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
     && install -d -m 700 -o 10001 -g 10001 /var/lib/reclaim /etc/reclaim \
     && install -d -m 755 -o 10001 -g 10001 /var/lib/reclaim-network /var/cache/reclaim-display /var/cache/reclaim-weather
 WORKDIR /app
-COPY configure.py config.example.yaml VERSION LICENSE ./
+COPY configure.py network_repair.py config.example.yaml VERSION LICENSE ./
 ARG RECLAIM_VERSION
 RUN test -z "$RECLAIM_VERSION" || test "$RECLAIM_VERSION" = "$(cat VERSION)"
 LABEL org.opencontainers.image.version="${RECLAIM_VERSION:-dev}"

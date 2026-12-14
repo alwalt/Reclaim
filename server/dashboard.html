@@ -160,6 +160,7 @@ main>div>h1,main>form>h1{margin:26px 0 16px;outline:none}
 <label>Schedule time zone<input required id="guideZone" list="zones" maxlength="100"></label>
 <p>Sets the Readwise import time and the start of each learning day.</p>
 <p id="serverAddress"></p>
+<p>Using DHCP? Reserve your address or set up a local DNS name covered by your certificate. Choose Network → Local DNS hostname before installing the browser script.</p>
 </div>
 <div id="step-weather" hidden>
 <p>Choose a forecast location. Times on weather cards follow the city. Your import schedule stays the same.</p>
@@ -218,6 +219,11 @@ main>div>h1,main>form>h1{margin:26px 0 16px;outline:none}
 <p>Use * to listen on all IPv4 interfaces as DHCP changes. For a fixed interface, enter the current server IP. Access stays limited to the networks below.</p>
 <label>Local DNS hostname<input name="hostname" placeholder="Automatic · current IP" maxlength="253"></label>
 <p id="certInfo"></p>
+<details id="repairGuide"><summary>Repair a changed address or certificate</summary>
+<p>Use a DNS name that resolves to this server, or reserve its IP. For a new self-signed certificate, run the following from the current Reclaim source directory on the server. Replace the example with your local DNS name or use <code>ip</code> for a reserved address.</p>
+<pre id="repairCommand" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+<p>Renewal replaces the certificate. Verify its fingerprint and trust it on admin devices. For an externally managed certificate, update it separately and omit <code>--renew-certificate</code>. Reinstall the userscript if its update address changed.</p>
+</details>
 <label>HTTPS dashboard port<input name="port" type="number" min="1024" max="65535" required></label>
 <label>HTTP feed port<input name="display_port" type="number" min="1024" max="65535" required></label>
 <label>Admin networks<input name="admin_subnets" required></label>
@@ -267,6 +273,7 @@ main>div>h1,main>form>h1{margin:26px 0 16px;outline:none}
 <button class="primary">Save weather</button><output id="wxMessage" role="status"></output>
 </form></section></div></div>
 <form id="settings" hidden>
+<p role="status" id="addressWarning" hidden></p>
 <h1 tabindex="-1">Dashboard</h1>
 <p>Changes apply across browsers. Times are in <span id="activeZone"></span>. Appearance and placement stay in Tampermonkey.</p>
 <div class="row" id="stats"></div>
@@ -623,7 +630,18 @@ const listener=$('#listenerForm');
 function showNetwork(n){
  if(!n)return;
  $('#listenerInfo').textContent='Detected IP · '+n.address+' · Feed URL · http://'+(n.settings.hostname||n.address)+':'+n.settings.display_port+(n.http_port?' · Optional HTTP dashboard on '+n.http_port:'');
- $('#certInfo').textContent='Optional. Set up DNS first. HTTPS needs a matching certificate. The original installer used '+n.certificate_host+' and '+n.certificate_ip+'.';
+ const names=n.certificate_names||[n.certificate_host,n.certificate_ip];
+ const host=n.settings.hostname||n.address;
+ const changed=n.address!==n.certificate_ip;
+ const mismatch=!names.includes(host);
+ const warning=$('#addressWarning');
+ warning.hidden=!changed&&!mismatch;
+ warning.textContent=[changed?'Server IP changed from '+n.certificate_ip+' to '+n.address+'.':'',
+  mismatch?'Check HTTPS coverage for '+host+'.':'',warning.hidden?'':'Review Network before updating browsers.'].filter(Boolean).join(' ');
+ $('#certInfo').textContent='Certificate names · '+(names.join(', ')||'unknown')+(mismatch?' · Verify coverage for '+host+' before signing in.':'');
+ $('#repairCommand').textContent=n.docker?
+  'docker compose down\ndocker compose run --rm --no-deps --entrypoint python3 dashboard /app/network_repair.py reclaim.home.arpa --renew-certificate\ndocker compose up -d':
+  'sudo bash install.sh --repair-network reclaim.home.arpa --renew-certificate';
  $('#listenerLimits').textContent='Comma-separated CIDRs. Installed admin ranges · '+n.limits.admin_subnets.join(', ')+' · Display ranges · '+n.limits.allowed_subnets.join(', ');
  for(const [k,v] of Object.entries(n.settings))listener.elements.namedItem(k).value=Array.isArray(v)?v.join(', '):v;
 }

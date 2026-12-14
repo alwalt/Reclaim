@@ -1131,7 +1131,7 @@ function openMenu(draft){
  const loaded=node('p',editor);loaded.id='shared-loaded';
  const placementInfo=node('p',editor);placementInfo.id='page-placement';
  const status=node('p',editor,weatherStatus);
- node('p',display,'These preferences apply to this browser only.');
+ node('p',display,'Browser preferences · Press Ctrl + Shift + Y to open Reclaim on a page.');
  function selectOption(title,id,choices,current,parent=display){
   const label=node('label',parent,title);label.htmlFor=id;
   const input=node('select',parent);input.id=id;
@@ -1234,6 +1234,19 @@ function openMenu(draft){
  select(paused?sitePage:draft?personal:home);updateMenu();dialog.showModal();restartReading();
 }
 GM_registerMenuCommand('Reclaim',()=>openMenu());
+// Keep the menu accessible even when the extension popup loses track of this tab.
+document.addEventListener('keydown',event=>{
+ if(!event.isTrusted||event.defaultPrevented||event.repeat||event.isComposing||
+    !event.ctrlKey||!event.shiftKey||event.altKey||event.metaKey||event.code!=='KeyY')return;
+ const target=event.composedPath()[0];
+ if(target?.isContentEditable||target?.closest?.('input,textarea,select,[role="textbox"],[contenteditable]'))return;
+ event.preventDefault();openMenu();
+});
+window.addEventListener('pageshow',event=>{
+ if(!event.persisted)return;
+ applyMode();
+ if(!paused){discover(document.body);scan();if(started)checkFeed()}
+});
 let cycleTimer;
 function configureCycle(){
  clearInterval(cycleTimer);

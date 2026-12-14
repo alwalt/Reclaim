@@ -8,7 +8,7 @@ async function dashboard(){
  const w=new JSDOM(html,{runScripts:'outside-only',url:'https://127.0.0.1:8443/#mock'}).window;
  const d=w.document;let submitted;
  const limits={admin_subnets:['127.0.0.0/8'],allowed_subnets:['127.0.0.0/8']};
- const network={settings:{bind:'*',hostname:'',port:8443,display_port:8080,...limits},limits,address:'127.0.0.1',certificate_host:'localhost',certificate_ip:'127.0.0.1'};
+ const network={settings:{bind:'*',hostname:'',port:8443,display_port:8080,...limits},limits,address:'127.0.0.1',certificate_host:'localhost',certificate_ip:'127.0.0.2',certificate_names:['reclaim.home.arpa']};
  w.fetch=async(path,opts)=>{
   if(path.endsWith('login'))assert.equal(opts.headers['X-Reclaim-Ticket'],'mock');
   else assert.equal(opts.headers['X-Reclaim-Session'],'session');
@@ -47,6 +47,8 @@ async function dashboard(){
  const networkButton=d.querySelector('[aria-controls=network]');
  assert(d.querySelector('#network').hidden&&!networkButton.hidden);
  networkButton.click();
+ assert.match(d.querySelector('#addressWarning').textContent,/Server IP changed/);
+ assert.match(d.querySelector('#repairCommand').textContent,/--repair-network/);
  assert(!d.querySelector('#network').hidden&&form.hidden);
  d.querySelector('[aria-controls=settings]').click();
  assert(!form.hidden&&d.querySelector('#network').hidden);

@@ -81,6 +81,23 @@ async function redditFeed(){
  delete settings['reading-cards-v1'].placement;
  fresh.w.eval(source);
  assert(fresh.d.querySelector(card));
+ fresh.w.dispatchEvent(new fresh.w.PageTransitionEvent('pageshow',{persisted:true}));
+ assert.equal(fresh.d.querySelectorAll(card).length,1);
+ fresh.d.dispatchEvent(new fresh.w.KeyboardEvent('keydown',{code:'KeyY',ctrlKey:true,shiftKey:true}));
+ assert(!fresh.roots.some(r=>r.querySelector('dialog'))); // Untrusted page event.
+ const hot=setup('<input>');
+ let shortcut;
+ const listen=hot.d.addEventListener.bind(hot.d);
+ hot.d.addEventListener=(name,callback,...opts)=>{
+  if(name==='keydown')shortcut=callback;
+  return listen(name,callback,...opts);
+ };
+ hot.w.eval(source);
+ const key={isTrusted:true,code:'KeyY',ctrlKey:true,shiftKey:true,preventDefault(){},composedPath:()=>[hot.d.querySelector('input')]};
+ shortcut(key);assert(!hot.roots.some(r=>r.querySelector('dialog')));
+ shortcut({...key,composedPath:()=>[hot.d.body]});
+ assert(hot.roots.some(r=>r.querySelector('dialog[open]')));
+ hot.w.close();
  fresh.w.close();
  settings['reading-cards-v1']=saved;
  assert.equal(saved.placement,'fill');

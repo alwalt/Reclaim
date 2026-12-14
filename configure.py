@@ -221,6 +221,7 @@ def wizard(path):
     ip=ipaddress.IPv4Address(s["address"])
     if not ip.is_loopback:
         s["hostname"]="reclaim.local"
+    print("For DHCP, use a stable local DNS name that resolves to this server.")
     s["hostname"]=ask("Certificate hostname",s["hostname"])
     s["port"]=int(ask("HTTPS dashboard port",s["port"]))
     s["display_port"]=int(ask("HTTP card feed port",s["display_port"]))

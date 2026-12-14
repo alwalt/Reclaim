@@ -281,11 +281,26 @@ All notifications stay inside the dashboard. Reclaim never installs an update au
 
 ### Network and DHCP
 
+For a stable browser connection, start with a local DNS name such as `reclaim.home.arpa`. Point it at the server, include it on the HTTPS certificate and save it under **Network → Local DNS hostname** before installing the userscript. If you use an IP directly, reserve it on the router.
+
+**Recover after a move**. With the default wildcard listener, Reclaim can serve the new address within the allowed network. The dashboard flags an address change or missing certificate name. Native upgrades and Docker restarts can follow one unambiguous replacement address in the original admin subnet. They preserve the certificate and network restrictions. For multiple candidates or a different subnet, review the deployment configuration and permitted networks manually.
+
+For Debian and Proxmox, use the source checkout on the server. The following command updates the deployment, sets the advertised name, adjusts a fixed bind address, and replaces the self-signed certificate. The old key and certificate stay in a private backup under `/etc/reclaim/`. Replace the example name with your own DNS name or use `ip` to advertise the current address.
+
+```sh
+sudo bash install.sh --repair-network reclaim.home.arpa --renew-certificate
+```
+
+Omit `--renew-certificate` to keep a matching or externally managed certificate. Verify the new fingerprint and trust the public certificate on admin devices before signing in. Update any separate YAML used for future builds. See [Docker recovery](docker/README.md#network-repair) for Compose installations.
+
+
 On the HTTPS dashboard, select **Network** in the sidebar. The dashboard shows the detected server IP and the feed URL. For a LAN installation the default bind address is `*` (all IPv4 interfaces). The original loopback example stays local. The installation’s admin and display ranges still apply. Enter narrower comma-separated CIDRs if needed. Leave the optional HTTP dashboard port in the installation configuration.
 
-Use a DHCP reservation for a predictable address. To follow DHCP changes automatically, configure local DNS to track the lease and use a hostname covered by your trusted HTTPS certificate. Enter that name under **Local DNS hostname**. Reclaim checks that it resolves to the current server. It cannot create DNS records or change your certificate. If you use an IP address directly, a new IP requires a matching certificate for HTTPS.
+The dashboard checks that the name resolves to the server. DNS records are managed on your network. Only the explicit renewal command replaces a certificate.
 
 **Save network settings** restarts the web services and ends active sessions. Reopen the dashboard at the link shown. Changing ports also affects external clients and CLI configurations. If you lose access, move `/var/lib/reclaim-network/settings.json` to a backup location as root and restart the web services to restore installed defaults. Keep a copy of that file when backing up the server. Remove old overrides before changing the installation network ranges.
+
+If the Tampermonkey popup is unavailable, press **Ctrl + Shift + Y** outside a text field on a page where Reclaim is running. If the script never started, check extension permissions and reload.
 
 **Reconnect a browser** using **Tampermonkey → Reclaim → Server**. Paste the feed URL, such as `http://reclaim.home.arpa:8080`, then choose **Test connection** and **Save server**. Approve only your own host if Tampermonkey asks. Switching clears cached content and selects All shared. A feed port change alone needs no reinstall. If the saved host or HTTPS dashboard port changes, verify the new dashboard shown under **Script updates** and choose **Install updated script**. Confirm the installation in Tampermonkey to update its automatic download address. Older servers may require opening the HTTPS dashboard manually.
 

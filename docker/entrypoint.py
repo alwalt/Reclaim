@@ -11,6 +11,7 @@ import sys
 import time
 
 import configure
+import network_repair
 
 BUNDLE = Path("/tmp/reclaim")
 CONFIG = Path("/var/lib/reclaim-network/docker.json")
@@ -21,8 +22,13 @@ INTERVALS = {"display": 300, "weather": 900, "daily": 3600, "readwise": 3600}
 def configuration():
     if CONFIG.exists():
         config = configure.load(CONFIG)
-        with socket.socket() as probe:
-            probe.bind((config["server"]["address"], 0))
+        original = config["server"]["address"]
+        network_repair.follow_lan(config)
+        if config["server"]["address"] != original:
+            tmp = CONFIG.with_suffix(".tmp")
+            tmp.write_text(json.dumps(config))
+            tmp.chmod(0o644)
+            tmp.replace(CONFIG)
         return config
     lan = os.environ.get("RECLAIM_LAN", "auto")
     if lan == "auto":

@@ -23,7 +23,7 @@ Automatic first boot expects one default IPv4 route and one private IPv4 address
 RECLAIM_LAN=192.168.50.25/24 docker compose up -d --build --wait
 ```
 
-The address becomes the certificate IP. The corresponding subnet sets the initial administrator and display access limits. For testing on the server only, use `RECLAIM_LAN=127.0.0.1/32`. The network volume stores the initial settings, so later changes to this variable have no effect. Use **Network** in the dashboard for listener settings. A host IP change requires a matching certificate. Keep the reserved address stable for rebuilds.
+The address becomes the certificate IP. The corresponding subnet sets the initial administrator and display access limits. For testing on the server only, use `RECLAIM_LAN=127.0.0.1/32`. The network volume stores the initial settings, so later changes to this variable have no effect. Use **Network** in the dashboard for listener settings. For a changed address, see Network repair below.
 
 ## Services and backup
 
@@ -49,3 +49,15 @@ RECLAIM_IMAGE=ghcr.io/alwalt/reclaim:edge docker compose up -d --no-build --wait
 ```
 
 Use the same image setting for subsequent Compose commands. If registry access is unavailable, the source build above works independently.
+
+## Network repair
+
+The dashboard can follow a single replacement IP within the original admin network when recreated. Existing certificate trust is preserved. If the HTTPS hostname or IP needs to change, back up the persistent volumes first. Set up DNS, then run these commands using the current image and the same Compose project. Substitute `ip` for the hostname to advertise a reserved IP. Omit `--renew-certificate` if your certificate already matches.
+
+```sh
+docker compose down
+docker compose run --rm --no-deps --entrypoint python3 dashboard /app/network_repair.py reclaim.home.arpa --renew-certificate
+docker compose up -d
+```
+
+Verify the certificate fingerprint and trust the replacement on admin devices. Reinstall the generated userscript if its update address changed. Never delete the persistent volumes during this procedure.

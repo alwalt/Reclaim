@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.20.0 · Network recovery and browser shortcut
+
+### Added
+
+- Show changed server addresses and HTTPS name warnings in the dashboard. Repair local DNS or IP settings from the server with optional certificate renewal.
+- Open Reclaim with Ctrl + Shift + Y when the extension popup is unavailable.
+
+### Fixed
+
+- Follow an unambiguous DHCP change within the original admin network during upgrades and Docker startup. Keep existing trust and network restrictions.
+- Rescan restored browser pages without duplicating cards.
+
 ## v0.19.1 · Restore by default
 
 ### Changed

@@ -5,6 +5,8 @@ import json
 import os
 import re
 import socket
+import subprocess
+from functools import lru_cache
 import tempfile
 from threading import Lock
 
@@ -76,8 +78,20 @@ def origin(req,https=True):
     return None
 
 
+@lru_cache(maxsize=1)
+def certificate_names():
+    # Read the actual certificate once per listener process, including after renewal.
+    try:
+        output=subprocess.check_output(["openssl","x509","-in","/etc/reclaim/server.crt",
+            "-noout","-ext","subjectAltName"],stderr=subprocess.DEVNULL,text=True,timeout=3)
+        return re.findall(r"(?:DNS:|IP Address:)([^,\s]+)",output)
+    except (OSError,subprocess.SubprocessError):
+        return []
+
+
 def info(req):
-    return dict(settings=current,address=address(req),certificate_host=BASE["hostname"],
+    return dict(settings=current,address=address(req),certificate_names=certificate_names(),
+                docker=os.environ.get("RECLAIM_INSTALL_METHOD")=="docker",certificate_host=BASE["hostname"],
                 certificate_ip=BASE["address"],http_port=BASE.get("http_port"),
                 limits=runtime.CONFIG["network"])
 
