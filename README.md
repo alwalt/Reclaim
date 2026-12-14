@@ -1,8 +1,10 @@
 # Reclaim
 
-Reclaim turns empty ad slots into reading breaks. A Tampermonkey userscript places book highlights, vocabulary, history, Wikipedia excerpts, and weather cards alongside the article you’re reading.
+Reclaim turns ad space into reading breaks. Its Tampermonkey userscript fills empty ad slots and replaces sponsored posts in the Reddit feed with book highlights, vocabulary, history, Wikipedia excerpts, and weather cards.
 
 **[Try the offline demo](demo/index.html)** · [Integrations](#integrations) · [Browser controls](#browser-controls) · [Docker Compose](#docker-compose) · [Proxmox LXC](#proxmox-lxc) · [Self-hosting](#self-hosting) · [Development](#development)
+
+![A Readwise highlight from Michelle Obama’s Becoming in place of a sponsored post in Reddit’s dark mode feed](docs/screenshots/reddit-readwise.png)
 
 ## Try it in a minute
 
@@ -38,6 +40,8 @@ Click **Next →** to advance one card. Optional automatic cycling changes the v
 ### Browser profiles
 
 **All shared** follows the global selection. Under **Dashboard → Browser profiles**, edit the starter profiles or add a name and select sources. Click **Save settings**. Work starts with history and vocabulary. Kitchen starts with Readwise and weather. Switching off a global source removes it from every profile.
+
+![Reclaim dashboard with all five shared sources enabled and a Work profile limited to history and vocabulary](docs/screenshots/dashboard.png)
 
 Choose **Tampermonkey → Reclaim → Profile** in each browser. The selection persists across tabs and restarts. Each request asks the server for that profile’s cards. If a profile is removed, browsers using it stop displaying cards on their next successful refresh until you choose another profile. Anyone with display access can see the names and choose any profile. Keep private information out of profile names.
 
