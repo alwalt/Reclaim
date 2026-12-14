@@ -108,7 +108,7 @@ if __name__=="__main__":
     p.add_argument("--by",default="")
     p.add_argument("--kind",choices=["quote","reminder","fact","flashcard","highlight"],default="quote")
     p.add_argument("--answer",default="")
-    sub.add_parser("dashboard",help="Open shared settings in your browser")
+    sub.add_parser("dashboard",help="Show a one-time administrator recovery link")
     p=sub.add_parser("weather", help="Configured local weather")
     p.add_argument("--preview", action="store_true", help="Save a standalone Weather.html snapshot")
     sources=["word","history","wikipedia"]
@@ -133,10 +133,11 @@ if __name__=="__main__":
     try:
         args=parser.parse_args()
         if args.command=="dashboard":
-            import webbrowser
+            if not sys.stdout.isatty():
+                sys.exit("Run this command in a private terminal to view the recovery link.")
             ticket=request("/v1/dashboard-ticket",{})["ticket"]
-            if not webbrowser.open(configure.origins(configure.load())[0]+"/#"+ticket):
-                sys.exit("Could not open the default browser")
+            print("Private administrator link. Open once within 90 seconds. Do not share it.")
+            print(configure.origins(configure.load())[0]+"/#"+ticket)
             sys.exit(0)
         if args.command=="weather":
             from tools import weather_client

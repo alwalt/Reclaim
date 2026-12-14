@@ -218,7 +218,7 @@ def register(api, database, private, directory, *, origin=ORIGIN):
         token=require(req)
         with guard:
             if token not in owners:
-                raise HTTPException(403,"Use the owner launcher to set a password.")
+                raise HTTPException(403,"Use the one-time administrator recovery link to set a password.")
         data=await fields(req,origin)
         if len(data["password"])<15 or not data["password"].strip():
             raise HTTPException(422,"Choose a password with at least 15 characters.")

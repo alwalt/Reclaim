@@ -85,7 +85,7 @@ Enter the Linux server’s stable IPv4 address, certificate hostname, ports and 
 
 **First admin.** New configurations let the first person on an allowed admin network create the account. Complete setup immediately. If other people can reach that network, choose the one-time code in the wizard or set `server.require_setup_code: true`. Previous YAML files without this setting keep their code requirement. An existing account cannot be claimed again.
 
-**Dashboard protocol.** HTTPS is the default. For a separate HTTP dashboard, opt in during setup or set `server.http_port: 8081` and reinstall. Choose a port different from the HTTPS and display ports. Only admin networks can use it. HTTP exposes passwords, session credentials and Readwise tokens to interception and allows modification of pages in transit. Use HTTPS for sensitive operations. Keep `http_port: null` to disable HTTP administration. The browser script, script updates, API and owner launcher stay on HTTPS. Browser devices still need to trust the server certificate for installation and updates.
+**Dashboard protocol.** HTTPS is the default. For a separate HTTP dashboard, opt in during setup or set `server.http_port: 8081` and reinstall. Choose a port different from the HTTPS and display ports. Only admin networks can use it. HTTP exposes passwords, session credentials and Readwise tokens to interception and allows modification of pages in transit. Use HTTPS for sensitive operations. Keep `http_port: null` to disable HTTP administration. The browser script, script updates, API and password recovery stay on HTTPS. Browser devices still need to trust the server certificate for installation and updates.
 
 Continue to [Install on Linux](#install-on-linux). Weather starts off in guided builds. Enable it and choose coordinates in the dashboard.
 
@@ -131,7 +131,7 @@ Set `RECLAIM_CONFIG` to use another YAML path for the build and CLI. The ignored
 3. Choose shared cards and confirm the schedule time zone, check the forecast location and units if enabled, and optionally connect Readwise. The browser step offers the generated Tampermonkey script and test page. Choose **Finish setup**. Use **Setup guide** later to revisit the steps without changing the password. Existing installations keep their current settings and sign-in flow.
 4. For other browsers, use **Browser installation → Copy installation link**. Each needs Tampermonkey, network access and trusted HTTPS for the server. Open the test page and choose a profile from the Reclaim menu.
 
-**Optional CLI and password recovery.** The wizard does not need API keys on the browser device. For the owner launcher, securely transfer `server.crt` and `admin.key` from `/etc/reclaim` to the admin machine’s `~/.config/reclaim/` with mode 600. Use the same configuration as the server and run `python3 reclaim.py dashboard` to set or reset the password. Only copy `reader.key` if using reader CLI commands.
+**Optional CLI and password recovery.** The wizard does not need API keys on the browser device. For password recovery, securely transfer `server.crt` and `admin.key` from `/etc/reclaim` to the admin machine’s `~/.config/reclaim/` with mode 600. Use the same configuration as the server and run `python3 reclaim.py dashboard` in a private terminal. Open the one-time link within 90 seconds to set or reset the password. Keep the link private. Only copy `reader.key` if using reader CLI commands.
 
 After editing YAML, rebuild and reinstall the bundle. Back up SQLite and credentials before upgrading. A server IP change requires a matching certificate. Reinstall the script if the update URL changes or you regenerate the same version with different settings.
 
@@ -173,7 +173,7 @@ Start with `install.sh` for a server install or [the offline demo](demo/index.ht
 | [tools](tools/) | Offline demo builder, weather preview helper and optional Readwise diagnostic. |
 | [tests](tests/) | Browser and Python tests. |
 
-The optional `reclaim.py` client and macOS dashboard launcher remain at the top level. Run `python3 -m tools.readwise_trial --check` from the project root for a Readwise and server connection check.
+The optional `reclaim.py` command-line client is at the top level. Run `python3 -m tools.readwise_trial --check` from the project root for a Readwise and server connection check.
 
 ## Development
 

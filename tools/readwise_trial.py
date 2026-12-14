@@ -66,7 +66,7 @@ def main():
     if sys.argv[1:]:
         sys.exit("Run without arguments for the trial or use --check to test connections.")
     if not sys.stdin.isatty():
-        sys.exit("Run in an interactive terminal on your Mac.")
+        sys.exit("Run in an interactive terminal.")
     with warnings.catch_warnings():
         warnings.simplefilter("error", getpass.GetPassWarning)
         token = getpass.getpass("Readwise token (hidden, used once for this session) > ").strip()
