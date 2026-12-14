@@ -2,7 +2,7 @@
 
 ## Report a placement problem
 
-In **This site → Inspect placement**, click the affected area and select **Report website**. Review the preview before opening the GitHub draft. You can also open a [website placement issue](https://github.com/alwalt/Reclaim/issues/new?template=website.md). Include a public page, browser, userscript version, ad blocker and placement mode. Check **Reclaim → This site** for placement details. Crop screenshots and remove account details, personal cards, tokens and private network addresses.
+In **This site → Inspect placement**, click the affected area and select **Report website**. Review the preview before opening the GitHub draft. You can also open a [website placement issue](https://github.com/alwalt/Reclaim/issues/new?template=website.md). Include a public page, browser, extension version, ad blocker and placement mode. Check **Reclaim → This site** for placement details. Crop screenshots and remove account details, personal cards, tokens and private network addresses.
 
 ## Add a rule
 
@@ -10,6 +10,10 @@ In **This site → Inspect placement**, click the affected area and select **Rep
 2. Edit the appropriate text file. Describe the empty slot and what happens when content appears. Use a minimal, sanitized HTML example for tricky layouts.
 3. Run the checks below or let GitHub run them on your pull request. For changes to the engine, include a regression test in `tests/browser/sites.cjs` with both a match and a case that must be skipped.
 4. Open a pull request against main. Keep generated userscripts, personal configuration and full website captures out of the repository.
+
+## Standalone Chrome build
+
+Follow the [build and test instructions](extension/README.md#build-and-test) to verify the packaged extension.
 
 ## Local placement checks
 

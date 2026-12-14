@@ -1,5 +1,11 @@
 # Changelog
 
+## Standalone Chrome alpha 1
+
+- Run Reclaim locally in Chrome with offline cards and optional Readwise, weather, Wikipedia, history, vocabulary and EasyList refreshes.
+- Manage sources in the extension library. Each Chrome profile has independent settings and shuffle progress.
+- Find the self-hosted edition on the [legacy branch](https://github.com/alwalt/Reclaim/tree/legacy).
+
 ## v0.20.3 · Instant display settings and network recovery
 
 This release includes all changes since v0.19.0. Update the Tampermonkey script from **Browser installation** to get the new controls. Browsers without a saved placement choice now restore hidden spaces. Existing choices are preserved.
