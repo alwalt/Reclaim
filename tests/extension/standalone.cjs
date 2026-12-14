@@ -131,6 +131,9 @@ async function test(){
    highlights:Array.from({length:5},(_,i)=>({id:n*5+i,text:'Sample '+(n*5+i)}))}]});
  };
  await import('../../dist/Reclaim/worker.js');
+ const firstView=dom(file('options.html'),page);
+ assert(firstView.d.querySelector('#easylist').checked,'EasyList must be checked before settings load');
+ firstView.w.close();
  await events.onInstalled.run({reason:'install'});
  assert.equal((await ask('feed')).rows.length,5);
  assert.equal(calls,0);
@@ -147,6 +150,11 @@ async function test(){
  await events.onStartup.run();
  await ask('sync');
  assert.equal((await ask('status')).config.easylist,false);
+ const returning=dom(file('options.html'),page);
+ returning.w.eval(file('options.js'));
+ await wait(()=>!returning.d.querySelector('#save').disabled);
+ assert.equal(returning.d.querySelector('#easylist').checked,false,'Show saved opt-out');
+ returning.w.close();
  assert.equal(await ask('markers'),null);
  assert.equal(downloads,1);
  assert.equal((await ask('feed')).rows.length,5);
