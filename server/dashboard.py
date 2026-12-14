@@ -1,4 +1,5 @@
 """LAN dashboard with short-lived, narrowly scoped sessions."""
+import system_status
 import hashlib
 import re
 import secrets
@@ -16,7 +17,7 @@ import runtime
 import network
 
 from runtime import ORIGIN, SERVER
-PAGES={"/dashboard/network","/dashboard/setup","/dashboard/guide","/dashboard/integrations","/","/dashboard/login","/dashboard/settings","/dashboard/logout","/dashboard/password"}
+PAGES={"/dashboard/system","/dashboard/network","/dashboard/setup","/dashboard/guide","/dashboard/integrations","/","/dashboard/login","/dashboard/settings","/dashboard/logout","/dashboard/password"}
 
 
 def installation(ip=None):
@@ -254,6 +255,12 @@ def register(api, database, private, directory, *, origin=ORIGIN):
                     profiles=prefs.profiles(db),integrations=integrations.status(directory,db),
                     config=config,revision=revision,counts=counts,status=status,day=day,
                     choices=prefs.CHOICES,defaults=prefs.DEFAULTS)
+
+    @api.get("/dashboard/system")
+    def system(req: Request):
+        require(req)
+        with database() as db:
+            return system_status.report(db, directory, state(db, req), int(time.time()))
 
     @api.post("/dashboard/integrations")
     async def manage(req:Request):

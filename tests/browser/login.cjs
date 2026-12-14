@@ -5,6 +5,8 @@ const config=JSON.parse(require('child_process').execFileSync('python3',['-c','i
  const w=new JSDOM(html,{runScripts:'outside-only',url:'https://127.0.0.1:8443/#temporary'}).window;
  const d=w.document;
  let saved=false,action;
+ const health={time:1797200100,rows:[{name:'Readwise',level:'warning',detail:'Sync overdue'}],
+  software:{installed:'v0.16.1',latest:'v0.17.0',available:true,checked:1797200100}};
  const installation={version:'1.2.3',url:'https://127.0.0.1:8443/Reclaim.user.js',preview:'http://127.0.0.1:8080/preview'};
  const integrations={connected:false,sync:'idle',weather:{enabled:true,city:'Paris',latitude:48.86,longitude:2.35,timezone:'Europe/Paris',temperature_unit:'celsius',wind_unit:'kmh'}};
  w.fetch=async(url,opts)=>{
@@ -13,6 +15,8 @@ const config=JSON.parse(require('child_process').execFileSync('python3',['-c','i
   if(url.endsWith('/login')){
    if(body){assert.equal(body.username,'admin');assert.equal(body.password,'a test-only phrase');assert(!opts.headers['X-Reclaim-Ticket'])}
    response={owner:!body,configured:saved,session:'mock'};
+  }else if(url.endsWith('/system')){
+   assert.equal(opts.headers['X-Reclaim-Session'],'mock');response=health;
   }else if(url.endsWith('/password')){
    assert.equal(body.password,'a test-only phrase');saved=true;
   }else if(url.endsWith('/integrations')){
@@ -58,6 +62,17 @@ const config=JSON.parse(require('child_process').execFileSync('python3',['-c','i
  assert.equal(login.elements.password.value,'');
  assert(access.hidden&&!d.querySelector('#settings').hidden);
  assert(view('access').hidden);
+ view('system').click();await new Promise(r=>setImmediate(r));
+ assert(!d.querySelector('#system').hidden);
+ assert.equal(d.querySelector('#systemBadge').textContent,'2');
+ assert.match(d.querySelector('#checks').textContent,/Sync overdue/);
+ assert.match(d.querySelector('#releaseStatus').textContent,/Update available/);
+ health.rows[0]={name:'Readwise',level:'off',detail:'Disconnected'};
+ health.software.available=false;health.software.latest='v0.16.1';
+ await d.querySelector('#refreshSystem').onclick();
+ assert(d.querySelector('#systemBadge').hidden);
+ assert.match(d.querySelector('#systemSummary').textContent,/No issues/);
+ view('settings').click();
  assert(d.querySelector('#integrations').hidden);
  const toggle=d.querySelector('#menuToggle');
  toggle.click();assert.equal(toggle.getAttribute('aria-expanded'),'true');

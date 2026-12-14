@@ -53,6 +53,10 @@ def run(initialize):
         assert state["config"]["rotation"] == 8
         marker.unlink()
     check_feed()
+    health = json.loads(request("/dashboard/system"))
+    levels = {row["name"]: row["level"] for row in health["rows"]}
+    assert levels["Browser feed"] == "ok" and levels["HTTPS certificate"] == "ok"
+    assert health["software"]["installed"]
     print("PASS dashboard login, userscript origin, settings and job dispatch")
 
 

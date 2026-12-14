@@ -141,7 +141,10 @@ def snapshot(db, now=None):
 if __name__=="__main__":
     db=sqlite3.connect(runtime.DB,timeout=15)
     try:
+        source_id = identity(integrations.forecast(db))
         failed = refresh(db)
+        with db:
+            integrations.write(db,"weather_status",dict(identity=source_id, failed=failed))
         data = snapshot(db)
         if "current" in data or not data["enabled"]:
             target = Path("/var/cache/reclaim-weather/weather.json")

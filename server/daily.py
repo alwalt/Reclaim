@@ -199,11 +199,17 @@ def read(db, day, kind=None, count=21, cooldown=0, draw=False):
 
 
 if __name__=="__main__":
+    import integrations
+    import system_status
     db = sqlite3.connect(runtime.DB, timeout=15)
     try:
-        failures=refresh(db,today(db))
+        day=today(db)
+        failures=refresh(db,day)
         if db.total_changes:
             (runtime.DB.parent/"display.request").touch()
+        with db:
+            integrations.write(db,"daily_status",dict(day=day.isoformat(),failed=failures))
+        system_status.check_release(runtime.DB.parent, int(time.time()))
         sys.exit(1 if failures else 0)
     finally:
         db.close()

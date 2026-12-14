@@ -78,6 +78,8 @@ class Deployment(unittest.TestCase):
                 self.assertNotIn("@@",f.read_text(),f.name)
             self.assertEqual(c,json.loads((out/"deployment.json").read_text()))
             js=(out/"Reclaim.user.js").read_text()
+            self.assertRegex((out/"system_status.py").read_text(),r'RELEASE = "v[0-9]+\.[0-9]+\.[0-9]+"')
+            self.assertIn("system_status.py",(out/"install.sh").read_text())
             self.assertIn("https://10.66.0.7:9443/Reclaim.user.js",js)
             self.assertIn("location.origin==='http://10.66.0.7:9081'",js)
             self.assertIn("serve.py http",(out/"reclaim-http.service").read_text())

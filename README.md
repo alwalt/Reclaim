@@ -243,6 +243,17 @@ Set `RECLAIM_CONFIG` to use another YAML path for the build and CLI. The ignored
 
 After editing YAML, rebuild and reinstall the bundle. Back up SQLite and credentials before upgrading. A server IP change requires a matching certificate. Reinstall the script if the update URL changes or you regenerate the same version with different settings.
 
+### System health and updates
+
+Open **System** in the signed-in dashboard. The sidebar count includes warnings, errors and available updates. Checks run on sign-in, when you open System, and every five minutes while the dashboard is visible. **Refresh status** reads local data without changing your settings or contacting providers.
+
+- **Dashboard** shows the current web process uptime. **Database** reports whether Reclaim can read the library. **Browser feed** checks the local listening port and published card snapshot. It cannot verify individual browser connections.
+- Readwise, learning cards and weather use saved sync results and refresh schedules. Disabled sources and disconnected accounts do not trigger alerts. Retry a failed Readwise import in **Integrations**.
+- A certificate warning appears within 30 days of expiration. Storage warnings use 5% of the library volume, with the threshold between 500 MiB and 5 GiB. Less than 100 MiB free triggers an error.
+- The daily content job requests the latest public Reclaim release from GitHub at most once every 24 hours. It sends no library contents, browser history or integration tokens. A failed request keeps the last known release. The server release base comes from the bundled changelog. Development builds can include newer changes. The userscript version appears separately in **Browser installation**.
+
+All notifications stay inside the dashboard. Reclaim never installs an update automatically. Use the instructions for your installation method and back up first.
+
 ### Network and DHCP
 
 On the HTTPS dashboard, select **Network** in the sidebar. The dashboard shows the detected server IP and the feed URL. For a LAN installation the default bind address is `*` (all IPv4 interfaces). The original loopback example stays local. The installation’s admin and display ranges still apply. Enter narrower comma-separated CIDRs if needed. Leave the optional HTTP dashboard port in the installation configuration.

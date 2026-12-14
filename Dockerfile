@@ -7,7 +7,7 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
     && install -d -m 700 -o 10001 -g 10001 /var/lib/reclaim /etc/reclaim \
     && install -d -m 755 -o 10001 -g 10001 /var/lib/reclaim-network /var/cache/reclaim-display /var/cache/reclaim-weather
 WORKDIR /app
-COPY configure.py config.example.yaml LICENSE ./
+COPY configure.py config.example.yaml CHANGELOG.md LICENSE ./
 COPY server/*.py server/*.html server/*.sh server/reclaim.service server/
 COPY server/systemd/ server/systemd/
 COPY browser/Reclaim.user.js.template browser/

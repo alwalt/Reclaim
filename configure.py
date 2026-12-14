@@ -155,7 +155,10 @@ def build(c,out):
     out.mkdir(parents=True,exist_ok=True,mode=0o700)
     src=ROOT/"server"
     s=c["server"]
-    vals={"HTTP_PORT":str(s.get("http_port") or 0),
+    release=re.search(r"^## (v[0-9]+\.[0-9]+\.[0-9]+) ",(ROOT/"CHANGELOG.md").read_text(),re.M)
+    if not release:
+        raise ValueError("Missing release header in CHANGELOG.md")
+    vals={"RELEASE":release[1],"HTTP_PORT":str(s.get("http_port") or 0),
           "SETUP_CODE":str(int(s.get("require_setup_code",True))),
           "ADDRESS":s["address"],"HOSTNAME":s["hostname"],"API_PORT":str(s["port"]),
           "DISPLAY_PORT":str(s["display_port"]),"DB":c["database"]["path"],

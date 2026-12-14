@@ -14,11 +14,17 @@ import runtime
 DB = runtime.DB
 
 
+class AuthorizationError(RuntimeError):
+    """The provider rejected the supplied credentials."""
+
+
 def get(token, endpoint):
     conn = HTTPSConnection("readwise.io", timeout=45)
     try:
         conn.request("GET", "/api/v2/" + endpoint, headers={"Authorization": "Token " + token})
         response = conn.getresponse()
+        if response.status in (401,403):
+            raise AuthorizationError("Readwise authorization failed")
         if endpoint=="auth/":
             if response.status!=204:
                 raise RuntimeError("Readwise verification failed")
@@ -88,12 +94,14 @@ def run(db,directory,scheduled=True):
             if row and datetime.fromisoformat(row[0]).timestamp()+300>=slot:
                 return
         with db:
+            integrations.write(db,"sync_started",int(time.time()))
             integrations.write(db,"sync","running")
         try:
             token=target.read_text().strip()
             counts=sync(db,lambda path:get(token,path))
-        except Exception:
+        except Exception as exc:
             with db:
+                integrations.write(db,"sync_auth_error",isinstance(exc,AuthorizationError))
                 integrations.write(db,"sync","failed")
             raise
         with db:

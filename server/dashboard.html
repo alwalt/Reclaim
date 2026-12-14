@@ -101,6 +101,20 @@ main>div>h1,main>form>h1{margin:26px 0 16px;outline:none}
  #network label,#integrations label{flex-wrap:wrap}
  #network input,#integrations input:not([type=checkbox]){width:100%}
 }
+#systemBadge{margin-left:auto;background:#f4d3a2;color:#603d15;border-radius:20px;padding:2px 8px;font-size:12px}
+#systemBadge.urgent{background:#fbd2c9;color:#822c1b}
+#system section+section{margin-top:18px}
+#system h2{margin:6px 0}
+#system a{color:var(--ink);text-underline-offset:3px}
+#refreshSystem{margin-left:auto}
+.check{display:grid;grid-template-columns:minmax(150px,1fr) 92px 2.3fr;gap:12px;align-items:center;padding:14px 0;border-top:1px solid var(--rule)}
+.check div{font-size:14px;color:var(--muted)}
+.check div div{font-size:12px;margin-top:2px}
+.check span{justify-self:start;padding:3px 10px;border-radius:20px;background:#eeeDE6;color:#52635e;font-size:12px;font-weight:600}
+.check [data-level=ok]{background:#e3efe5;color:#275844}
+.check [data-level=warning]{background:#faebd5;color:#864210}
+.check [data-level=error]{background:#fbe1dc;color:#8d291c}
+@media(max-width:580px){.check{grid-template-columns:1fr auto;gap:6px}.check>div{grid-column:1/-1}#refreshSystem{margin:0 0 16px}}
 </style></head><body data-first="FIRST_RUN_FLAG" data-code="SETUP_CODE_FLAG"><datalist id="zones"></datalist>
 <aside id="sidebar" hidden>
 <div id="sideBrand"><span class="brand">Reclaim</span><button id="menuToggle" aria-controls="sections" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg>Menu</button></div>
@@ -109,6 +123,7 @@ main>div>h1,main>form>h1{margin:26px 0 16px;outline:none}
 <button aria-controls="installation" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h18v16H3zM3 8h18M12 10v6m-3-3 3 3 3-3"/></svg>Browser installation</button>
 <button aria-controls="integrations" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 3v5m8-5v5M5 8h14v3a7 7 0 0 1-14 0zM12 18v4"/></svg>Integrations</button>
 <button aria-controls="network" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 3h8v5H8zM12 8v5m-7 3v-3h14v3M2 16h6v5H2zM16 16h6v5h-6z"/></svg>Network</button>
+<button aria-controls="system" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>System<span id="systemBadge" hidden></span></button>
 <button aria-controls="access" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>Admin password</button>
 <div id="sideActions">
 <button id="startGuide"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h6l2 2 2-2h6v15h-6l-2 2-2-2H4zM12 6v15"/></svg>Setup guide</button>
@@ -170,6 +185,23 @@ main>div>h1,main>form>h1{margin:26px 0 16px;outline:none}
 <button class="primary">Sign in</button><output id="prompt" role="status"></output>
 </form>
 <p>To reset the password, run <code>python3 reclaim.py dashboard</code> in a private terminal on your configured admin computer. Open the one-time link within 90 seconds.</p></section>
+<div id="system" hidden>
+<h1 tabindex="-1">System</h1>
+<section>
+<div class="row"><div><h2 id="systemSummary" role="status">Checking system…</h2><p id="systemTime"></p></div>
+<button id="refreshSystem" type="button">Refresh status</button></div>
+<div id="checks"></div>
+</section>
+<section>
+<small>Software updates</small>
+<h2 id="releaseStatus"></h2>
+<p id="versionInfo"></p>
+<p id="releaseTime"></p>
+<div class="row"><a href="https://github.com/alwalt/Reclaim/releases/latest" target="_blank" rel="noopener noreferrer">Release notes</a>
+<a href="https://github.com/alwalt/Reclaim#upgrading" target="_blank" rel="noopener noreferrer">Debian</a>
+<a href="https://github.com/alwalt/Reclaim/tree/main/proxmox#update-a-guest" target="_blank" rel="noopener noreferrer">Proxmox</a>
+<a href="https://github.com/alwalt/Reclaim/tree/main/docker#update-from-source" target="_blank" rel="noopener noreferrer">Docker</a></div>
+</section></div>
 <div id="access" hidden><h1 tabindex="-1">Admin password</h1>
 <section><form id="change" method="post">
 <label>Username<input name="username" value="admin" readonly autocomplete="username"></label>
@@ -287,8 +319,9 @@ sidebar.onkeydown=e=>{
  if(e.key==='Escape'&&sidebar.classList.contains('expanded')){menu(false);toggle.focus()}
 };
 function switchView(id,focus=false){
- const available={settings:true,installation:!!state?.installation,integrations:!!state?.integrations,network:!!state?.network,access:owner};
+ const available={settings:true,installation:!!state?.installation,integrations:!!state?.integrations,network:!!state?.network,system:true,access:owner};
  page=available[id]?id:'settings';
+ if(page==='system'&&focus)checkSystem();
  const guiding=document.body.classList.contains('guiding');
  for(const {id:key,button,panel} of views){
   const selected=key===page;
@@ -303,7 +336,7 @@ function switchView(id,focus=false){
  }
 }
 function lock(){
- session='';owner=false;page='settings';closeGuide();stopPolling();menu(false);
+ clearHealth();session='';owner=false;page='settings';closeGuide();stopPolling();menu(false);
  document.body.classList.remove('signed');sidebar.hidden=true;
  for(const view of views)view.panel.hidden=true;
  showInstallation(null);$('#readwise').reset();$('#forecastForm').reset();$('#change').reset();
@@ -318,6 +351,62 @@ async function api(path,method='GET',body){
  if(!r.ok)throw Error(data.detail||'Unable to load settings');
  return data;
 }
+let healthRequest=0;
+function systemBadge(count,critical=false){
+ const badge=$('#systemBadge');
+ badge.hidden=!count;badge.textContent=count?String(count):'';
+ badge.setAttribute('aria-label',count+' system notifications');
+ badge.classList.toggle('urgent',critical);
+}
+function clearHealth(){
+ healthRequest++;
+ systemBadge(0);
+ $('#checks').replaceChildren();$('#systemSummary').textContent='';
+ $('#systemTime').textContent='';$('#releaseStatus').textContent='';
+ $('#releaseTime').textContent='';$('#versionInfo').textContent='';
+ $('#refreshSystem').disabled=false;
+}
+async function checkSystem(){
+ if(!session)return;
+ const generation=++healthRequest;
+ $('#refreshSystem').disabled=true;
+ try{
+  const data=await api('system');
+  if(generation!==healthRequest||!session)return;
+  const sw=data.software,rows=data.rows;
+  const problems=rows.filter(r=>['warning','error'].includes(r.level));
+  const pending=rows.some(r=>r.level==='waiting');
+  const updateError=sw.failed||sw.overdue;
+  systemBadge(problems.length+Number(!!sw.available)+Number(!!updateError),problems.some(r=>r.level==='error'));
+  const fmt=new Intl.DateTimeFormat(undefined,{timeZone:state.config.schedule_timezone,month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+  const date=ts=>fmt.format(new Date(ts*1000));
+  $('#systemSummary').textContent=problems.length?problems.length+(problems.length===1?' check needs attention':' checks need attention'):
+   pending?'Waiting for scheduled jobs':'No issues detected';
+  $('#systemTime').textContent='Checked '+date(data.time)+' · '+state.config.schedule_timezone;
+  const list=$('#checks');list.replaceChildren();
+  const labels={ok:'Healthy',off:'Off',waiting:'Waiting',warning:'Warning',error:'Error'};
+  for(const row of rows){
+   const item=node(list,'div');item.className='check';
+   node(item,'strong',row.name);
+   const flag=node(item,'span',labels[row.level]);flag.dataset.level=row.level;
+   const detail=node(item,'div',row.detail);
+   if(row.timestamp)node(detail,'div','Last success · '+date(row.timestamp));
+  }
+  $('#versionInfo').textContent='Server release base '+(sw.installed||'unknown')+' · Latest stable '+(sw.latest||'unknown');
+  $('#releaseStatus').textContent=sw.available?'Update available':updateError?'Release check unavailable':
+   !sw.latest?'Waiting for the first release check':!sw.installed?'Unknown server version':'No newer release';
+  $('#releaseTime').textContent=(sw.checked?'Last successful check · '+date(sw.checked)+'. ':'')+
+   (updateError?'GitHub information may be outdated. Reclaim will retry automatically.':'Reclaim checks GitHub daily. Updates are manual.');
+ }catch{
+  if(generation!==healthRequest||!session)return;
+  systemBadge(1,true);
+  $('#checks').replaceChildren();$('#systemSummary').textContent='Health checks unavailable';
+  $('#systemTime').textContent='Check the server connection and try again.';
+  $('#releaseStatus').textContent='Status unavailable';$('#versionInfo').textContent='';$('#releaseTime').textContent='';
+ }finally{if(generation===healthRequest)$('#refreshSystem').disabled=false}
+}
+$('#refreshSystem').onclick=checkSystem;
+setInterval(()=>{if(session&&!document.hidden)checkSystem()},300000);
 const sources=['highlight','history','wikipedia','word','weather'];
 const names=['Readwise','History','Wikipedia','Vocabulary','Weather'];
 const colors=['#245f4f','#bf7643','#577998','#9680a6','#c1a74a'];
@@ -562,7 +651,7 @@ function show(data,refreshIntegrations=true){
  $('#signin').hidden=true;sidebar.hidden=false;document.body.classList.add('signed');
  views[0].button.classList.remove('edited');
  switchView(page);
- renderStats(data);
+ renderStats(data);checkSystem();
  if(data.revision>0&&['history','word','wikipedia'].some(k=>data.config[k]&&!data.counts[k])){
   const current=data;
   let tries=0;
