@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Reclaim
 // @namespace    local.reclaim
-// @version      0.15.0
+// @version      0.16.0
 // @description  Show Reclaim cards in empty ad slots on websites. Pause or change placement per site.
 // @match        https://*/*
 // @match        http://*/*
@@ -49,29 +49,63 @@ function switchMode(){
 }
 // ReclaimList is validated and bundled at installation. Match domain suffixes locally.
 const placementRules=@@PLACEMENT_RULES@@;
-const active=new Set(placementRules.generic),exceptions=new Set();
-for(let domain=site;domain.includes('.');domain=domain.slice(domain.indexOf('.')+1)){
- for(const rule of placementRules.sites[domain]||[])active.add(rule);
- for(const rule of placementRules.exceptions[domain]||[])exceptions.add(rule);
+const scriptVersion='0.16.0';
+const personalKey='reclaim-personal-rules-v1';
+const domainPattern=new RegExp('^'+@@RULE_DOMAIN@@+'$');
+const simplePattern=new RegExp('^'+@@RULE_SELECTOR@@+'$');
+function parsePersonal(text){
+ if(typeof text!=='string'||text.length>65536||new Blob([text]).size>65536)throw Error('Use a text list up to 64 KiB.');
+ const entries=[],seen=new Set();
+ for(const [index,raw] of text.split(/\r?\n/).entries()){
+  const line=raw.trim();
+  if(!line||line.startsWith('!'))continue;
+  function fail(reason){throw Error('Line '+(index+1)+' · '+reason)}
+  if(line.length>512||entries.length>=200)fail('Limit of 200 active rules and 512 characters per rule.');
+  const parts=/^([^#]*)(#@#|##)(.+)$/.exec(line);
+  if(!parts)fail('Use example.org##div.ad-slot or example.org#@#div.ad-slot');
+  const [,domain,op,rule]=parts;
+  if((domain&&(domain.length>253||!domainPattern.test(domain)))||(!domain&&op==='#@#'))fail('Use one lowercase domain without a path.');
+  const nested=/^(.+):has\(> div\[id\^="[a-zA-Z0-9_-]+"\]\)$/.exec(rule);
+  const special=domain&&(nested?placementRules.generic.includes(nested[1]):/^div\[id\^="[a-zA-Z0-9_-]+"\] \+ div$/.test(rule));
+  if(!simplePattern.test(rule)&&!special)fail('Unsupported ReclaimList selector.');
+  if(seen.has(line))fail('Duplicate rule.');
+  seen.add(line);entries.push({domain,rule,exclude:op==='#@#'});
+ }
+ return entries;
 }
-for(const rule of exceptions)active.delete(rule);
-const adjacent=Array.from(active).filter(rule=>rule.endsWith(' + div')).join(',');
-const mounts=new Map();
-for(const rule of active){
- // Only this direct-child form is supported. Avoid running :has() on every page mutation.
- if(!rule.includes(':has('))continue;
- active.delete(rule);
- const [parent,child]=rule.slice(0,-1).split(':has(> ');
- if(!active.has(parent))continue;
- if(!mounts.has(parent))mounts.set(parent,[]);
- mounts.get(parent).push(child);
+function savedRules(){return GM_getValue(personalKey,'')}
+let active,exceptions,adjacent,mounts,selector,observedAttributes,scopes;
+function compileRules(entries){
+ active=new Set(placementRules.generic);exceptions=new Set();scopes=new Map();
+ for(let domain=site;domain.includes('.');domain=domain.slice(domain.indexOf('.')+1)){
+  for(const rule of placementRules.sites[domain]||[]){active.add(rule);if(!scopes.has(rule))scopes.set(rule,domain)}
+  for(const rule of placementRules.exceptions[domain]||[])exceptions.add(rule);
+ }
+ for(const {domain,rule,exclude} of entries){
+  if(domain&&site!==domain&&!site.endsWith('.'+domain))continue;
+  if(exclude)exceptions.add(rule);
+  else if(!active.has(rule)){active.add(rule);scopes.set(rule,domain)}
+ }
+ for(const rule of exceptions)active.delete(rule);
+ adjacent=Array.from(active).filter(rule=>rule.endsWith(' + div')).join(',');
+ mounts=new Map();
+ for(const rule of active){
+  // Only this direct-child form is supported. Avoid running :has() on every page mutation.
+  if(!rule.includes(':has('))continue;
+  active.delete(rule);
+  const [parent,child]=rule.slice(0,-1).split(':has(> ');
+  if(!active.has(parent))continue;
+  if(!mounts.has(parent))mounts.set(parent,[]);
+  mounts.get(parent).push(child);
+ }
+ if(location.origin===feedOrigin&&location.pathname==='/preview')active.add('div[data-reclaim-demo]');
+ selector=Array.from(active).join(',')||':not(*)';
+ observedAttributes=new Set(['style','hidden','class','id','aria-hidden','inert']);
+ for(const rule of [...active,...Array.from(mounts.values()).flat()]){
+  for(const match of rule.matchAll(/\[([a-z0-9_-]+)/g))observedAttributes.add(match[1]);
+ }
 }
-if(location.origin===feedOrigin&&location.pathname==='/preview')active.add('div[data-reclaim-demo]');
-const selector=Array.from(active).join(',')||':not(*)';
-const observedAttributes=new Set(['style','hidden','class','id','aria-hidden','inert']);
-for(const rule of [...active,...Array.from(mounts.values()).flat()]){
- for(const match of rule.matchAll(/\[([a-z0-9_-]+)/g))observedAttributes.add(match[1]);
-}
+try{compileRules(parsePersonal(savedRules()))}catch{compileRules([])}
 const node=(type,into,text='')=>{const x=document.createElement(type);x.textContent=text;into.append(x);return x};
 const feedKey='reclaim-profiles-@@CACHE_ID@@';
 const weatherKey='weather-@@CACHE_ID@@';
@@ -524,6 +558,92 @@ function scanSlots(){
  }
 }
 // The picker runs only on request. Never collect page text, URLs or form values.
+// A trial changes only the current tab. It never writes to userscript storage.
+let cancelTrial=null;
+function applyRules(text){
+ const entries=parsePersonal(text);
+ compileRules(entries);
+ observeMarkers();
+ scan();
+}
+function saveRules(text,base){
+ parsePersonal(text);
+ if(savedRules()!==base)throw Error('Rules changed in another tab. Reopen My rules before saving.');
+ GM_setValue(personalKey,text);
+ applyRules(text);
+}
+function tryRules(text,base){
+ cancelTrial?.();
+ applyRules(text);
+ const host=document.createElement('div'),root=host.attachShadow({mode:'closed'});
+ host.style.cssText='position:fixed!important;bottom:16px!important;right:16px!important;z-index:2147483647!important;display:block!important';
+ node('style',root,'section{background:#163932;color:white;font:14px/1.5 system-ui;padding:14px;border-radius:12px;max-width:min(380px,85vw);box-shadow:0 3px 18px #0004}button{background:#e4efda;color:#153832;border:0;border-radius:6px;padding:8px;margin:8px 6px 0 0;cursor:pointer}');
+ const panel=node('section',root);
+ node('strong',panel,'Reclaim · Trying rules on this tab');
+ const status=node('div',panel,slots.size+(slots.size===1?' card':' cards')+' placed · Unsaved');
+ function escape(e){if(e.key==='Escape'){e.stopImmediatePropagation();e.preventDefault();undo()}}
+ function close(){
+  document.removeEventListener('keydown',escape,true);window.removeEventListener('pagehide',undo);
+  host.remove();cancelTrial=null;
+ }
+ function undo(){close();applyRules(savedRules())}
+ node('button',panel,'Save rules').onclick=()=>{
+  try{saveRules(text,base);close()}catch(e){status.textContent=e.message}
+ };
+ node('button',panel,'Edit rules').onclick=()=>{
+  undo();openMenu({text,base});
+ };
+ node('button',panel,'Undo').onclick=undo;
+ cancelTrial=undo;
+ document.addEventListener('keydown',escape,true);window.addEventListener('pagehide',undo);
+ document.body.append(host);
+}
+function rulesEditor(page,dialog,draft){
+ let base=draft?.base??savedRules();
+ node('p',page,'Personal rules stay in this browser. Use one rule per line. Start a line with ! to disable it. Delete the line to remove it.');
+ const editor=node('textarea',page);editor.rows=9;editor.spellcheck=false;editor.value=draft?.text??base;
+ editor.setAttribute('aria-label','Personal rules');editor.placeholder='example.org##div.sidebar-ad\nexample.org#@#div.ad-slot';
+ editor.style.fontFamily='monospace';
+ const status=node('output',page);
+ function update(){
+  try{
+   const count=parsePersonal(editor.value).length;
+   status.textContent=count+' enabled · '+(editor.value===base?'Saved':'Unsaved');
+   save.disabled=editor.value===base;test.disabled=exportBtn.disabled=false;
+  }catch(e){status.textContent=e.message;save.disabled=test.disabled=exportBtn.disabled=true}
+ }
+ const test=node('button',page,'Try rules'),save=node('button',page,'Save rules');save.className='primary';
+ test.onclick=()=>{const text=editor.value;dialog.close();tryRules(text,base)};
+ save.onclick=()=>{
+  try{saveRules(editor.value,base);base=editor.value;update()}catch(e){status.textContent=e.message}
+ };
+ node('button',page,'Toggle line').onclick=()=>{
+  const pos=editor.selectionStart,start=editor.value.slice(0,pos).lastIndexOf('\n')+1;
+  const end=editor.value.indexOf('\n',pos),line=editor.value.slice(start,end<0?undefined:end);
+  if(!line.trim())return;
+  editor.setRangeText(/^\s*!/.test(line)?line.replace(/^\s*!\s?/,''):'! '+line,start,start+line.length,'select');
+  editor.focus();update();
+ };
+ const file=node('input',page);file.type='file';file.accept='.txt,text/plain';file.hidden=true;
+ node('button',page,'Import').onclick=()=>file.click();
+ file.onchange=async()=>{
+  const input=file.files[0];if(!input)return;
+  try{
+   if(input.size>65536)throw Error('Choose a text file up to 64 KiB.');
+   const incoming=await input.text(),combined=[editor.value.trim(),incoming.trim()].filter(Boolean).join('\n');
+   parsePersonal(combined);editor.value=combined;update();
+  }catch(e){status.textContent='Import failed · '+e.message}
+  finally{file.value=''}
+ };
+ const exportBtn=node('button',page,'Export');
+ exportBtn.onclick=()=>{
+  const url=URL.createObjectURL(new Blob([editor.value],{type:'text/plain;charset=utf-8'}));
+  const a=node('a',page);a.download='ReclaimList-personal.txt';a.href=url;a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+ };
+ node('p',page,'Import appends a text file for review. Export includes unsaved edits. Try rules until you save, undo or reload.');
+ editor.oninput=update;update();
+}
 let stopInspector=null;
 function inspectRegion(target){
  const placed=Array.from(slots).find(([,item])=>item.host===target);
@@ -550,8 +670,7 @@ function inspectRegion(target){
    if(child&&candidate.matches(parent)){rule=parent+':has(> '+child+')';break}
   }
  }
- const scope=rule&&Object.keys(placementRules.sites).find(d=>
-  (site===d||site.endsWith('.'+d))&&placementRules.sites[d].includes(rule));
+ const scope=scopes.get(rule);
  const result=placement(candidate);
  const protectedNode=target.closest(protectedArea+',a[href],video,iframe')||result.reason==='Protected page content';
  let status,detail,color;
@@ -573,7 +692,7 @@ function inspectRegion(target){
  const info=['Website  '+site,'Size  '+size+' px','Element  '+candidate.localName,
   id&&'Ad ID  '+id,'Status  '+status,'Reason  '+detail,
   line?(rule?'Matched rule  ':'Suggested rule  ')+line:'No safe rule to suggest'].filter(Boolean).join('\n');
- return {bounds,status,detail,color,size,line,info};
+ return {bounds,status,detail,color,size,line,info,suggested:!!proposal};
 }
 function startInspector(){
  stopInspector?.();
@@ -588,10 +707,17 @@ function startInspector(){
  const info=node('pre',panel);info.hidden=true;
  const actions=node('div',panel);
  const copyRule=node('button',actions,'Copy rule'),copyInfo=node('button',actions,'Copy diagnostics');
+ const test=node('button',actions,'Try rule'),save=node('button',actions,'Save rule');
+ const reportSite=node('button',actions,'Report website');
+ const draft=node('div',panel);draft.hidden=true;
+ const summary=node('pre',draft);
+ node('p',draft,'Opening GitHub shares this draft with GitHub. Review it there before submitting a public issue.');
+ const open=node('button',draft,'Open GitHub draft');
  const again=node('button',actions,'Pick another'),exit=node('button',actions,'Close');
  const notice=node('div',panel);notice.setAttribute('role','status');
  let selection=null;
  function reset(){
+  draft.hidden=reportSite.hidden=test.hidden=save.hidden=true;
   selection=null;frame.hidden=true;info.hidden=copyRule.hidden=copyInfo.hidden=again.hidden=true;
   head.style.borderColor='';message.textContent='Point to a space and click to inspect. Esc exits.';
   notice.textContent='';panel.className='';
@@ -616,6 +742,7 @@ function startInspector(){
   message.textContent=item.status+' · '+item.size+' · '+item.detail+(lock?'':' · Click to inspect');
   if(!lock)return;
   selection=item;info.textContent=item.info;
+  reportSite.hidden=false;test.hidden=save.hidden=!item.suggested;
   info.hidden=copyInfo.hidden=again.hidden=false;copyRule.hidden=!item.line;
   notice.textContent='Review before sharing. Nothing is sent automatically.';
   copyInfo.focus();
@@ -627,6 +754,25 @@ function startInspector(){
    field.onblur=()=>field.remove();notice.textContent='Use Ctrl+C or ⌘C to copy the selected text.';
   }
  }
+ function useSuggestion(persist){
+  const base=savedRules(),text=[base.trim(),selection.line].filter(Boolean).join('\n');
+  try{
+   parsePersonal(text);
+   if(persist){saveRules(text,base);notice.textContent='Saved in My rules.';test.hidden=save.hidden=true}
+   else{stop();tryRules(text,base)}
+  }catch(e){notice.textContent=e.message}
+ }
+ test.onclick=()=>useSuggestion(false);save.onclick=()=>useSuggestion(true);
+ reportSite.onclick=()=>{
+  summary.textContent='[Placement] '+site+'\n\nReclaim v'+scriptVersion+'\n'+selection.info+'\n\nWhat I expected\n\nWhat happened\n';
+  draft.hidden=!draft.hidden;
+ };
+ open.onclick=()=>{
+  const url=new URL('https://github.com/alwalt/Reclaim/issues/new');
+  url.searchParams.set('title','[Placement] '+site);
+  url.searchParams.set('body',summary.textContent.split('\n').slice(2).join('\n'));
+  window.open(url.href,'_blank','noopener,noreferrer');
+ };
  copyRule.onclick=()=>copy(selection.line);copyInfo.onclick=()=>copy(selection.info);
  again.onclick=reset;exit.onclick=stop;stopInspector=stop;
  screen.onpointermove=e=>pick(e,false);
@@ -637,8 +783,8 @@ function startInspector(){
  reset();document.body.append(host);exit.focus({preventScroll:true});
 }
 let menuDialog=null, updateMenu=null;
-function openMenu(){
- stopInspector?.();
+function openMenu(draft){
+ cancelTrial?.();stopInspector?.();
  if(menuDialog?.open)return;
  if(!paused){startSources();scan()}
  const host=document.createElement('div'),root=host.attachShadow({mode:'closed'});document.body.append(host);
@@ -655,7 +801,7 @@ function openMenu(){
  const dialog=node('dialog',root);menuDialog=dialog;dialog.setAttribute('aria-label','Reclaim');
  dialog.onclose=()=>{host.remove();if(menuDialog===dialog){menuDialog=null;updateMenu=null}};
  const top=node('div',dialog);top.className='top';
- node('h2',top,'Reclaim');node('small',top,'v0.15.0');
+ node('h2',top,'Reclaim');node('small',top,'v'+scriptVersion);
  node('button',top,'Close').onclick=()=>dialog.close();
  if(paused){
   if(excluded()){
@@ -671,13 +817,14 @@ function openMenu(){
   dialog.showModal();return;
  }
  const nav=node('nav',dialog);nav.setAttribute('aria-label','Reclaim sections');
- const panels=['Preview','Profile','This site','Display','Server'].map(label=>{
+ const panels=['Preview','Profile','This site','Display','My rules','Server'].map(label=>{
   const tab=node('button',nav,label),page=node('section',dialog);
   page.setAttribute('aria-label',label);
   tab.onclick=()=>select(page);
   return {tab,page};
  });
- const [home,editor,sitePage,display,server]=panels.map(x=>x.page);
+ const [home,editor,sitePage,display,personal,server]=panels.map(x=>x.page);
+ rulesEditor(personal,dialog,draft);
  function select(page){
   for(const item of panels){
    item.page.hidden=item.page!==page;
@@ -837,9 +984,9 @@ function openMenu(){
   card.draw();
   if(!sitePage.hidden)renderSite();
  };
- select(home);updateMenu();dialog.showModal();
+ select(draft?personal:home);updateMenu();dialog.showModal();
 }
-GM_registerMenuCommand('Reclaim',openMenu);
+GM_registerMenuCommand('Reclaim',()=>openMenu());
 let cycleTimer;
 function configureCycle(){
  clearInterval(cycleTimer);
@@ -856,7 +1003,7 @@ function configureCycle(){
 configureCycle();
 function pauseSite(){
  if(paused)return;
- paused=true;started=false;clearInterval(cycleTimer);
+ paused=true;cancelTrial?.();stopInspector?.();started=false;clearInterval(cycleTimer);
  observer.disconnect();sizes?.disconnect();
  for(const [slot,item] of slots)detach(slot,item);
  menuDialog?.close();
@@ -874,7 +1021,11 @@ const observer=new MutationObserver(records=>{
   for(const child of r.addedNodes)if(child.nodeType===1&&(child.matches(selector)||child.querySelector(selector)))return schedule();
  }
 });
-if(!paused)observer.observe(document.body,{childList:true,subtree:true,attributes:true,characterData:true,attributeFilter:Array.from(observedAttributes)});
+function observeMarkers(){
+ observer.disconnect();
+ if(!paused)observer.observe(document.body,{childList:true,subtree:true,attributes:true,characterData:true,attributeFilter:Array.from(observedAttributes)});
+}
+observeMarkers();
 window.addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(scan,350)});
 function checkFeed(){
  const old=GM_getValue(feedKey,null);
@@ -890,6 +1041,9 @@ function changeFeed(value){
  refresh();if(started&&!paused)syncFeed(true);
 }
 if(typeof GM_addValueChangeListener==='function'){
+ GM_addValueChangeListener(personalKey,(_k,_old,value,remote)=>{
+  if(remote&&!paused&&!cancelTrial)applyRules(value||'');
+ });
  GM_addValueChangeListener(connectionKey,(_k,_old,value,remote)=>{if(remote)changeFeed(value)});
  GM_addValueChangeListener(profileKey,(_k,_old,id,remote)=>{if(remote)chooseProfile(id)});
  GM_addValueChangeListener(pauseKey,(_k,_old,value,remote)=>{if(remote&&value)pauseSite()});

@@ -66,7 +66,7 @@ assert.equal(article.querySelector('button').textContent,'Next →');
 assert.equal(p.menus.length,1);p.menus[0]();
 const dialog=p.roots.find(r=>r.querySelector('dialog')).querySelector('dialog');
 const tabs=dialog.querySelectorAll('nav button');
-assert.deepEqual(Array.from(tabs,t=>t.textContent),['Preview','Profile','This site','Display','Server']);
+assert.deepEqual(Array.from(tabs,t=>t.textContent),['Preview','Profile','This site','Display','My rules','Server']);
 tabs[1].click();
 assert.equal(dialog.querySelector('#local-notes,#csv,#lines'),null);
 assert.equal(dialog.querySelector('#weather-layout').value,'editorial');

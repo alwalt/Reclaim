@@ -92,6 +92,8 @@ Open **Tampermonkey → Reclaim** on a page where the script is enabled.
 | **Profile** | Switch profiles and check loaded sources and page placement. |
 | **This site** | Inspect placement decisions, locate cards, change placement mode, or pause the site. |
 | **Display** | Set a theme and weather layout, limit cards per page, cycle every 30, 60, or 120 seconds, and exclude domains. |
+| **My rules** | Try, edit, disable, delete, import or export personal placement rules. |
+| **Server** | Test the connection or change the feed address. |
 
 Cycling is off by default. When enabled, it pauses for hidden tabs, off-screen cards, and cards you’re interacting with. The script only displays server-provided content. Older local notes and CSV entries remain on the device and are never uploaded or displayed.
 
@@ -99,7 +101,22 @@ Cycling is off by default. When enabled, it pauses for hidden tabs, off-screen c
 
 Open **Tampermonkey → Reclaim → This site → Inspect placement**. Point to a reserved space or an existing card. Green means eligible or placed, amber means skipped, red means protected and blue means no rule matched. Click to freeze the details. Choose **Pick another** to continue or press **Esc** to leave.
 
-**Copy rule** copies a matching rule or a suggested selector for review. The button stays hidden when there is no reliable selector. **Copy diagnostics** includes the hostname, dimensions, placement decision and any detected ad ID or rule. Review the text before sharing. The inspector does not upload the selection, change rules or submit reports.
+**Copy rule** copies a matching rule or a suggested selector for review. The button stays hidden when there is no reliable selector. **Copy diagnostics** includes the hostname, dimensions, placement decision and any detected ad ID or rule. Review the text before sharing.
+
+### Personal rules
+
+When the inspector suggests a new rule, choose **Try rule** to preview it in the current tab. **Save rule** adds it directly to Tampermonkey. Existing matches already have a rule, so the inspector offers copying and reporting instead.
+
+Open **My rules** to edit the list. Use one [ReclaimList rule](rules/README.md) per line. For example, `example.org##div.sidebar-ad` targets an empty space on example.org and its subdomains. A matching exception such as `example.org#@#div.ad-banner` cancels that selector. Page content checks still apply.
+
+- Place the cursor on a rule and click **Toggle line** to disable or re-enable it. Delete the line to remove it.
+- **Try rules** temporarily applies the draft. Choose **Edit rules** to refine it, **Save rules** to keep it or **Undo** to discard it. Esc and reload also end the trial.
+- **Import** appends a plain text file for review. **Export** saves a copy of the editor contents, including disabled lines. The limit is 200 active rules and 64 KiB per list.
+- Saved rules stay with this userscript in the current browser profile. They persist across script updates. Use export and import to transfer them to another browser.
+
+### Share a placement problem
+
+Choose **Report website** to review a local preview. **Open GitHub draft** sends the displayed site and diagnostic details to GitHub in the draft URL. Remove sensitive information before sharing and submit the issue yourself on GitHub. The draft omits page paths, query strings and card contents. Saving a personal rule does not submit it for community use. See [Contributing](CONTRIBUTING.md) to propose a rule for a future release.
 
 ## ReclaimList
 

@@ -39,6 +39,8 @@ Use **This site → Inspect placement** to copy a matching rule or inspect why a
 
 ## Distribution
 
+[My rules](../README.md#personal-rules) lets you test selectors locally before contributing. Personal rules use the same selector syntax. They are stored by Tampermonkey and are never merged into community lists automatically.
+
 The installer validates all three files and embeds them in the generated userscript. Rule edits reach browsers after the server is rebuilt and Tampermonkey updates the script. There is no separate list download. Maintainers should bump both userscript version strings when shipping rule changes.
 
 See [Contributing](../CONTRIBUTING.md) for tests and reporting instructions.

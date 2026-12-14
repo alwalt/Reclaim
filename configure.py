@@ -137,7 +137,8 @@ def placement_rules(directory):
 def userscript(c):
     admin,display=origins(c)
     text=(ROOT/"browser"/"Reclaim.user.js.template").read_text()
-    vals={"PLACEMENT_RULES":json.dumps(placement_rules(ROOT/"rules"),separators=(",",":")),
+    vals={"RULE_DOMAIN":json.dumps(_DOMAIN.pattern),"RULE_SELECTOR":json.dumps(_SELECTOR.pattern),
+          "PLACEMENT_RULES":json.dumps(placement_rules(ROOT/"rules"),separators=(",",":")),
           "CACHE_ID":hashlib.sha256(json.dumps(c,sort_keys=True).encode()).hexdigest()[:16],
           "ADMIN":admin,"DISPLAY":display,"HOST":c["server"]["address"]}
     if c["server"].get("http_port"):

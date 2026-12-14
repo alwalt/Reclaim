@@ -109,6 +109,85 @@ function setup(markup,url='https://example.org/sample'){
  console.log('PASS rail placement, picker, rule copying, private URL omission, Escape and late ads');
  const elsewhere=setup(banner,'https://notyahoo.com/');
  elsewhere.w.eval(source);assert(!elsewhere.d.querySelector('[data-fit]'));elsewhere.w.close();
+ // Try and save a suggestion while keeping GitHub reports user-initiated.
+ const personal='reclaim-personal-rules-v1';
+ const demo='<div class="sidebar-ad"></div><div class="sidebar-ad"><button>Account</button></div><div class="ad-banner"></div>';
+ const local=setup(demo,'https://www.example.net/private?secret=never');
+ local.w.eval(source);
+ const sidebar=local.d.querySelector('.sidebar-ad');
+ const openPicker=()=>{
+  local.menus.Reclaim();
+  const ui=local.roots.find(r=>r.querySelector('dialog')?.open);
+  buttons(ui,'This site').click();buttons(ui,'Inspect placement').click();
+  const pick=local.roots.at(-1);
+  local.d.elementsFromPoint=()=>[pick.host,sidebar];
+  pick.querySelector('.screen').click();return pick;
+ };
+ let opened=null;
+ local.w.open=url=>{opened=new URL(url)};
+ const selectRule=openPicker();
+ buttons(selectRule,'Report website').click();
+ assert.equal(opened,null);
+ buttons(selectRule,'Open GitHub draft').click();
+ assert.equal(opened.origin+opened.pathname,'https://github.com/alwalt/Reclaim/issues/new');
+ const body=opened.searchParams.get('body');
+ assert(body.includes('www.example.net##div.sidebar-ad'));assert(!/private|secret|Account/.test(body));
+ buttons(selectRule,'Try rule').click();
+ assert(sidebar.querySelector('[data-fit]'));assert(!settings[personal]);
+ assert.equal(local.d.querySelectorAll('.sidebar-ad [data-fit]').length,1);
+ local.d.dispatchEvent(new local.w.KeyboardEvent('keydown',{key:'Escape'}));
+ assert(!sidebar.querySelector('[data-fit]'));assert(!settings[personal]);
+ const secondPick=openPicker();
+ buttons(secondPick,'Save rule').click();
+ assert.equal(settings[personal],'www.example.net##div.sidebar-ad');assert(sidebar.querySelector('[data-fit]'));
+ buttons(secondPick,'Close').click();
+ local.w.close();
+ const fresh=setup(demo,'https://www.example.net/');
+ fresh.w.eval(source);assert(fresh.d.querySelector('.sidebar-ad [data-fit]'));
+ const manage=()=>{
+  fresh.menus.Reclaim();
+  const dialog=fresh.roots.find(r=>r.querySelector('dialog')?.open);
+  buttons(dialog,'My rules').click();
+  return dialog.querySelector('section[aria-label="My rules"]');
+ };
+ const manageUI=manage(),editor=manageUI.querySelector('textarea');
+ assert.equal(editor.value,settings[personal]);
+ buttons(manageUI,'Toggle line').click();buttons(manageUI,'Save rules').click();
+ assert(!fresh.d.querySelector('.sidebar-ad [data-fit]'));
+ assert(settings[personal].startsWith('! '));
+ buttons(manageUI,'Toggle line').click();
+ const good=editor.value;
+ for(const invalid of ['##body','##.ad,body','##div:has(a)','example.net##+js(x)','##[id]','EXAMPLE.NET##.ad',good+'\n'+good]){
+  editor.value=invalid;editor.oninput();assert(buttons(manageUI,'Save rules').disabled);
+ }
+ editor.value=good;editor.oninput();
+ const upload=manageUI.querySelector('input[type=file]');
+ let input='##*';
+ Object.defineProperty(upload,'files',{value:[{size:50,text:async()=>input}]});
+ await upload.onchange();assert.equal(editor.value,good);
+ input='example.net#@#div.ad-banner';
+ await upload.onchange();assert(editor.value.includes(input));assert(!settings[personal].includes(input));
+ let download;
+ fresh.w.URL.createObjectURL=blob=>{download=blob;return 'blob:example'};
+ fresh.w.HTMLAnchorElement.prototype.click=function(){assert.equal(this.download,'ReclaimList-personal.txt')};
+ buttons(manageUI,'Export').click();assert.equal(download.size,editor.value.length);
+ buttons(manageUI,'Try rules').click();
+ assert(!fresh.d.querySelector('.ad-banner [data-fit]'));
+ buttons(fresh.roots.at(-1),'Undo').click();
+ assert(fresh.d.querySelector('.ad-banner [data-fit]'));
+ const another=manage(),field=another.querySelector('textarea');
+ field.value=good+'\n'+input;field.oninput();buttons(another,'Try rules').click();
+ buttons(fresh.roots.at(-1),'Edit rules').click();
+ const edited=fresh.roots.find(r=>r.querySelector('dialog')?.open).querySelector('section[aria-label="My rules"]');
+ assert(!edited.hidden);assert.equal(edited.querySelector('textarea').value,good+'\n'+input);
+ buttons(edited,'Try rules').click();
+ buttons(fresh.roots.at(-1),'Save rules').click();
+ assert.equal(settings[personal],good+'\n'+input);
+ const clearing=manage(),empty=clearing.querySelector('textarea');
+ empty.value='';empty.oninput();buttons(clearing,'Save rules').click();
+ assert.equal(settings[personal],'');assert(!fresh.d.querySelector('.sidebar-ad [data-fit]'));
+ assert(fresh.d.querySelector('.ad-banner [data-fit]'));fresh.w.close();
+ console.log('PASS local drafts, protected content, trial, undo, persistence, toggle, import/export, exceptions, deletion and report privacy');
  // Exercise custom contributions without shipping test domains to users.
  const custom=source.replace(/const placementRules=(.+);/,(_,json)=>{
   const list=JSON.parse(json);
