@@ -18,6 +18,15 @@ def sample():
 
 
 class Community(unittest.TestCase):
+    def test_fetch_identifies_client(self):
+        with patch.object(easylist, "urlopen") as open_url:
+            response = open_url.return_value.__enter__.return_value
+            response.geturl.return_value = easylist.URL
+            response.read.return_value = sample().encode()
+            self.assertEqual(easylist.fetch(), sample())
+            request = open_url.call_args.args[0]
+            self.assertTrue(request.get_header("User-agent").startswith("Reclaim/"))
+
     def test_compile(self):
         data, stats = easylist.compile_rules(sample()+"""
 site.test###ad-rail

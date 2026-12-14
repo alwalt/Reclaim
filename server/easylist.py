@@ -2,7 +2,7 @@
 from http.client import HTTPException
 import re
 import time
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 import integrations
 import preferences
@@ -45,7 +45,8 @@ def compile_rules(text):
 
 
 def fetch():
-    with urlopen(URL, timeout=20) as response:
+    request = Request(URL, headers={"User-Agent": "Reclaim/@@VERSION@@ (+https://github.com/alwalt/Reclaim)"})
+    with urlopen(request, timeout=20) as response:
         raw = response.read(LIMIT+1)
         if len(raw)>LIMIT or not response.geturl().startswith("https://"):
             raise ValueError("Invalid download")
