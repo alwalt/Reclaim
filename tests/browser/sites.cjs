@@ -51,5 +51,26 @@ function setup(markup,url='https://example.org/sample'){
  const other=setup(fs.readFileSync('server/preview.html','utf8'),'http://127.0.0.1:8080/preview');
  other.w.eval(source);assert.equal(other.d.querySelectorAll('[data-fit]').length,3);
  other.w.close();
+ const banner=`<div class="ad-container" style="position:relative">
+  <div style="display:none" id="top_center-frontpage_1024"></div>
+  <div style="height:90px;width:728px">Advertisement</div>
+  <style>@media (min-width:1024px){.ad-container{display:flex}}</style></div>`;
+ const yahoo=setup(banner+banner.replace('Advertisement','Top stories')+
+  banner.replace('Advertisement','<img src="creative.png">Advertisement')+
+  banner.replace('top_center-frontpage_1024','news')+'<div hidden>'+banner+'</div>','https://www.yahoo.com/');
+ yahoo.w.eval(source);
+ const slot=yahoo.d.querySelector('.ad-container');
+ assert(slot.querySelector('[data-fit]'));
+ assert.equal(yahoo.d.querySelectorAll('[data-fit]').length,1);
+ slot.firstElementChild.append(yahoo.d.createElement('iframe'));
+ await new Promise(r=>setTimeout(r,400));
+ assert(!slot.querySelector('[data-fit]'));assert(slot.querySelector('iframe'));
+ slot.firstElementChild.replaceChildren();
+ await new Promise(r=>setTimeout(r,400));
+ assert(slot.querySelector('[data-fit]'));
+ yahoo.w.close();
+ const elsewhere=setup(banner);
+ elsewhere.w.eval(source);assert(!elsewhere.d.querySelector('[data-fit]'));elsewhere.w.close();
+ console.log('PASS Yahoo placeholder, hidden variants, late iframe, refill and domain isolation');
  console.log('PASS sample controls, dynamic placement, protected areas, per-host pause, no unnecessary requests, live fixture');
 })().catch(e=>{console.error(e);process.exit(1)});

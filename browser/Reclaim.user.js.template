@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Reclaim
 // @namespace    local.reclaim
-// @version      0.13.2
+// @version      0.13.3
 // @description  Show Reclaim cards in empty ad slots on websites. Pause or change placement per site.
 // @match        https://*/*
 // @match        http://*/*
@@ -357,6 +357,18 @@ function attach(slot,host,getCards=()=>cards){
 const protectedArea='[contenteditable],input,textarea,select,summary,label,[role="button"],[role="link"],[role="textbox"],[role="menu"],[role="toolbar"],nav,header,footer,aside[aria-label="Related"],figure,dialog,a,button,form,[role="dialog"],[role="navigation"]';
 const content='input,textarea,select,[contenteditable],button,a[href],h1,h2,video,form,[data-testid="article-body"]';
 let report=[];
+// Yahoo keeps a label and responsive CSS inside unfilled homepage ad slots.
+function yahooPlaceholder(slot,own){
+ if(!['www.yahoo.com','yahoo.com'].includes(site)||!slot.matches('div.ad-container'))return false;
+ const parts=Array.from(slot.children).filter(el=>el!==own&&el.localName!=='style');
+ if(parts.length!==2)return false;
+ const [mount,label]=parts;
+ return /^((top_center|top_right-1|mid_center_ntk)-frontpage|sda-LREC3-iframe)_\d+$/.test(mount.id)&&
+  mount.matches('div:empty')&&getComputedStyle(mount).display==='none'&&
+  label.matches('div')&&!label.childElementCount&&label.textContent.trim()==='Advertisement'&&
+  !getComputedStyle(label).backgroundImage?.includes('url(')&&
+  !Array.from(slot.childNodes).some(n=>n.nodeType===3&&n.textContent.trim());
+}
 function placement(slot){
  if(!slot.matches('div,section,aside,ins'))return {reason:'Unsupported element'};
  if(slot.parentElement?.closest(selector))return {reason:'Nested marker'};
@@ -368,8 +380,10 @@ function placement(slot){
      slot.checkVisibility?.({visibilityProperty:true,opacityProperty:true})===false)
    return {reason:'Hidden or unsuitable reserved space'};
   const own=slots.get(slot)?.host;
+  if(getComputedStyle(slot).backgroundImage?.includes('url('))return {reason:'Reserved space contains content'};
+  if(yahooPlaceholder(slot,own))return {anchor:slot,fit:true,yahoo:true};
   // Leave occupied slots alone, including ads or links added after initial placement.
-  if(slot.textContent.trim()||getComputedStyle(slot).backgroundImage?.match(/url\(/)||
+  if(slot.textContent.trim()||
      Array.from(slot.children).some(el=>el!==own&&!el.matches('script,style,noscript')&&
       getComputedStyle(el).display!=='none'&&el.getClientRects().length)){
    return {reason:'Reserved space contains content'};
@@ -443,19 +457,19 @@ function scanSlots(){
  for(const slot of markers)if(!watched.has(slot)){sizes?.observe(slot);watched.add(slot)}
  const planned=new Map(),anchors=new Set();
  for(const slot of markers){
-  const {anchor,depth,reason,fit=false}=placement(slot);
+  const {anchor,depth,reason,fit=false,yahoo=false}=placement(slot);
   if(reason||anchors.has(anchor)){report.push(reason||'Shared wrapper');continue}
   if(cfg.limit>0&&planned.size>=cfg.limit){report.push('Page limit reached');continue}
   startSources();
   if(!cards.length){report.push('No cards configured');continue}
-  anchors.add(anchor);planned.set(slot,{anchor,fit});
+  anchors.add(anchor);planned.set(slot,{anchor,fit,yahoo});
   report.push(fit?'Fitted to reserved space':depth?'Restored outside '+depth+' wrapper(s)':'Restored beside marker');
  }
  for(const [slot,item] of slots){
   const plan=planned.get(slot);
   if(!plan||!item.host.isConnected||item.anchor!==plan.anchor||item.fit!==plan.fit)detach(slot,item);
  }
- for(const [slot,{anchor,fit}] of planned){
+ for(const [slot,{anchor,fit,yahoo}] of planned){
   if(slots.has(slot))continue;
   const host=document.createElement('div');
   let position;
@@ -469,6 +483,7 @@ function scanSlots(){
    }
    host.setAttribute('data-fit','');
    host.style.cssText='position:absolute;inset:0;display:block;overflow:hidden;box-sizing:border-box;margin:0;padding:0;border:0';
+   if(yahoo)host.style.background='Canvas';
    slot.append(host);
   }else{
    host.style.cssText='display:block;max-width:728px;width:100%;margin:14px auto;clear:both;grid-column:1/-1';
@@ -495,7 +510,7 @@ function openMenu(){
  const dialog=node('dialog',root);menuDialog=dialog;dialog.setAttribute('aria-label','Reclaim');
  dialog.onclose=()=>{host.remove();if(menuDialog===dialog){menuDialog=null;updateMenu=null}};
  const top=node('div',dialog);top.className='top';
- node('h2',top,'Reclaim');node('small',top,'v0.13.2');
+ node('h2',top,'Reclaim');node('small',top,'v0.13.3');
  node('button',top,'Close').onclick=()=>dialog.close();
  if(paused){
   if(excluded()){
