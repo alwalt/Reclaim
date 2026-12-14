@@ -61,10 +61,14 @@ const base=JSON.parse(require('child_process').execFileSync('python3',['-c','imp
  assert.equal(state.integrations.weather.timezone,'America/Chicago');
  await submit(g);assert(!$('#step-browser').hidden);
  assert.equal($('#guideInstall #installScript').href,state.installation.url);
+ assert(!$('#installation').hidden&&$('#settings').hidden);
  assert.equal(calls.filter(x=>x==='/dashboard/integrations').length,1);
  await submit(g);
  assert.equal(state.guide,'done');assert($('#guide').hidden);
  assert.equal($('#installation').parentElement.tagName,'MAIN');
+ assert($('#installation').hidden&&!$('#settings').hidden);
+ $('[aria-controls=installation]').click();
+ assert(!$('#installation').hidden&&$('#settings').hidden);
  state.integrations.weather.timezone='Europe/Paris';
  await $('#startGuide').onclick();
  assert.equal($('#guideZone').value,'Asia/Tokyo');

@@ -39,7 +39,14 @@ async function dashboard(){
  assert.deepEqual(submitted.config,{...values.config,schedule_timezone:'Asia/Tokyo',show_history:false,show_weather:false,mix:'weighted',batch:12,highlight_weight:45,history_weight:15});
  d.querySelector('#defaults').click();assert.equal(form.elements.namedItem('batch').value,'8');
  const networkForm=d.querySelector('#listenerForm');
- assert(!d.querySelector('#network').hidden);
+ const networkButton=d.querySelector('[aria-controls=network]');
+ assert(d.querySelector('#network').hidden&&!networkButton.hidden);
+ networkButton.click();
+ assert(!d.querySelector('#network').hidden&&form.hidden);
+ d.querySelector('[aria-controls=settings]').click();
+ assert(!form.hidden&&d.querySelector('#network').hidden);
+ assert.equal(form.elements.namedItem('batch').value,'8');
+ networkButton.click();
  assert.equal(networkForm.elements.namedItem('bind').value,'*');
  networkForm.elements.namedItem('port').value='9443';
  w.confirm=()=>true;

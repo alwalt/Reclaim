@@ -43,7 +43,7 @@ Choose **Tampermonkey → Reclaim → Profile** in each browser. The selection p
 
 ## Integrations
 
-The Reclaim server fetches content for all connected browsers. Choose what appears under **Dashboard → Shared cards** and adjust timing under **Refresh schedule**. Each browser can select a [profile](#browser-profiles) from the Tampermonkey menu.
+The Reclaim server fetches content for all connected browsers. Select **Integrations** in the sidebar to connect Readwise or set a forecast location. On small screens, open **Menu** first. Choose what appears under **Dashboard → Shared cards** and adjust timing under **Refresh schedule**. Each browser can select a [profile](#browser-profiles) from the Tampermonkey menu.
 
 | Source | What you get | Setup | Default refresh |
 | --- | --- | --- | --- |
@@ -55,7 +55,7 @@ The Reclaim server fetches content for all connected browsers. Choose what appea
 ### Readwise
 
 1. Get your [Readwise access token](https://readwise.io/access_token).
-2. Open **Dashboard → Integrations → Readwise**, paste the token and select **Connect**.
+2. Open **Integrations → Readwise**, paste the token and select **Connect**.
 3. Reclaim verifies the token and starts the first import. Check the completion time and change counts in the dashboard. Use **Sync now** to fetch changes between scheduled imports.
 
 By default, Reclaim selects eight highlights from the local library every six hours. Rotating the selection does not contact Readwise.
@@ -74,7 +74,7 @@ Each card links to its source. Change **Refresh schedule → New learning day** 
 
 ### Weather
 
-1. Open **Dashboard → Integrations → Shared weather**. Search for a city or postal code and select a result.
+1. Open **Integrations → Shared weather**. Search for a city or postal code and select a result.
 2. Choose temperature and wind speed units, then click **Save weather**.
 3. Enable **Weather** under **Shared cards** and click **Save settings**.
 
@@ -178,7 +178,7 @@ After editing YAML, rebuild and reinstall the bundle. Back up SQLite and credent
 
 ### Network and DHCP
 
-On the HTTPS dashboard, expand **Network**. The dashboard shows the detected server IP and the feed URL. For a LAN installation the default bind address is `*` (all IPv4 interfaces). The original loopback example stays local. The installation’s admin and display ranges still apply. Enter narrower comma-separated CIDRs if needed. Leave the optional HTTP dashboard port in the installation configuration.
+On the HTTPS dashboard, select **Network** in the sidebar. The dashboard shows the detected server IP and the feed URL. For a LAN installation the default bind address is `*` (all IPv4 interfaces). The original loopback example stays local. The installation’s admin and display ranges still apply. Enter narrower comma-separated CIDRs if needed. Leave the optional HTTP dashboard port in the installation configuration.
 
 Use a DHCP reservation for a predictable address. To follow DHCP changes automatically, configure local DNS to track the lease and use a hostname covered by your trusted HTTPS certificate. Enter that name under **Local DNS hostname**. Reclaim checks that it resolves to the current server. It cannot create DNS records or change your certificate. If you use an IP address directly, a new IP requires a matching certificate for HTTPS.
 
