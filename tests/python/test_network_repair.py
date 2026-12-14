@@ -16,6 +16,14 @@ class NetworkRepair(unittest.TestCase):
         self.config["server"].update(address="192.168.5.3", hostname="reclaim.home.arpa")
         self.config["network"]["admin_subnets"] = ["192.168.5.0/24"]
 
+    def test_cli(self):
+        with TemporaryDirectory() as tmp,patch.object(repair,"DOCKER",False),patch.object(
+                repair.configure,"load",return_value=self.config),patch.object(
+                repair,"local_ips",return_value={"192.168.5.4"}),patch(
+                "sys.argv",["network_repair.py","--output",tmp,"ip"]):
+            repair.main()
+            self.assertEqual(json.loads(Path(tmp,"deployment.json").read_text())["server"]["address"],"192.168.5.4")
+
     def test_move(self):
         original = json.dumps(self.config["network"])
         with patch.object(repair,"local_ips",return_value={"192.168.5.4","10.0.0.4"}):
