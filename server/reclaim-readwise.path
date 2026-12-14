@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch for Reclaim readwise requests
+After=reclaim.service
+
+[Path]
+PathChanged=@@DATA_DIR@@/readwise.request
+
+[Install]
+WantedBy=multi-user.target

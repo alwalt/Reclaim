@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reclaim · Field Notes</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;background:#fffefa;color:#222e28;font:19px/1.58 Georgia,serif}
+.bar{background:#173c35;color:#fdfbf2;font:14px/1.4 system-ui}
+.bar div,main{width:min(92%,960px);margin:auto}
+.bar div,.mast,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.bar div{padding:13px 0}.bar b{font-size:16px}.bar a{color:inherit}
+.mast{border-bottom:1px solid;padding:18px 0}.mast b{font:italic 31px Georgia}
+small,.tag{font:600 11px/1.5 system-ui;letter-spacing:1.6px;text-transform:uppercase}
+.tag{color:#965029}article{max-width:680px;margin:44px auto 72px}
+h1{font:400 clamp(38px,6vw,66px)/1.03 Georgia;letter-spacing:-.04em;margin:12px 0 18px}
+.lede{font:italic 23px/1.45 Georgia;color:#52665a}
+aside{margin:24px auto 34px;width:100%}
+.frame{height:168px;position:relative;max-width:100%;margin:auto}
+.frame:empty{background:#f2f3ed;border:1px dashed #8b9e92}
+.frame:empty::before{content:"Waiting for Reclaim …";display:grid;place-items:center;height:100%;font:14px system-ui;color:#425f55}
+.side{width:300px;height:250px}.banner{height:100px}
+nav{justify-content:flex-start;margin-top:24px}
+button,select{padding:9px 14px;background:#fffefa;border:1px solid #8fa096;border-radius:20px;font:14px system-ui;color:#173c35;cursor:pointer}
+button[aria-pressed=true]{background:#173c35;color:white}
+footer{font:14px/1.5 system-ui;color:#53665d;border-top:1px solid #a1afa6;padding:14px 0 48px}
+@media(max-width:440px){article{margin-top:24px}.bar div{gap:4px}.mast small{letter-spacing:1px}.mast b{font-size:25px}}
+</style></head><body>
+<div class="bar"><div><b>Reclaim · Live test</b><span>Look for your cards in the three spaces below.</span></div></div>
+<main><div class="mast"><b>Field Notes</b><small>Outdoors &nbsp; / &nbsp; Nature</small></div>
+<article>
+<span class="tag">An afternoon walk</span>
+<h1>The long way home along the creek</h1>
+<p class="lede">On a familiar path along the creek, a slow walk makes room for small discoveries.</p>
+<p>There’s a bend in the trail where the traffic fades just enough to hear water moving over gravel. This afternoon a snowy egret stood in the shallows, one yellow foot held perfectly still above the surface.</p>
+<aside><small>01 &nbsp; / &nbsp; In the article</small>
+<div class="frame" data-reclaim-demo="feature"></div></aside>
+<p>I usually cross the footbridge without stopping. Today I leaned over the rail and noticed a second world in the reflection. Every time a leaf touched the water, the whole canopy shook.</p>
+<aside><small>02 &nbsp; / &nbsp; Narrow column</small>
+<div class="frame side" data-reclaim-demo="side"></div></aside>
+<p>By the time I turned back, the bird had gone. I found its tracks in a strip of wet sand under the bridge, each print the shape of a tiny fork in the path.</p>
+<aside><small>03 &nbsp; / &nbsp; Short banner</small>
+<div class="frame banner" data-reclaim-demo="banner"></div></aside>
+<footer>If a space stays empty, check that Reclaim 0.6.2 or later is enabled for this site. Open the Tampermonkey menu and choose Reclaim, then This site, for placement details.</footer>
+</article></main></body></html>

@@ -1,0 +1,55 @@
+const {JSDOM, VirtualConsole}=require('jsdom');
+const assert=require('node:assert/strict'),fs=require('fs');
+const source=require('./fixture.cjs').script;
+const html=fs.readFileSync('Test.html','utf8');
+const settings={'reading-cards-v1':{sources:{local:true},lines:'First\nSecond',weatherMode:'off',unit:'F',place:''}};
+function setup(markup,url='https://example.org/sample'){
+ const w=new JSDOM(markup,{url,runScripts:'outside-only',virtualConsole:new VirtualConsole()}).window;
+ const d=w.document,roots=[],menus={},requests=[];
+ const orig=w.Element.prototype.attachShadow;
+ w.Element.prototype.attachShadow=function(opts){const root=orig.call(this,opts);roots.push(root);return root};
+ w.HTMLElement.prototype.getBoundingClientRect=function(){return this.closest('[hidden]')?{width:0,height:0}:{width:600,height:175}};
+ w.HTMLDialogElement.prototype.showModal=function(){this.open=true};
+ w.HTMLDialogElement.prototype.close=function(){this.open=false;this.onclose()};
+ w.GM_getValue=(k,v)=>settings[k]??v;w.GM_setValue=(k,v)=>settings[k]=v;
+ w.GM_registerMenuCommand=(k,fn)=>menus[k]=fn;
+ w.GM_xmlhttpRequest=req=>{
+  requests.push(req);
+  req.onload({status:200,responseText:JSON.stringify({day:'2026-12-13',policy:{weather:false},
+   cards:['First','Second'].map(body=>({kind:'history',body,title:'History',by:'Example'}))})});
+ };
+ return {w,d,roots,menus,requests};
+}
+(async()=>{
+ const sample=setup(html);
+ sample.w.eval(sample.d.querySelector('script').textContent);
+ assert.equal(sample.d.querySelectorAll('[data-fit]').length,3);
+ assert.equal(sample.roots[0].querySelector('header span').textContent,'READWISE');
+ assert.equal(sample.roots[0].querySelector('button').textContent,'Next →');
+ sample.roots[0].querySelector('button').click();
+ assert.equal(sample.roots.at(-1).querySelector('header button').textContent,'Next →');
+ assert(sample.roots.at(-1).querySelector('.hours'));
+ sample.d.querySelector('#empty').click();assert.equal(sample.d.querySelectorAll('[data-fit]').length,0);
+ sample.d.querySelector('#kind').selectedIndex=3;
+ sample.d.querySelector('#cards').click();assert.equal(sample.roots.at(-3).querySelector('header span').textContent,'ON THIS DAY');
+ sample.w.close();
+ const p=setup('<main><div class="ad-slot">Keep this</div><form><div data-ad-slot></div></form><div contenteditable><div class="ad-container"></div></div></main>');
+ p.w.eval(source);assert.equal(p.requests.length,0);assert.equal(p.roots.length,0);
+ const late=p.d.createElement('div');late.id='div-gpt-ad-42';p.d.body.append(late);
+ await new Promise(r=>setTimeout(r,400));assert.equal(p.requests.length,1);assert(late.querySelector('[data-fit]'));
+ late.append('Real content');await new Promise(r=>setTimeout(r,400));assert.equal(late.children.length,0);
+ assert.deepEqual(Object.keys(p.menus),['Reclaim']);p.menus.Reclaim();
+ const menu=p.roots.find(r=>r.querySelector('dialog')).querySelector('dialog');
+ const click=label=>Array.from(menu.querySelectorAll('button')).find(b=>b.textContent===label).click();
+ click('This site');click('Restore collapsed ads');
+ assert.equal(settings['reclaim-placement:example.org'],'restore');
+ click('Pause on this site');assert.equal(menu.open,false);
+ assert.deepEqual(Object.keys(p.menus),['Reclaim']);p.w.close();
+ const paused=setup('<div class="ad-slot"></div>');paused.w.eval(source);
+ assert.equal(paused.requests.length,0);assert.equal(paused.roots.length,0);assert.deepEqual(Object.keys(paused.menus),['Reclaim']);
+ paused.menus.Reclaim();assert(paused.roots[0].querySelector('dialog').textContent.includes('Resume and reload'));paused.w.close();
+ const other=setup(fs.readFileSync('server/preview.html','utf8'),'http://127.0.0.1:8080/preview');
+ other.w.eval(source);assert.equal(other.d.querySelectorAll('[data-fit]').length,3);
+ other.w.close();
+ console.log('PASS sample controls, dynamic placement, protected areas, per-host pause, no unnecessary requests, live fixture');
+})().catch(e=>{console.error(e);process.exit(1)});

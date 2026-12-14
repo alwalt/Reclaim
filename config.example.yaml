@@ -1,0 +1,29 @@
+# Loopback only. Set a stable LAN address and trusted IPv4 ranges for network access.
+server:
+  address: 127.0.0.1
+  hostname: localhost
+  port: 8443
+  display_port: 8080
+  # Any client in admin_subnets can claim a new installation until the password is set.
+  require_setup_code: false
+  # Set a separate dashboard port to opt into unencrypted HTTP on a trusted LAN.
+  http_port: null
+network:
+  admin_subnets: [127.0.0.0/8]
+  allowed_subnets: [127.0.0.0/8]
+location:
+  city: New York, NY
+  latitude: 40.7128
+  longitude: -74.0060
+  timezone: America/New_York
+weather:
+  enabled: true
+  temperature_unit: fahrenheit
+  wind_unit: mph
+sources:
+  readwise: false
+  wikipedia: true
+  history: true
+  vocabulary: true
+database:
+  path: /var/lib/reclaim/library.sqlite3

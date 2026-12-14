@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch for Reclaim daily requests
+After=reclaim.service
+
+[Path]
+PathChanged=@@DATA_DIR@@/daily.request
+
+[Install]
+WantedBy=multi-user.target

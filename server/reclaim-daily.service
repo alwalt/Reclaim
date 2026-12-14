@@ -1,0 +1,24 @@
+[Unit]
+Description=Refresh Reclaim daily learning cards
+After=network-online.target reclaim.service
+Wants=network-online.target
+StartLimitIntervalSec=3600
+StartLimitBurst=4
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/reclaim
+User=reclaim
+Group=reclaim
+ExecStart=/usr/bin/python3 -B /opt/reclaim/daily.py
+Restart=on-failure
+RestartSec=10min
+TimeoutStartSec=4min
+UMask=0077
+NoNewPrivileges=yes
+ProtectHome=yes
+InaccessiblePaths=@@DATA_DIR@@/.integrations
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=@@DATA_DIR@@
+LimitCORE=0

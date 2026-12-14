@@ -1,0 +1,737 @@
+// ==UserScript==
+// @name         Reclaim
+// @namespace    local.reclaim
+// @version      0.13.0
+// @description  Show Reclaim cards in empty ad slots on websites. Pause or change placement per site.
+// @match        https://*/*
+// @match        http://*/*
+// @updateURL    @@ADMIN@@/Reclaim.user.js
+// @downloadURL  @@ADMIN@@/Reclaim.user.js
+// @noframes
+// @run-at       document-idle
+// @grant        GM_registerMenuCommand
+// @grant        GM_getValue
+// @grant        GM_addValueChangeListener
+// @grant        GM_setValue
+// @grant        GM_xmlhttpRequest
+// @connect      @@HOST@@
+// ==/UserScript==
+(function(){
+'use strict';
+if(!document.body||document.contentType!=='text/html')return;
+if(location.origin==='@@ADMIN@@'@@HTTP_GUARD@@)return;
+const originalFeed='@@DISPLAY@@',connectionKey='reclaim-endpoint-@@CACHE_ID@@-'+originalFeed;
+function endpoint(value){
+ if(typeof value!=='string'||!/^https?:\/\/[a-z0-9.-]+:\d{1,5}\/?$/i.test(value.trim()))return null;
+ try{
+  const u=new URL(value.trim()),h=u.hostname;
+  if(Number(u.port)<1024||h.length>253||!h.split('.').every(x=>/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(x)&&x.length<=63))return null;
+  if(/^\d+[.\d]*$/.test(h)&&!/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.)/.test(h))return null;
+  return u.origin;
+ }catch{return null}
+}
+let feedOrigin=endpoint(GM_getValue(connectionKey,null))||originalFeed;
+const site=location.hostname;
+const pauseKey='pause:'+site;
+let paused=GM_getValue(pauseKey,false);
+const key='reading-cards-v1';
+let cfg=GM_getValue(key,{}),weather='',pending=false;
+const excluded=()=> (cfg.exclusions||[]).some(name=>site===name||site.endsWith('.'+name));
+if(excluded())paused=true;
+const slots=new Map();
+const modeKey=site==='www.nytimes.com'?'reclaim-placement':'reclaim-placement:'+site;
+let restore=GM_getValue(modeKey,'strict')==='restore';
+function switchMode(){
+ const next=!restore;
+ GM_setValue(modeKey,next?'restore':'strict');
+ restore=next;
+ scan();
+}
+const selector='[data-testid="ad"],[data-testid="ad-slot"],[data-testid="ad-container"],[data-testid="ad-wrapper"],[data-testid="inline-ad"],[data-testid="inline-ad-wrapper"],[data-testid="top-ad"],[data-ad-slot],[id^="google_ads_iframe_"][id$="__container__"],div[id^="dfp-ad-"],div[id^="div-gpt-ad-"],[data-ad-unit],[data-ad-unit-id],[data-ad-client][data-ad-slot],div.ad-slot,div.ad-container,div.ad-wrapper,div.advertisement,div.ad-placeholder,div.ad-banner,div.advertising-slot,ins.adsbygoogle'+(location.origin===feedOrigin&&location.pathname==='/preview'?',div[data-reclaim-demo]':'');
+const node=(type,into,text='')=>{const x=document.createElement(type);x.textContent=text;into.append(x);return x};
+const feedKey='reclaim-profiles-@@CACHE_ID@@';
+const weatherKey='weather-@@CACHE_ID@@';
+const profileKey=feedKey+'-selection',catalogKey=feedKey+'-catalog';
+let activeProfile=GM_getValue(profileKey,'all'),generation=0;
+function catalog(){return GM_getValue(catalogKey,[{id:'all',name:'All shared'}])}
+function chooseProfile(id){
+ if(id===activeProfile)return;
+ activeProfile=id;generation++;loadingFeed=false;retryAfter=0;feedMessage='';
+ weather='';pending=false;weatherStatus='Waiting for the first weather refresh';
+ refresh();
+ if(started&&!paused)syncFeed(true);
+}
+for(const old of ['reclaim-shared-@@CACHE_ID@@','reclaim-device-v1','reclaim-feed-v1','reclaim-feed-@@CACHE_ID@@'])if(GM_getValue(old,null))GM_setValue(old,null);
+const labels={highlight:'READWISE',word:'WORD OF THE DAY',history:'ON THIS DAY',wikipedia:'WIKIPEDIA'};
+function serverGet(path,done,origin=feedOrigin){
+ let ended=false;
+ const finish=(status=0,value=null)=>{if(!ended){ended=true;done(status,value)}};
+ try{
+  GM_xmlhttpRequest({method:'GET',url:origin+path,anonymous:true,redirect:'error',timeout:12000,
+   onload:r=>{let data;try{data=JSON.parse(r.responseText)}catch{}finish(r.status,data)},
+   onerror:()=>finish(),onabort:()=>finish(),ontimeout:()=>finish()});
+ }catch{finish()}
+}
+const hourMs=3600000;
+const weatherEnabled=()=>cached()?.policy?.weather===true;
+let loadingFeed=false, retryAfter=0, feedMessage='';
+function cached(){
+ const x=GM_getValue(feedKey,null);
+ if(x&&x.profile!==activeProfile)return null;
+ if(!x||Date.now()-x.at>=48*hourMs||Date.now()<x.at){
+  if(x)GM_setValue(feedKey,null);
+  return null;
+ }
+ return x;
+}
+function syncFeed(force=false){
+ const cache=cached();
+ if(paused||loadingFeed)return;
+ if(!force&&(Date.now()<retryAfter||(cache&&Date.now()-cache.at<300000)))return;
+ loadingFeed=true;
+ const profile=activeProfile,request=generation;
+ const params=new URLSearchParams();
+ if(profile!=='all')params.set('profile',profile);
+ if(!force&&cache?.version)params.set('known',cache.version);
+ const known=params.has('known');
+ serverGet('/cards'+(params.toString()?'?'+params:''),(s,v)=>{
+  if(request!==generation||profile!==GM_getValue(profileKey,'all'))return;
+  loadingFeed=false;
+  if(paused)return;
+  if(s===204&&known){
+   const current=cached();
+   if(current?.version===cache.version)GM_setValue(feedKey,{...current,at:Date.now()});
+   retryAfter=0;feedMessage='';updateMenu?.();return;
+  }
+  if(Array.isArray(v?.profiles)){
+   const options=v.profiles.filter(p=>typeof p?.id==='string'&&typeof p.name==='string');
+   if(options.some(p=>p.id==='all'))GM_setValue(catalogKey,options);
+  }
+  if(s===404&&profile!=='all'){
+   GM_setValue(feedKey,null);weather='';retryAfter=Date.now()+300000;feedMessage='Profile unavailable. Choose another profile.';
+   refresh();return;
+  }
+  if(s===200&&(v?.profile??'all')===profile&&typeof v?.day==='string'&&Array.isArray(v.cards)){
+   const rows=v.cards.slice(0,71).filter(c=>c&&Object.hasOwn(labels,c.kind)&&typeof c.body==='string'&&
+    typeof c.title==='string'&&typeof c.by==='string')
+    .map(c=>({kind:c.kind,body:c.body,title:c.title,by:c.by,url:typeof c.url==='string'?c.url:null}));
+   GM_setValue(feedKey,{profile,at:Date.now(),origin:feedOrigin,dashboardPort:v.dashboard_port,version:v.version,policy:v.policy,day:v.day,rows});
+   feedMessage='';retryAfter=0;
+   applyWeatherPolicy();
+  }else{retryAfter=Date.now()+300000;feedMessage='Server unavailable.'}
+  refresh();
+ });
+}
+function connection(){
+ const cache=cached();
+ return [feedMessage,
+  cache?cache.rows.length+' cached cards \u00b7 '+new Date(cache.at).toLocaleString():''].filter(Boolean).join(' ');
+}
+function mix(){
+ const cache=cached();
+ const groups=[];
+ for(const kind of Object.keys(labels)){
+  const group=(cache?.rows||[]).filter(c=>c.kind===kind).map(c=>({
+   kind,label:labels[kind],body:c.body,by:[c.title,c.by].filter(Boolean).join(' \u00b7 '),
+   url:kind==='highlight'?null:c.url,license:c.license_url
+  }));
+  if(group.length)groups.push(group);
+ }
+ const result=[];
+ for(let i=0;i<Math.max(...groups.map(g=>g.length));i++)for(const g of groups)if(g[i])result.push(g[i]);
+ return result;
+}
+
+// WEATHER VIEW START
+function weatherView(target,data,layout='editorial',advance=null,theme='auto'){
+ const root=target.attachShadow({mode:'closed'});
+ const el=(tag,into,text='',cls='')=>{const e=document.createElement(tag);e.textContent=text;e.className=cls;into.append(e);return e};
+ const clock=(t,opts={hour:'numeric',minute:'2-digit'})=>Number.isFinite(t)?new Date(t*1000).toLocaleString('en-US',{timeZone:data.timezone||'UTC',...opts}):'\u2014';
+ const n=(v,s='')=>Number.isFinite(v)?Math.round(v)+s:'\u2014';
+ const temp=v=>n(v,'\xb0');
+ const condition=(v,day=true)=>!Number.isFinite(v)?'\u2014':v===0?(day?'Sunny':'Clear'):v===1?'Mostly clear':v===2?'Partly cloudy':v===3?'Overcast':v<50?'Fog':v<60?'Drizzle':v<70?'Rain':v<80?'Snow':v<85?'Showers':v<90?'Snow showers':'Thunderstorms';
+ const style=el('style',root);
+ style.textContent=`
+ :host{display:block;container-type:inline-size;min-width:0}
+ *{box-sizing:border-box} [hidden]{display:none!important}
+ section{--ink:#1f302b;--soft:#52645e;--line:#c9d1c9;--accent:#9c4c2c;--paper:#fcfaf4;
+ background:var(--paper);color:var(--ink);font:13px/1.35 system-ui,sans-serif;font-variant-numeric:tabular-nums;
+ border-block:1px solid currentColor;padding:12px 18px;overflow:auto;text-align:left}
+ header,footer,.now,.row,nav,.metrics{display:flex;align-items:center;justify-content:space-between;gap:10px}
+ header{font:600 11px/1.3 system-ui;letter-spacing:1.5px;text-transform:uppercase}
+ header span{white-space:nowrap}button,a{font:inherit;color:inherit;cursor:pointer}
+ button{border:0;padding:2px 0;background:none;white-space:nowrap}button:hover,a:hover{color:var(--accent)}
+ nav{justify-content:flex-start;border-bottom:1px solid var(--line);gap:18px;color:var(--soft);font-size:12px}
+ nav button{padding:4px 0;border-bottom:2px solid transparent}
+ nav [aria-pressed=true]{border-bottom-color:var(--accent);color:var(--ink);font-weight:650}
+ .now{justify-content:flex-start;padding:9px 0 11px;gap:20px}
+ strong{font:normal clamp(36px,10cqi,60px)/1 Georgia,serif;letter-spacing:-2px}
+ sup{font:14px system-ui;vertical-align:top;display:inline-block;margin-top:5px;letter-spacing:0}
+ .sky{font:normal clamp(17px,4cqi,25px)/1.12 Georgia,serif}
+ small,footer{font:11px/1.4 system-ui;color:var(--soft)}
+ small{display:block;margin-top:3px}.range{margin-left:auto;text-align:right}
+ .row{padding:6px 0;border-bottom:1px solid var(--line)}
+ .row span:first-child{min-width:48px}.row span:last-child{text-align:right}
+ .hours,.metrics{display:grid;grid-template-columns:repeat(6,1fr);text-align:center;padding:8px 0;gap:4px}
+ .hours b{display:block;font:normal 18px Georgia}.metrics{grid-template-columns:repeat(3,1fr);row-gap:14px}
+ footer{border-top:1px solid var(--line);padding-top:6px;flex-wrap:wrap;gap:3px;font-size:10px}
+ .stale{color:var(--accent);font-weight:bold}
+ .compact .range,.compact nav,.compact .panel{display:none}
+ .compact .now{padding:5px 0;gap:12px}.compact strong{font-size:34px}
+ @container (max-width:420px){.range{display:none}.now{gap:12px}section{padding:10px 12px}.hours small{font-size:10px}.row{font-size:12px}}
+ @container (max-width:290px){.hours{grid-template-columns:repeat(3,1fr)}.metrics{grid-template-columns:repeat(2,1fr)}}
+ @media(prefers-color-scheme:dark){section{--ink:#f6f2e7;--soft:#b8c6be;--line:#52645e;--accent:#ecad8b;--paper:#17221f}}
+ `;
+ const section=el('section',root,'',layout==='compact'?'compact':'');
+ if(theme==='light'||theme==='dark'){
+  const colors=theme==='dark'?['#f6f2e7','#b8c6be','#52645e','#ecad8b','#17221f']:['#1f302b','#52645e','#c9d1c9','#9c4c2c','#fcfaf4'];
+  ['ink','soft','line','accent','paper'].forEach((k,i)=>section.style.setProperty('--'+k,colors[i]));
+ }
+ const head=el('header',section);el('span',head,data.location||'Local weather');
+ if(advance)el('button',head,'Next \u2192').onclick=advance;
+ const c=data.current,day=data.days?.[0]||{},hour=data.hours?.[0]||{};
+ const now=el('div',section,'','now');
+ el('sup',el('strong',now,temp(c.temperature_2m)),data.unit||'F');
+ const sky=el('div',now);
+ el('div',sky,condition(c.weather_code,c.is_day!==0),'sky');
+ el('small',sky,'Feels like '+temp(c.apparent_temperature)+' \u00b7 '+n(c.wind_speed_10m,' '+(data.wind_unit||'mph')));
+ const range=el('div',now,'High '+temp(day.temperature_2m_max)+'  /  Low '+temp(day.temperature_2m_min),'range');
+ el('small',range,'Sunset '+clock(day.sunset));
+ const nav=el('nav',section),panel=el('div',section,'','panel');
+ const tabs=['Hourly','7 days','Details'];
+ const stamp=el('footer',section);
+ const age=el('span',stamp);
+ const credit=el('a',stamp,'Open-Meteo \u00b7 CAMS');
+ credit.href='https://open-meteo.com/en/docs/air-quality-api';credit.target='_blank';credit.rel='noopener noreferrer';
+ function show(tab){
+  panel.replaceChildren();
+  [...nav.children].forEach((btn,i)=>btn.setAttribute('aria-pressed',String(i===tab)));
+  if(tab===0){
+   const strip=el('div',panel,'','hours');
+   for(const item of (data.hours||[]).slice(1,7)){
+    const col=el('div',strip);el('small',col,clock(item.time,{hour:'numeric'}));
+    el('b',col,temp(item.temperature_2m));el('small',col,n(item.precipitation_probability,'%'));
+    col.title=condition(item.weather_code)+' \u00b7 Chance of precipitation';
+   }
+   if(strip.childElementCount)el('small',strip,'Chance of precipitation').style.gridColumn='1/-1';
+   else el('small',panel,'Hourly forecast unavailable');
+  }else if(tab===1){
+   for(const item of data.days||[]){
+    const row=el('div',panel,'','row');
+    for(const label of [clock(item.time,{weekday:'short'}),condition(item.weather_code),n(item.precipitation_probability_max,'%'),temp(item.temperature_2m_max)+' / '+temp(item.temperature_2m_min)])el('span',row,label);
+   }
+   if(!panel.childElementCount)el('small',panel,'Week unavailable');
+  }else{
+   const grid=el('div',panel,'','metrics');
+   for(const [label,value] of [['US AQI',n(data.air?.us_aqi)],['UV index',n(hour.uv_index)],['Humidity',n(c.relative_humidity_2m,'%')],['Sunrise',clock(day.sunrise)],['Sunset',clock(day.sunset)],['Rain chance',n(hour.precipitation_probability,'%')]]){
+    el('small',el('div',grid,value),label);
+   }
+  }
+  const stale=data.offline||Object.values(data.feeds).some(f=>f.stale)||Date.now()/1000-data.as_of>3600;
+  age.textContent=(stale?'Cached \u00b7 ':'')+clock(c.time,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' '+(data.timezone||'UTC');
+  age.className=stale?'stale':'';
+ }
+ tabs.forEach((label,i)=>el('button',nav,label).onclick=()=>show(i));show(0);
+}
+ // WEATHER VIEW END
+
+function applyWeatherPolicy(){
+ if(weatherEnabled()){if(!weather)getWeather();return}
+ weather='';weatherStatus='Weather is off in the dashboard.';
+ GM_setValue(weatherKey,null);
+}
+let weatherStatus='Waiting for the first weather refresh';
+function serverWeather(){
+ const request=generation;
+ const recent=x=>Number.isFinite(x?.feeds?.forecast?.fetched)&&x.feeds.forecast.fetched<=Date.now()/1000+300&&Date.now()/1000-x.feeds.forecast.fetched<86400;
+ const cache=GM_getValue(weatherKey,null);
+ const use=value=>{weather=value;weatherStatus=value?'Server weather loaded':'Server weather unavailable.';refresh()};
+ if(recent(cache) && Date.now()/1000-cache.as_of<900){use(cache);return}
+ pending=true;
+ let finished=false;
+ const finish=value=>{
+  if(finished||request!==generation)return;finished=true;pending=false;
+  if(!weatherEnabled()||paused)return;
+  if(recent(value)){GM_setValue(weatherKey,value);use(value)}
+  else use(recent(cache)?{...cache,offline:true}:null);
+ };
+ try{
+  GM_xmlhttpRequest({method:'GET',url:feedOrigin+'/weather',anonymous:true,timeout:8000,
+   redirect:'error',
+   onload:r=>{try{
+     if(request!==generation)return;
+     if(r.status===404){finished=true;pending=false;GM_setValue(weatherKey,null);use(null);return}
+     const x=JSON.parse(r.responseText);
+     finish(r.status===200&&['F','C'].includes(x.unit)&&typeof x.location==='string'&&Number.isFinite(x.current?.temperature_2m)&&Array.isArray(x.days)&&Array.isArray(x.hours)&&x.feeds?.forecast?x:null)
+    }catch{finish(null)}},onerror:()=>finish(null),ontimeout:()=>finish(null),onabort:()=>finish(null)});
+ }catch{finish(null)}
+}
+function distribute(items,policy){
+ if(policy?.mix!=='weighted')return items;
+ const groups=[];
+ for(const kind of [...Object.keys(labels),'weather']){
+  const rows=items.filter(item=>(item.kind||'weather')===kind);
+  const weight=policy.weights?.[kind];
+  if(rows.length&&Number.isInteger(weight)&&weight>0&&weight<=100)groups.push({rows,weight,score:0,i:0});
+ }
+ const total=groups.reduce((n,g)=>n+g.weight,0),result=[];
+ // Smooth weighted round robin. Rotate the starting quote on each page.
+ for(const g of groups)g.i=Math.floor(Math.random()*g.rows.length);
+ for(let i=0;i<total;i++){
+  for(const g of groups)g.score+=g.weight;
+  const g=groups.reduce((a,b)=>a.score>=b.score?a:b);
+  g.score-=total;result.push(g.rows[g.i++%g.rows.length]);
+ }
+ return result;
+}
+function readCards(){
+ const mixed=mix();
+ if(weather&&weatherEnabled())mixed.unshift({forecast:weather});
+ return distribute(mixed,cached()?.policy);
+}
+let cards=readCards(), offset=Math.floor(Math.random()*Math.max(1,cards.length)),serial=0;
+function refresh(){const wasEmpty=!cards.length;cards=readCards();if(wasEmpty&&cards.length)offset=Math.floor(Math.random()*cards.length); for(const item of slots.values())item.draw();scan();updateMenu?.()}
+function getWeather(){
+ if(!paused&&!pending&&weatherEnabled())serverWeather();
+}
+function attach(slot,host,getCards=()=>cards){
+ const root=host.attachShadow({mode:'closed'});
+ node('style',root,`
+ :host{all:initial;display:block;container-type:inline-size;position:relative}
+ article{box-sizing:border-box;background:#f6f4ed;color:#193a35;border-block:1px solid #cad5ce;padding:14px 20px;max-height:270px;overflow:auto;text-align:left;font:14px/1.45 system-ui}
+ header,footer{font:600 11px system-ui;letter-spacing:1.3px;color:#38675b;display:flex;align-items:center;justify-content:space-between;gap:10px}
+ p{margin:8px 0;font:clamp(17px,3.3cqi,23px)/1.35 Georgia,serif;overflow-wrap:anywhere}
+ footer{font-weight:400;letter-spacing:.3px}button,a{font:inherit;color:inherit;cursor:pointer}button{background:transparent;border:0;padding:4px}
+ @container (max-width:360px){article{padding:12px}p{font-size:17px}}
+ :host([data-fit]){container-type:size}
+ :host([data-fit]) article{height:100%;max-height:none}
+ @container (max-height:125px){article{padding:5px 12px}p{font-size:16px;margin:3px 0}}
+ @media(prefers-color-scheme:dark){article{background:#1d2b29;color:#fffaf1}header,footer{color:#afd7c6}}
+ `);
+ node('style',root,':host([data-fit]) .forecast{height:100%;overflow:auto} .forecast{max-height:370px;overflow:auto}');
+ const holder=node('div',root);holder.className='forecast';
+ const box=node('article',root),header=node('header',box),title=node('span',header),next=node('button',header,'Next \u2192'),text=node('p',box),by=node('footer',box);
+ let index=serial++ + offset;
+ function draw(){
+  const cards=getCards();
+  const multiple=cards.some(item=>item!==cards[0]);
+  const dark=cfg.theme==='dark',fixed=dark||cfg.theme==='light';
+  box.style.background=fixed?(dark?'#1d2b29':'#f6f4ed'):'';
+  box.style.color=fixed?(dark?'#fffaf1':'#193a35'):'';
+  header.style.color=by.style.color=fixed?(dark?'#afd7c6':'#38675b'):'';
+  const card=cards[index%cards.length];host.hidden=!card;
+  holder.replaceChildren();holder.hidden=!card?.forecast;
+  box.hidden=!card||!!card.forecast;
+  if(!card)return;
+  if(card.forecast){
+   const view=node('div',holder);
+   const short=host.hasAttribute('data-fit')&&host.clientHeight<170;
+   weatherView(view,card.forecast,short?'compact':cfg.layout,multiple?advance:null,cfg.theme);
+   return;
+  }
+  title.textContent=card.label;text.textContent=card.body;by.textContent='';next.hidden=!multiple;
+  if(card.source){const a=node('a',by,'Weather by Open-Meteo');a.href='https://open-meteo.com/';a.target='_blank';a.rel='noreferrer noopener'}
+  else {
+  by.textContent=card.by;
+  if(typeof card.url==='string'&&/^https:\/\/en\.(wikipedia|wiktionary)\.org\/wiki\//.test(card.url)){
+   const link=node('a',by,'Source');link.href=card.url;link.target='_blank';link.rel='noopener noreferrer';
+   const license=node('a',by,'CC BY-SA');license.href='https://creativecommons.org/licenses/by-sa/4.0/';license.target='_blank';license.rel='noopener noreferrer';
+  }
+ }
+ }
+ function advance(){
+  const items=getCards(),current=items[index%items.length];
+  for(let n=0;n<items.length&&items[index%items.length]===current;n++)index++;
+  draw();
+ }
+ next.onclick=advance;draw();return {host,draw,advance:()=>{index++;draw()}};
+}
+const protectedArea='[contenteditable],input,textarea,select,summary,label,[role="button"],[role="link"],[role="textbox"],[role="menu"],[role="toolbar"],nav,header,footer,aside[aria-label="Related"],figure,dialog,a,button,form,[role="dialog"],[role="navigation"]';
+const content='input,textarea,select,[contenteditable],button,a[href],h1,h2,video,form,[data-testid="article-body"]';
+let report=[];
+function placement(slot){
+ if(!slot.matches('div,section,aside,ins'))return {reason:'Unsupported element'};
+ if(slot.parentElement?.closest(selector))return {reason:'Nested marker'};
+ if(slot.closest(protectedArea)||slot.querySelector(content))return {reason:'Protected page content'};
+ const rect=slot.getBoundingClientRect();
+ if(rect.width>0 && rect.height>0){
+  if(rect.width<220||rect.height<80)return {reason:'Reserved space too small'};
+  if(slot.closest('[inert],[aria-hidden="true"]')||
+     slot.checkVisibility?.({visibilityProperty:true,opacityProperty:true})===false)
+   return {reason:'Hidden or unsuitable reserved space'};
+  const own=slots.get(slot)?.host;
+  // Leave occupied slots alone, including ads or links added after initial placement.
+  if(slot.textContent.trim()||getComputedStyle(slot).backgroundImage?.match(/url\(/)||
+     Array.from(slot.children).some(el=>el!==own&&!el.matches('script,style,noscript')&&
+      getComputedStyle(el).display!=='none'&&el.getClientRects().length)){
+   return {reason:'Reserved space contains content'};
+  }
+  return {anchor:slot,fit:true};
+ }
+ if(slot.textContent.trim()||slot.querySelector('img,iframe,canvas,svg,audio'))return {reason:'Occupied marker'};
+ if(!restore)return {reason:'Collapsed \u00b7 skipped in strict mode'};
+ let anchor=slot;
+ for(let depth=0;depth<=12;depth++){
+  const parent=anchor.parentElement;
+  if(!parent||parent===document.documentElement)break;
+  const {width,height}=parent.getBoundingClientRect();
+  const style=getComputedStyle(parent);
+  const clipped=height===0 && ['hidden','clip'].includes(style.overflowY);
+  if(width>=220 && style.visibility==='visible' && style.display!=='none' &&
+     style.opacity!=='0' && !clipped){
+   return {anchor,depth};
+  }
+  const size=Math.round(width)+'px';
+  // Stay within the current story and never unhide a blocked container.
+  if(parent.matches('main,article,body,[role="main"],[data-testid="article-body"],'+protectedArea)){
+   return {reason:'Stopped at '+parent.localName+' boundary ('+size+')'};
+  }
+  // display:contents has no box of its own. Its children already share the outer layout.
+  if(style.display==='contents')continue;
+  // Ad labels and empty placeholder paragraphs can be inside a completely collapsed wrapper.
+  // Check for rendered siblings instead of rejecting every wrapper containing a paragraph.
+  const collapsed=width===0 && height===0;
+  if(parent.querySelector('article,main,[data-testid="article-body"]')){
+   return {reason:'Wrapper contains a story'};
+  }
+  const mixed=Array.from(parent.children).some(el=>{
+   if(el===anchor||el.contains(anchor)||el.matches('script,style,noscript,[hidden]'))return false;
+   const box=el.getBoundingClientRect();
+   return box.width>0 && box.height>0;
+  });
+  if(mixed||(!collapsed && parent.querySelector(content+',p,ul,ol,figure'))){
+   return {reason:'Visible content in '+parent.localName+' ('+size+')'};
+  }
+  anchor=parent;
+ }
+ return {reason:'No visible wrapper at least 220px wide'};
+}
+function detach(slot,item){
+ item.host.remove();
+ if(item.position && slot.style.position==='relative' && !slot.style.getPropertyPriority('position')){
+  slot.style.setProperty('position',item.position.value,item.position.priority);
+ }
+ slots.delete(slot);
+}
+const sizes=typeof ResizeObserver==='function'?new ResizeObserver(()=>schedule()):null;
+const watched=new Set();
+let started=false,startupPending=false;
+function startSources(){
+ if(started)return;
+ started=true;
+ startupPending=true;
+}
+function scan(){
+ if(paused)return;
+ const previous=slots.size;
+ scanSlots();
+ if(previous!==slots.size)updateMenu?.();
+ if(startupPending){startupPending=false;checkFeed();if(!weather)getWeather()}
+}
+function scanSlots(){
+ report=[];
+ const markers=new Set(document.querySelectorAll(selector));
+ for(const slot of watched)if(!markers.has(slot)){sizes?.unobserve(slot);watched.delete(slot)}
+ for(const slot of markers)if(!watched.has(slot)){sizes?.observe(slot);watched.add(slot)}
+ const planned=new Map(),anchors=new Set();
+ for(const slot of markers){
+  const {anchor,depth,reason,fit=false}=placement(slot);
+  if(reason||anchors.has(anchor)){report.push(reason||'Shared wrapper');continue}
+  if(cfg.limit>0&&planned.size>=cfg.limit){report.push('Page limit reached');continue}
+  startSources();
+  if(!cards.length){report.push('No cards configured');continue}
+  anchors.add(anchor);planned.set(slot,{anchor,fit});
+  report.push(fit?'Fitted to reserved space':depth?'Restored outside '+depth+' wrapper(s)':'Restored beside marker');
+ }
+ for(const [slot,item] of slots){
+  const plan=planned.get(slot);
+  if(!plan||!item.host.isConnected||item.anchor!==plan.anchor||item.fit!==plan.fit)detach(slot,item);
+ }
+ for(const [slot,{anchor,fit}] of planned){
+  if(slots.has(slot))continue;
+  const host=document.createElement('div');
+  let position;
+  if(fit){
+   if(getComputedStyle(slot).position==='static'){
+    position={value:slot.style.position,priority:slot.style.getPropertyPriority('position')};
+    slot.style.position='relative';
+    if(getComputedStyle(slot).position==='static'){
+     slot.style.setProperty('position',position.value,position.priority);continue;
+    }
+   }
+   host.setAttribute('data-fit','');
+   host.style.cssText='position:absolute;inset:0;display:block;overflow:hidden;box-sizing:border-box;margin:0;padding:0;border:0';
+   slot.append(host);
+  }else{
+   host.style.cssText='display:block;max-width:728px;width:100%;margin:14px auto;clear:both;grid-column:1/-1';
+   anchor.before(host);
+  }
+  slots.set(slot,{...attach(slot,host),anchor,fit,position});
+ }
+}
+let menuDialog=null, updateMenu=null;
+function openMenu(){
+ if(menuDialog?.open)return;
+ if(!paused){startSources();scan()}
+ const host=document.createElement('div'),root=host.attachShadow({mode:'closed'});document.body.append(host);
+ node('style',root,`
+ dialog{box-sizing:border-box;width:min(560px,93vw);max-height:88vh;overflow:auto;border:0;border-radius:14px;background:#faf9f5;color:#203632;padding:24px;font:14px/1.45 system-ui}
+ dialog::backdrop{background:#15262499}h2{margin:0;font:28px Georgia}label{display:block;font-weight:600;margin:14px 0 6px}
+ textarea,input,select,button{font:inherit;box-sizing:border-box;max-width:100%;border:1px solid #a5bdb6;padding:8px;border-radius:6px;background:white;color:inherit}
+ textarea{width:100%;resize:vertical}button{cursor:pointer;margin:8px 6px 0 0}button.primary,nav button[aria-pressed=true]{background:#20584a;color:white;border-color:#20584a}
+ nav,.top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.top{justify-content:space-between}
+ nav{margin:8px 0 16px;border-bottom:1px solid #ccd8d0}nav button{margin:0 0 9px;padding:7px 10px}
+ button:hover{border-color:#20584a}button:disabled{cursor:not-allowed;opacity:.48;background:#eee;border-color:#ccc}small{font:12px system-ui;color:#52645e}
+ [hidden]{display:none!important}details{margin:10px 0}summary{cursor:pointer}
+ output{display:block;margin:8px 0;color:#764210}input{width:100%}p{margin:8px 0}`);
+ const dialog=node('dialog',root);menuDialog=dialog;dialog.setAttribute('aria-label','Reclaim');
+ dialog.onclose=()=>{host.remove();if(menuDialog===dialog){menuDialog=null;updateMenu=null}};
+ const top=node('div',dialog);top.className='top';
+ node('h2',top,'Reclaim');node('small',top,'v0.13.0');
+ node('button',top,'Close').onclick=()=>dialog.close();
+ if(paused){
+  if(excluded()){
+   node('p',dialog,'Excluded by your browser settings. Edit the list from Reclaim on another site or remove the matching rule below.');
+   node('button',dialog,'Remove matching exclusions and reload').onclick=()=>{
+    cfg.exclusions=cfg.exclusions.filter(n=>site!==n&&!site.endsWith('.'+n));
+    GM_setValue(key,cfg);dialog.close();location.reload();
+   };
+   dialog.showModal();return;
+  }
+  node('p',dialog,'Paused on '+site);
+  node('button',dialog,'Resume and reload').onclick=()=>{GM_setValue(pauseKey,false);dialog.close();location.reload()};
+  dialog.showModal();return;
+ }
+ const nav=node('nav',dialog);nav.setAttribute('aria-label','Reclaim sections');
+ const panels=['Preview','Profile','This site','Display','Server'].map(label=>{
+  const tab=node('button',nav,label),page=node('section',dialog);
+  page.setAttribute('aria-label',label);
+  tab.onclick=()=>select(page);
+  return {tab,page};
+ });
+ const [home,editor,sitePage,display,server]=panels.map(x=>x.page);
+ function select(page){
+  for(const item of panels){
+   item.page.hidden=item.page!==page;
+   item.tab.setAttribute('aria-pressed',String(item.page===page));
+  }
+  if(page===sitePage){scan();renderSite()}
+  dialog.scrollTop=0;
+ }
+ const serverLabel=node('label',server,'Reclaim feed URL');serverLabel.htmlFor='feed-url';
+ const url=node('input',server);url.id='feed-url';url.type='url';url.value=feedOrigin;
+ node('p',server,'Cards and weather use this address. Test a new feed before saving. Allow only your Reclaim host if prompted.');
+ const test=node('button',server,'Test connection'),save=node('button',server,'Save server');
+ const reset=node('button',server,'Use installed URL'),result=node('output',server);
+ const installed='@@ADMIN@@';
+ node('h3',server,'Script updates');
+ const installedText=node('small',server,'Installed dashboard · '+installed);
+ installedText.style.overflowWrap='anywhere';
+ const note=node('p',server),install=node('button',server,'Install updated script');
+ note.style.overflowWrap='anywhere';
+ let verified='',attempt=0,checkedPort=null,installURL='',checkMessage='';
+ function showUpdates(){
+  install.disabled=true;installURL='';
+  if(checkMessage){note.textContent=checkMessage;return}
+  if(endpoint(url.value)!==feedOrigin){
+   note.textContent=verified?'Save the tested feed to check whether the update address changed.':'Test and save the new feed first.';return
+  }
+  const cache=cached();
+  const port=verified===feedOrigin?checkedPort:cache?.origin===feedOrigin?cache.dashboardPort:null;
+  if(!Number.isInteger(port)||port<1024||port>65535){
+   note.textContent='Test the connection to check the dashboard address. Older servers may not report it.';return
+  }
+  // Only the port comes from the HTTP feed. Keep the user-approved host and HTTPS.
+  const dashboard='https://'+new URL(feedOrigin).hostname+':'+port;
+  if(dashboard===installed){note.textContent='Update address unchanged. No reinstall needed.';return}
+  installURL=dashboard+'/Reclaim.user.js';
+  note.textContent='Feed connected. For future script updates, verify your dashboard address and reinstall from '+dashboard;
+  install.disabled=false;
+ }
+ install.onclick=()=>{
+  if(!installURL||install.disabled||endpoint(url.value)!==feedOrigin)return;
+  window.open(installURL,'_blank','noopener,noreferrer');
+ };
+ save.disabled=true;
+ url.oninput=()=>{++attempt;verified='';checkedPort=null;checkMessage='';save.disabled=true;result.textContent='';test.disabled=false;showUpdates()};
+ reset.onclick=()=>{url.value=originalFeed;url.oninput()};
+ test.onclick=()=>{
+  url.oninput();
+  const target=endpoint(url.value),request=attempt;
+  if(!target){result.textContent='Enter a private IP or hostname with protocol and feed port, such as http://reclaim.home.arpa:8080';return}
+  result.textContent='Checking feed…';test.disabled=true;checkMessage='Waiting for the feed test.';showUpdates();
+  serverGet('/cards',(status,data)=>{
+   if(request!==attempt)return;
+   test.disabled=false;checkMessage='';
+   if(status!==200||!Array.isArray(data?.cards)||typeof data.day!=='string'||!Array.isArray(data.profiles)||!data.policy){
+    checkMessage='Unable to check the update address.';showUpdates();result.textContent='Could not verify the feed. Check the address, port, network access and Tampermonkey permissions.';return
+   }
+   verified=target;checkedPort=data.dashboard_port;save.disabled=target===feedOrigin;
+   const current=cached();
+   if(save.disabled&&current&&current.origin===target&&current.dashboardPort!==checkedPort)
+    GM_setValue(feedKey,{...current,dashboardPort:checkedPort});
+   result.textContent='Connected · '+data.cards.length+' shared cards'+(save.disabled?' · Already saved':' · Ready to save');
+   showUpdates();
+  },target);
+ };
+ save.onclick=()=>{
+  if(!verified||verified!==endpoint(url.value))return;
+  GM_setValue(connectionKey,verified);changeFeed(verified);
+  save.disabled=true;result.textContent='Feed saved for this browser.';showUpdates();
+ };
+ const summary=node('p',home);
+ const sample=node('div',home);
+ const card=attach(null,sample);
+ const info=node('p',home);
+ const sync=node('button',home,'Sync now');
+ sync.onclick=()=>{syncFeed(true);getWeather();updateMenu?.()};
+ const manage=node('button',home,'Placement on '+site);
+ manage.onclick=()=>select(sitePage);
+ const profileLabel=node('label',editor,'Profile for this browser');profileLabel.htmlFor='profile';
+ const picker=node('select',editor);picker.id='profile';
+ picker.onchange=()=>{
+  const id=picker.value;
+  GM_setValue(profileKey,id);chooseProfile(id);
+ };
+ node('p',editor,'Switching applies immediately across tabs. Manage profiles in the Reclaim dashboard.');
+ const loaded=node('p',editor);loaded.id='shared-loaded';
+ const placementInfo=node('p',editor);placementInfo.id='page-placement';
+ const status=node('p',editor,weatherStatus);
+ node('p',display,'These preferences apply to this browser only.');
+ function selectOption(title,id,choices,current){
+  const label=node('label',display,title);label.htmlFor=id;
+  const input=node('select',display);input.id=id;
+  for(const [value,text] of choices)node('option',input,text).value=value;
+  input.value=String(current);return input;
+ }
+ const layout=selectOption('Weather layout','weather-layout',[['editorial','Editorial'],['compact','Compact']],cfg.layout||'editorial');
+ const theme=selectOption('Card theme','theme',[['auto','Match system'],['light','Light'],['dark','Dark']],cfg.theme||'auto');
+ const limit=selectOption('Maximum cards per page','limit',[[0,'Unlimited'],...[1,2,3,4,5,6,8,10,15,20].map(n=>[n,String(n)])],cfg.limit||0);
+ const cycle=selectOption('Automatic cycling','cycle',[[0,'Off'],[30,'30 seconds'],[60,'1 minute'],[120,'2 minutes']],cfg.cycle||0);
+ node('p',display,'Cycling pauses in hidden tabs, while you hover or focus a card, and while this menu is open.');
+ const exLabel=node('label',display,'Excluded domains, one per line');exLabel.htmlFor='exclusions';
+ const ex=node('textarea',display);ex.id='exclusions';ex.rows=4;ex.placeholder='example.org';ex.value=(cfg.exclusions||[]).join('\n');
+ node('p',display,'Includes subdomains. Only enter hostnames, without paths or protocols.');
+ const error=node('output',display);
+ const apply=node('button',display,'Save display');apply.className='primary';
+ apply.onclick=()=>{
+  const exclusions=[...new Set(ex.value.toLowerCase().split(/\s+/).filter(Boolean))];
+  if(exclusions.some(n=>n.length>253||!n.split('.').every(part=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(part)))){
+   error.textContent='Enter a hostname such as example.org.';return;
+  }
+  cfg={...cfg,layout:layout.value,theme:theme.value,limit:Number(limit.value),cycle:Number(cycle.value),exclusions};
+  GM_setValue(key,cfg);configureCycle();
+  if(excluded()){pauseSite();return}
+  refresh();select(home);
+ };
+ function renderSite(){
+  sitePage.replaceChildren();
+  const mode=node('section',sitePage);
+  mode.style.cssText='margin:12px 0;padding:14px;background:#eff5f1;border-radius:10px';
+  node('strong',mode,site);
+  node('p',mode,restore?'Restoring collapsed slots can add space to the page.':'Strict replacement uses only empty, reserved spaces.');
+  const toggle=node('button',mode,restore?'Switch to strict replacement':'Restore collapsed ads');
+  toggle.onclick=()=>{switchMode();renderSite()};
+  node('button',mode,'Pause on this site').onclick=()=>{GM_setValue(pauseKey,true);pauseSite()};
+  const details=node('details',sitePage);
+  node('summary',details,report.length+' ad markers \u00b7 '+slots.size+' inline cards');
+  const breakdown=new Map();
+  for(const line of report)breakdown.set(line,(breakdown.get(line)||0)+1);
+  for(const [line,count] of breakdown)node('div',details,count+' \xd7 '+line);
+  const visible=[...slots.values()].filter(({host})=>host.getBoundingClientRect().height>0&&host.checkVisibility?.({visibilityProperty:true,opacityProperty:true})!==false);
+  visible.forEach(({host},i)=>{
+   node('button',sitePage,'Show card '+(i+1)).onclick=()=>{dialog.close();host.scrollIntoView({block:'center'})};
+  });
+ }
+ updateMenu=()=>{
+  showUpdates();
+  const options=catalog();
+  const signature=JSON.stringify([options,activeProfile]);
+  if(picker.dataset.signature!==signature){
+   picker.dataset.signature=signature;picker.replaceChildren();
+   for(const p of options)node('option',picker,p.name).value=p.id;
+   if(!options.some(p=>p.id===activeProfile))node('option',picker,'Unavailable — choose another').value=activeProfile;
+   picker.value=activeProfile;
+  }
+  const feed=cached();
+  const counts=Object.entries({highlight:'Readwise',history:'History',wikipedia:'Wikipedia',word:'Vocabulary'})
+   .map(([kind,label])=>[label,feed?.rows.filter(c=>c.kind===kind).length||0])
+   .filter(([,count])=>count).map(([label,count])=>label+' ('+count+')');
+  loaded.textContent=counts.length?'Loaded from Reclaim · '+counts.join(' · '):
+   loadingFeed?'Loading shared cards…':feed?'No shared text cards in this batch.':feedMessage||'Shared feed unavailable. Try Sync now in Preview.';
+  placementInfo.textContent=slots.size?slots.size+(slots.size===1?' card placed':' cards placed')+' on this page.':
+   cards.length?'No cards placed on this page. Open This site for placement details.':
+   loadingFeed?'Checking this page…':'No cards placed on this page.';
+  summary.textContent=cards.length?new Set(cards).size+' cards available \u00b7 '+slots.size+' placed on this page':loadingFeed?'Loading shared cards…':'No cards available. Check the dashboard or sync again.';
+  info.textContent=[options.find(p=>p.id===activeProfile)?.name||'Unavailable profile',connection()].filter(Boolean).join(' · ');sync.disabled=loadingFeed;sync.textContent=loadingFeed?'Syncing...':'Sync now';
+  status.textContent=!feed?'':!weatherEnabled()?'Weather is off for this profile.':weatherStatus;
+  card.draw();
+  if(!sitePage.hidden)renderSite();
+ };
+ select(home);updateMenu();dialog.showModal();
+}
+GM_registerMenuCommand('Reclaim',openMenu);
+let cycleTimer;
+function configureCycle(){
+ clearInterval(cycleTimer);
+ if(paused||![30,60,120].includes(cfg.cycle))return;
+ cycleTimer=setInterval(()=>{
+  if(document.hidden||menuDialog?.open||cards.length<2)return;
+  for(const {host,advance} of slots.values()){
+   const r=host.getBoundingClientRect();
+   if(r.bottom<=0||r.top>=innerHeight||host.matches(':hover,:focus-within'))continue;
+   advance();
+  }
+ },cfg.cycle*1000);
+}
+configureCycle();
+function pauseSite(){
+ if(paused)return;
+ paused=true;started=false;clearInterval(cycleTimer);
+ observer.disconnect();sizes?.disconnect();
+ for(const [slot,item] of slots)detach(slot,item);
+ menuDialog?.close();
+}
+let timer;
+function schedule(){if(!timer)timer=setTimeout(()=>{timer=0;scan()},250)}
+// Avoid repeatedly scanning busy pages unless a candidate appears or changes.
+const observer=new MutationObserver(records=>{
+ if(timer)return;
+ for(const r of records){
+  const el=r.target.nodeType===1?r.target:r.target.parentElement;
+  if(el&&(watched.has(el)||el.closest(selector)||(watched.size&&r.type==='attributes'&&el.querySelector(selector))))return schedule();
+  if(r.removedNodes.length&&watched.size)return schedule();
+  for(const child of r.addedNodes)if(child.nodeType===1&&(child.matches(selector)||child.querySelector(selector)))return schedule();
+ }
+});
+if(!paused)observer.observe(document.body,{childList:true,subtree:true,attributes:true,characterData:true,attributeFilter:['style','hidden','class','id','data-testid','data-ad-slot','data-ad-unit','data-ad-unit-id','aria-hidden','inert','contenteditable']});
+window.addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(scan,350)});
+function checkFeed(){
+ const old=GM_getValue(feedKey,null);
+ if(old&&!cached())refresh();
+ syncFeed();
+}
+function changeFeed(value){
+ const target=endpoint(value)||originalFeed;
+ if(target===feedOrigin)return;
+ feedOrigin=target;generation++;loadingFeed=false;pending=false;weather='';retryAfter=0;feedMessage='';
+ GM_setValue(feedKey,null);GM_setValue(weatherKey,null);GM_setValue(catalogKey,[{id:'all',name:'All shared'}]);
+ activeProfile='all';GM_setValue(profileKey,'all');
+ refresh();if(started&&!paused)syncFeed(true);
+}
+if(typeof GM_addValueChangeListener==='function'){
+ GM_addValueChangeListener(connectionKey,(_k,_old,value,remote)=>{if(remote)changeFeed(value)});
+ GM_addValueChangeListener(profileKey,(_k,_old,id,remote)=>{if(remote)chooseProfile(id)});
+ GM_addValueChangeListener(pauseKey,(_k,_old,value,remote)=>{if(remote&&value)pauseSite()});
+ GM_addValueChangeListener(feedKey,(_k,_old,_new,remote)=>{if(remote&&started&&(_old?.version!==_new?.version||!_new)){applyWeatherPolicy();refresh()}});
+ GM_addValueChangeListener(key,(_k,_old,value,remote)=>{if(remote&&value){cfg=value;if(excluded()){pauseSite();return}configureCycle();weather='';refresh();if(started){checkFeed();getWeather()}}});
+}
+scan();
+setInterval(()=>{if(started&&!document.hidden)checkFeed()},300000);
+let lastWeather=Date.now();
+setInterval(()=>{
+ const mins=weatherEnabled()&&[15,30,60,120].includes(cached()?.policy?.forecast)?cached().policy.forecast:30;
+ if(started&&!document.hidden&&Date.now()-lastWeather>=mins*60000){lastWeather=Date.now();getWeather()}
+},300000);
+document.addEventListener('visibilitychange',()=>{if(started&&!document.hidden){checkFeed();getWeather()}});
+})();

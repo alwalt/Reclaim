@@ -1,0 +1,192 @@
+# Reclaim
+
+Reclaim turns empty ad slots into reading breaks. A Tampermonkey userscript places book highlights, vocabulary, history, Wikipedia excerpts, and weather cards alongside the article you’re reading.
+
+**[Try the offline demo](Test.html)** · [Browser controls](#browser-controls) · [Self-hosting](#self-hosting) · [Development](#development)
+
+## Try it in a minute
+
+1. Download the repository and open `Test.html` in a browser.
+2. Switch between **Empty slots** and **With Reclaim** to compare the layouts.
+3. Pick a card type or click **Next →**. Try the hourly and weekly weather views, then resize the window to see how the cards fit a narrow column.
+
+The demo uses sample content and works offline without an extension, server, or account.
+
+## How it works
+
+Reclaim works alongside an ad blocker. It looks for recognizable ad markers and checks whether the space is empty. In the default **strict** mode, a card needs a visible slot at least 220 × 80 pixels. Pages without a suitable space stay unchanged.
+
+If a blocker collapses every slot, you can enable **Restore collapsed ads** for that site. Reclaim can then insert a card beside a hidden placeholder, which may move the surrounding text.
+
+| Component | Role |
+| --- | --- |
+| [Userscript template](Reclaim.user.js.template) | Finds eligible slots, renders cards, and stores browser preferences. |
+| [Display service](server/weather_public.py) | Serves read-only snapshots of cards and weather to browsers. |
+| [Content jobs](server/) | Import Readwise highlights, collect daily learning cards, and refresh forecasts. |
+| [Dashboard](server/dashboard.html) | Manages shared schedules, batch sizes, and content distribution. |
+
+### Rotation and refresh
+
+Open **Dashboard → Shared cards** to choose Readwise, history, Wikipedia, vocabulary and weather across all browsers. Click **Save settings**. Active, connected browsers normally update within ten minutes. Offline browsers may keep cached content for up to 48 hours.
+
+Hiding Readwise preserves the library and scheduled imports. Switching off weather stops server downloads. Site exclusions, appearance and cycling stay in each browser.
+
+With Readwise enabled, the default schedule selects eight Readwise highlights every six hours. The daily set adds up to five historical events, five Wikipedia articles, and one vocabulary word. The browser alternates sources, or you can set target percentages in the dashboard. When a source is unavailable, the other enabled sources fill its share.
+
+Click **Next →** to advance one card. Optional automatic cycling changes the visible card without requesting a fresh quote from Readwise.
+
+### Browser profiles
+
+**All shared** follows the global selection. Under **Dashboard → Browser profiles**, edit the starter profiles or add a name and select sources. Click **Save settings**. Work starts with history and vocabulary. Kitchen starts with Readwise and weather. Switching off a global source removes it from every profile.
+
+Choose **Tampermonkey → Reclaim → Profile** in each browser. The selection persists across tabs and restarts. Each request asks the server for that profile’s cards. If a profile is removed, browsers using it stop displaying cards on their next successful refresh until you choose another profile. Anyone with display access can see the names and choose any profile. Keep private information out of profile names.
+
+## Browser controls
+
+Open **Tampermonkey → Reclaim** on a page where the script is enabled.
+
+| Section | What you can do |
+| --- | --- |
+| **Preview** | Browse available cards and sync the latest published set. |
+| **Profile** | Switch profiles and check loaded sources and page placement. |
+| **This site** | Inspect placement decisions, locate cards, change placement mode, or pause the site. |
+| **Display** | Set a theme and weather layout, limit cards per page, cycle every 30, 60, or 120 seconds, and exclude domains. |
+
+Cycling is off by default. When enabled, it pauses for hidden tabs, off-screen cards, and cards you’re interacting with. The script only displays server-provided content. Older local notes and CSV entries remain on the device and are never uploaded or displayed.
+
+## Self-hosting
+
+### Quick install on Debian 13
+
+Use a dedicated Debian 13 server or LXC with systemd and a stable private IPv4 address. Download the project directly on that server and run this from the project directory as an administrator (omit `sudo` as root).
+
+```sh
+sudo bash install.sh
+```
+
+Use this shortcut only on a trusted LAN. **Anyone on the detected subnet can create the first account until you claim it.** The same subnet can read the shared display feed. For a setup code, separate networks or custom ports, see [Advanced setup](#advanced-setup) before installing.
+
+The installer installs missing Debian packages, detects the LAN, builds locally and starts Reclaim. Automatic detection expects one default route and one private IPv4 address on that interface with a /24 through /30 prefix. For other layouts, supply `sudo bash install.sh --config /absolute/path/to/config.yaml`. Rerunning the installer uses the existing deployment settings. Back up the library and credentials before upgrading.
+
+Open the printed HTTPS dashboard address, verify the certificate and create the administrator account right away. The first browser suggests the schedule time zone. Choose your cards, optionally configure weather and Readwise, then install the browser script. See [Browser setup](#browser-setup) for certificate and account details.
+
+Under **Refresh schedule**, the saved time zone controls Readwise imports and the learning day for everyone. A new installation uses UTC until setup is saved. Weather uses the selected city’s time zone independently.
+
+### Advanced setup
+
+On a build machine with Python 3.11+ and time zone data, run these commands from the checkout.
+
+```sh
+python3 -m pip install -r requirements-build.txt
+python3 configure.py --wizard
+```
+
+Enter the Linux server’s stable IPv4 address, certificate hostname, ports and trusted networks. Check the suggested networks carefully. Loopback works only for browsers on the server. After confirmation, the wizard creates a private `~/.config/reclaim/config.yaml` and builds `dist/`. It refuses to overwrite existing settings. Use `--config /path/to/new.yaml` for another installation.
+
+**First admin.** New configurations let the first person on an allowed admin network create the account. Complete setup immediately. If other people can reach that network, choose the one-time code in the wizard or set `server.require_setup_code: true`. Previous YAML files without this setting keep their code requirement. An existing account cannot be claimed again.
+
+**Dashboard protocol.** HTTPS is the default. For a separate HTTP dashboard, opt in during setup or set `server.http_port: 8081` and reinstall. Choose a port different from the HTTPS and display ports. Only admin networks can use it. HTTP exposes passwords, session credentials and Readwise tokens to interception and allows modification of pages in transit. Use HTTPS for sensitive operations. Keep `http_port: null` to disable HTTP administration. The browser script, script updates, API and owner launcher stay on HTTPS. Browser devices still need to trust the server certificate for installation and updates.
+
+Continue to [Install on Linux](#install-on-linux). Weather starts off in guided builds. Enable it and choose coordinates in the dashboard.
+
+### Manual configuration
+
+Use Python 3.11+ with time zone data on your build machine. Run these commands from the checkout. Copy the sample only on first setup.
+
+```sh
+python3 -m pip install -r requirements-build.txt
+mkdir -p ~/.config/reclaim
+chmod 700 ~/.config/reclaim
+cp -n config.example.yaml ~/.config/reclaim/config.yaml
+chmod 600 ~/.config/reclaim/config.yaml
+```
+
+Edit [the example settings](config.example.yaml) in your private copy. The defaults bind only to loopback, use New York weather and leave Readwise disabled.
+
+| Section | What to choose |
+| --- | --- |
+| server | A stable private IPv4 address assigned to the server, a certificate hostname, and two different ports above 1023. Use the IP address in browser URLs. |
+| network | `admin_subnets` for the dashboard and API. `allowed_subnets` for display feeds and script downloads. Include your browser network in both if you need both. |
+| location | City label, coordinates and IANA time zone for weather and daily schedules. |
+| weather | Enable server weather and choose `fahrenheit` or `celsius` and wind units of `mph`, `kmh`, `ms` or `kn`. |
+| sources | Enable individual sources for collection and display. Turning a source off preserves stored entries. |
+| database | SQLite file under `/var/lib/reclaim` or `/var/lib/reclaim-INSTANCE`. Changing the path starts a new library unless you migrate the database. |
+
+```sh
+python3 configure.py --check
+python3 configure.py
+```
+
+Set `RECLAIM_CONFIG` to use another YAML path for the build and CLI. The ignored `dist/` directory contains a rendered userscript, systemd units, installer, runtime code, and `deployment.json`. Treat this bundle as private. Keep credentials out of YAML. The runtime reads the generated JSON. Only the build step needs PyYAML.
+
+### Install on Linux
+
+1. Use a dedicated systemd host with OpenSSL, iproute2, time zone data, and Python 3.11+ with FastAPI, Pydantic 2 and Uvicorn available to `/usr/bin/python3`. Check with `/usr/bin/python3 -c 'import fastapi, uvicorn, pydantic; assert pydantic.VERSION.startswith("2.")'`.
+2. If you built on another machine, securely transfer the contents of `dist/` to a private staging directory. Otherwise work directly inside `dist/`. Review the generated files and run `sudo bash install.sh` there. The installer creates a service user, installs under `/opt/reclaim`, creates missing credentials in `/etc/reclaim`, and starts the services and timers. Check `systemctl status reclaim reclaim-weather-public` and `systemctl list-timers 'reclaim*'`.
+
+### Browser setup
+
+1. Check the dashboard address and SHA-256 certificate fingerprint in the installer terminal. Establish HTTPS trust for that address on the admin device before entering credentials. For the generated certificate, transfer only `/etc/reclaim/server.crt` through a trusted channel and verify its fingerprint. Keep the private key on the server. Renew the generated certificate within a year or supply your own trusted certificate and key.
+2. Open the dashboard and choose a username (default `admin`) and a password of at least 15 characters. If you enabled the one-time code, use the code from the installer terminal. It expires in 30 minutes. To replace it before creating the account, run `sudo -u reclaim /usr/bin/python3 -B /opt/reclaim/first_run.py` in the server terminal.
+3. Choose shared cards and confirm the schedule time zone, check the forecast location and units if enabled, and optionally connect Readwise. The browser step offers the generated Tampermonkey script and test page. Choose **Finish setup**. Use **Setup guide** later to revisit the steps without changing the password. Existing installations keep their current settings and sign-in flow.
+4. For other browsers, use **Browser installation → Copy installation link**. Each needs Tampermonkey, network access and trusted HTTPS for the server. Open the test page and choose a profile from the Reclaim menu.
+
+**Optional CLI and password recovery.** The wizard does not need API keys on the browser device. For the owner launcher, securely transfer `server.crt` and `admin.key` from `/etc/reclaim` to the admin machine’s `~/.config/reclaim/` with mode 600. Use the same configuration as the server and run `python3 reclaim.py dashboard` to set or reset the password. Only copy `reader.key` if using reader CLI commands.
+
+After editing YAML, rebuild and reinstall the bundle. Back up SQLite and credentials before upgrading. A server IP change requires a matching certificate. Reinstall the script if the update URL changes or you regenerate the same version with different settings.
+
+### Network and DHCP
+
+On the HTTPS dashboard, expand **Network**. The dashboard shows the detected server IP and the feed URL. For a LAN installation the default bind address is `*` (all IPv4 interfaces). The original loopback example stays local. The installation’s admin and display ranges still apply. Enter narrower comma-separated CIDRs if needed. Leave the optional HTTP dashboard port in the installation configuration.
+
+Use a DHCP reservation for a predictable address. To follow DHCP changes automatically, configure local DNS to track the lease and use a hostname covered by your trusted HTTPS certificate. Enter that name under **Local DNS hostname**. Reclaim checks that it resolves to the current server. It cannot create DNS records or change your certificate. If you use an IP address directly, a new IP requires a matching certificate for HTTPS.
+
+**Save network settings** restarts the web services and ends active sessions. Reopen the dashboard at the link shown. Changing ports also affects external clients and CLI configurations. If you lose access, move `/var/lib/reclaim-network/settings.json` to a backup location as root and restart the web services to restore installed defaults. Keep a copy of that file when backing up the server. Remove old overrides before changing the installation network ranges.
+
+**Reconnect a browser** using **Tampermonkey → Reclaim → Server**. Paste the feed URL, such as `http://reclaim.home.arpa:8080`, then choose **Test connection** and **Save server**. Approve only your own host if Tampermonkey asks. Switching clears cached content and selects All shared. A feed port change alone needs no reinstall. If the saved host or HTTPS dashboard port changes, verify the new dashboard shown under **Script updates** and choose **Install updated script**. Confirm the installation in Tampermonkey to update its automatic download address. Older servers may require opening the HTTPS dashboard manually.
+
+### Integrations
+
+Sign in to the dashboard and expand **Integrations**. Settings here override the initial YAML defaults for Readwise and weather and persist in the library across upgrades.
+
+- **Readwise** — Paste a [Readwise access token](https://readwise.io/access_token) and choose **Connect**. Reclaim verifies the token before saving it and requests the first import. Use **Sync now** for an incremental update. The dashboard automatically shows completion time and change counts. Adjust the schedule under Refresh schedule. Replace a token for the same account only. Disconnect removes the active token and excludes highlights from the next published batch. Existing imports and cached cards remain. Revoke the token at Readwise if needed.
+- **Weather** — Search for a city or postal code, select a match and save. Open-Meteo receives the search and forecast coordinates. Location data comes from GeoNames via [Open-Meteo](https://open-meteo.com/en/docs/geocoding-api). Advanced location settings allow manual coordinates, label and forecast time zone. Browser devices share this forecast and select their own layout. The forecast time zone leaves the schedule unchanged.
+
+The token is stored as a plaintext file with mode 600 in `.integrations/` beside the database. Protect backups of this directory. The native installer migrates legacy credentials and keeps a root-only rollback copy at `/etc/reclaim/readwise.key.pre-v09`. After verifying the migration, retire that copy. The two systemd path units trigger manual refreshes alongside the regular timers.
+
+### Privacy and access
+
+- The display feed uses unauthenticated HTTP. Anyone who can reach it from an allowed network can read the rotating highlights, including future selections. Keep it on a trusted network and avoid publishing it to the internet.
+- The userscript matches ordinary HTTP and HTTPS pages and skips embedded frames. Cards can appear on any enabled site. Exclude sensitive domains and keep confidential material out of the card collection.
+- Browsers can cache learning cards and highlights for up to 48 hours.
+- Keep API keys, TLS private keys, personal exports, databases, and backups out of version control.
+
+## Development
+
+Run the server tests from the repository root in a Python environment with the build requirements, FastAPI, Pydantic 2, and HTTPX installed.
+
+```sh
+python3 -m unittest discover -s server
+```
+
+The browser tests use Node.js and jsdom. With jsdom available, run the following from the same directory.
+
+```sh
+node tests/browser.cjs
+node tests/sites.cjs
+node tests/settings.cjs
+node tests/login.cjs
+node tests/guide.cjs
+```
+
+After changing a card renderer, run `python3 build_preview.py` to regenerate the offline demo.
+
+## Data sources
+
+- [Readwise](https://readwise.io/) supplies highlights from a connected library.
+- [Wikipedia](https://en.wikipedia.org/) and [Wiktionary](https://en.wiktionary.org/) contributors provide learning content. Cards link to their sources and the [CC BY-SA 4.0 license](https://creativecommons.org/licenses/by-sa/4.0/). Excerpts may be shortened.
+- [Open-Meteo](https://open-meteo.com/en/docs) supplies forecasts and [CAMS air quality data](https://open-meteo.com/en/docs/air-quality-api).
+
+## License
+
+Reclaim’s code is available under the [MIT License](LICENSE). Imported highlights, articles, forecasts and other third-party content retain their respective rights and terms.

@@ -1,0 +1,75 @@
+const {JSDOM}=require('jsdom'),assert=require('node:assert/strict');
+const html=require('fs').readFileSync('server/dashboard.html','utf8');
+const config=JSON.parse(require('child_process').execFileSync('python3',['-c','import preferences as p,json;print(json.dumps(dict(config=p.DEFAULTS,defaults=p.DEFAULTS,choices=p.CHOICES)))'],{cwd:'server'}));
+(async()=>{
+ const w=new JSDOM(html,{runScripts:'outside-only',url:'https://127.0.0.1:8443/#temporary'}).window;
+ const d=w.document;
+ let saved=false,action;
+ const installation={version:'1.2.3',url:'https://127.0.0.1:8443/Reclaim.user.js',preview:'http://127.0.0.1:8080/preview'};
+ const integrations={connected:false,sync:'idle',weather:{enabled:true,city:'Paris',latitude:48.86,longitude:2.35,timezone:'Europe/Paris',temperature_unit:'celsius',wind_unit:'kmh'}};
+ w.fetch=async(url,opts)=>{
+  const body=opts.body&&JSON.parse(opts.body);
+  let response={};
+  if(url.endsWith('/login')){
+   if(body){assert.equal(body.username,'admin');assert.equal(body.password,'a test-only phrase');assert(!opts.headers['X-Reclaim-Ticket'])}
+   response={owner:!body,configured:saved,session:'mock'};
+  }else if(url.endsWith('/password')){
+   assert.equal(body.password,'a test-only phrase');saved=true;
+  }else if(url.endsWith('/integrations')){
+   action=body;response={...integrations,connected:true,sync:'queued'};
+  }else response={...config,installation,integrations,counts:{},status:{},day:'2026-12-13',revision:0};
+  return {ok:true,status:200,json:async()=>response};
+ };
+ let poll;
+ w.setTimeout=fn=>{poll=fn;return 1};
+ w.eval(d.querySelector('script').textContent);
+ await new Promise(r=>setImmediate(r));
+ const change=d.querySelector('#change'),login=d.querySelector('#login'),access=d.querySelector('#access');
+ const submit=f=>f.onsubmit({preventDefault(){},currentTarget:f});
+ assert(access.open&&!access.hidden);
+ assert(!d.querySelector('#installation').hidden);
+ assert.equal(d.querySelector('#installScript').href,installation.url);
+ assert.equal(d.querySelector('#testScript').href,installation.preview);
+ assert.match(d.querySelector('#scriptVersion').textContent,/1.2.3/);
+ const copy=d.querySelector('#copyInstall');
+ await copy.onclick();
+ assert(!d.querySelector('#installLink').hidden);
+ assert.equal(d.querySelector('#installLink').value,installation.url);
+ let copied;
+ Object.defineProperty(w.navigator,'clipboard',{value:{writeText:async text=>{copied=text}}});
+ await copy.onclick();
+ assert.equal(copied,installation.url);
+ assert(d.querySelector('#installLink').hidden);
+ change.elements.password.value='a test-only phrase';
+ await submit(change);assert(!saved);
+ change.elements.confirm.value=change.elements.password.value;
+ await submit(change);assert(saved&&access.hidden&&!d.querySelector('#signin').hidden);
+ assert(d.querySelector('#installation').hidden);
+ assert.equal(change.elements.password.value,'');
+ login.elements.password.value='a test-only phrase';
+ await submit(login);
+ assert.equal(login.elements.password.value,'');
+ assert(access.hidden&&!d.querySelector('#settings').hidden);
+ assert(!d.querySelector('#integrations').hidden);
+ const token=d.querySelector('#rwToken');
+ token.value='fake';await submit(d.querySelector('#readwise'));
+ await new Promise(r=>setImmediate(r));
+ assert.equal(action.token,'fake');assert.equal(token.value,'');
+ assert.equal(d.querySelector('#connection').textContent,'Connected');
+ assert(d.querySelector('#sync').disabled);
+ integrations.connected=true;integrations.sync='running';
+ await poll();
+ assert.match(d.querySelector('#syncState').textContent,/in progress/);
+ integrations.sync='completed';
+ integrations.result={finished:1797210000,counts:{created:0,updated:0,deactivated:0}};
+ await poll();
+ assert.match(d.querySelector('#syncState').textContent,/Sync complete.*No changes.*0 new/);
+ assert(!d.querySelector('#sync').disabled);
+ await d.querySelector('#sync').onclick();
+ integrations.result.counts.updated=4;
+ await poll();
+ assert.match(d.querySelector('#syncState').textContent,/4 updated/);
+ await submit(d.querySelector('#forecastForm'));
+ const {enabled,...location}=integrations.weather;assert.deepEqual(action.weather,location);
+ w.close();console.log('PASS setup, confirmation, login, cleared fields and role separation');
+})().catch(e=>{console.error(e);process.exit(1)});

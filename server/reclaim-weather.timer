@@ -1,0 +1,10 @@
+[Unit]
+Description=Check Reclaim weather schedule
+
+[Timer]
+OnCalendar=*-*-* *:00/15:00
+OnBootSec=90s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,30 @@
+[Unit]
+Description=Reclaim optional HTTP dashboard
+After=network-online.target reclaim.service
+Wants=reclaim.service
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=reclaim
+Group=reclaim
+WorkingDirectory=/opt/reclaim
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 -B /opt/reclaim/serve.py http
+InaccessiblePaths=/etc/reclaim
+Restart=always
+RestartSec=2
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=@@DATA_DIR@@
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

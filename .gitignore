@@ -1,0 +1,59 @@
+# Local tooling
+.DS_Store
+.vscode/
+.idea/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+node_modules/
+
+# Credentials and certificate material
+.env
+.env.*
+!.env.example
+*.key
+*.key.*
+*.key~
+.integrations/
+*.pem
+*.pem.*
+*.pem~
+*.p12
+*.pfx
+*.crt
+*.cer
+secrets/
+credentials/
+.config/
+
+# Local library, logs, imports and backups
+*.sqlite*
+*.db
+*.db-*
+*.csv
+*.log
+*.bak
+*.dump
+data/
+exports/
+imports/
+backups/
+
+/Weather.html
+
+# Private deployment and generated bundles
+config.yaml
+config.yaml.*
+config.yaml~
+config.*.yaml
+!config.example.yaml
+deployment.json
+deployment.json.*
+deployment.json~
+/dist/
+/Reclaim.user.js
+
+# Personal deployment helpers
+/local/
