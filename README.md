@@ -2,7 +2,7 @@
 
 Reclaim turns empty ad slots into reading breaks. A Tampermonkey userscript places book highlights, vocabulary, history, Wikipedia excerpts, and weather cards alongside the article you’re reading.
 
-**[Try the offline demo](demo/index.html)** · [Browser controls](#browser-controls) · [Self-hosting](#self-hosting) · [Development](#development)
+**[Try the offline demo](demo/index.html)** · [Integrations](#integrations) · [Browser controls](#browser-controls) · [Self-hosting](#self-hosting) · [Development](#development)
 
 ## Try it in a minute
 
@@ -31,7 +31,7 @@ Open **Dashboard → Shared cards** to choose Readwise, history, Wikipedia, voca
 
 Hiding Readwise preserves the library and scheduled imports. Switching off weather stops server downloads. Site exclusions, appearance and cycling stay in each browser.
 
-With Readwise enabled, the default schedule selects eight Readwise highlights every six hours. The daily set adds up to five historical events, five Wikipedia articles, and one vocabulary word. The browser alternates sources, or you can set target percentages in the dashboard. When a source is unavailable, the other enabled sources fill its share.
+The browser alternates between enabled [integrations](#integrations), or you can set target percentages in the dashboard. When a source is unavailable, the other enabled sources fill its share.
 
 Click **Next →** to advance one card. Optional automatic cycling changes the visible card without requesting a fresh quote from Readwise.
 
@@ -40,6 +40,47 @@ Click **Next →** to advance one card. Optional automatic cycling changes the v
 **All shared** follows the global selection. Under **Dashboard → Browser profiles**, edit the starter profiles or add a name and select sources. Click **Save settings**. Work starts with history and vocabulary. Kitchen starts with Readwise and weather. Switching off a global source removes it from every profile.
 
 Choose **Tampermonkey → Reclaim → Profile** in each browser. The selection persists across tabs and restarts. Each request asks the server for that profile’s cards. If a profile is removed, browsers using it stop displaying cards on their next successful refresh until you choose another profile. Anyone with display access can see the names and choose any profile. Keep private information out of profile names.
+
+## Integrations
+
+The Reclaim server fetches content for all connected browsers. Choose what appears under **Dashboard → Shared cards** and adjust timing under **Refresh schedule**. Each browser can select a [profile](#browser-profiles) from the Tampermonkey menu.
+
+| Source | What you get | Setup | Default refresh |
+| --- | --- | --- | --- |
+| [Readwise](#readwise) | Highlights from your library | Readwise access token | Daily at 4 AM |
+| [Wikipedia](#wikipedia-and-wiktionary) | Up to five historical events and five random article introductions | No API key | Daily at midnight |
+| [Wiktionary](#wikipedia-and-wiktionary) | One word of the day with its definition | No API key | Daily at midnight |
+| [Open-Meteo](#weather) | Current conditions, hourly and weekly forecasts, and air quality | Choose a location. No API key required. | Every 30 minutes to three hours, depending on the data |
+
+### Readwise
+
+1. Get your [Readwise access token](https://readwise.io/access_token).
+2. Open **Dashboard → Integrations → Readwise**, paste the token and select **Connect**.
+3. Reclaim verifies the token and starts the first import. Check the completion time and change counts in the dashboard. Use **Sync now** to fetch changes between scheduled imports.
+
+By default, Reclaim selects eight highlights from the local library every six hours. Rotating the selection does not contact Readwise.
+
+Use one Readwise account per library. **Disconnect** removes the active token and stops sharing highlights in new batches. Previously imported highlights and cached cards remain. Revoke the token at Readwise if needed.
+
+### Wikipedia and Wiktionary
+
+These sources work without an account. Under **Dashboard → Shared cards**, enable any combination of the following and click **Save settings**.
+
+- **History** shows events that happened on this date, drawn from English Wikipedia.
+- **Wikipedia** shows short introductions to randomly selected English Wikipedia articles.
+- **Vocabulary** shows the English Wiktionary word of the day and its definition.
+
+Each card links to its source. Change **Refresh schedule → New learning day** to choose when the daily selection rolls over in your schedule time zone.
+
+### Weather
+
+1. Open **Dashboard → Integrations → Shared weather**. Search for a city or postal code and select a result.
+2. Choose temperature and wind speed units, then click **Save weather**.
+3. Enable **Weather** under **Shared cards** and click **Save settings**.
+
+By default, Reclaim refreshes current conditions and the hourly forecast every 30 minutes, air quality every hour and the seven-day outlook every three hours. Browsers share the forecast and can choose their own layout.
+
+The forecast uses the selected city’s time zone. Your Readwise and learning schedules stay in the dashboard’s time zone. **Advanced location settings** lets you edit the city label, coordinates and forecast time zone manually. Open-Meteo receives the search term and forecast coordinates. Location data comes from GeoNames via [Open-Meteo](https://open-meteo.com/en/docs/geocoding-api).
 
 ## Browser controls
 
@@ -145,16 +186,9 @@ Use a DHCP reservation for a predictable address. To follow DHCP changes automat
 
 **Reconnect a browser** using **Tampermonkey → Reclaim → Server**. Paste the feed URL, such as `http://reclaim.home.arpa:8080`, then choose **Test connection** and **Save server**. Approve only your own host if Tampermonkey asks. Switching clears cached content and selects All shared. A feed port change alone needs no reinstall. If the saved host or HTTPS dashboard port changes, verify the new dashboard shown under **Script updates** and choose **Install updated script**. Confirm the installation in Tampermonkey to update its automatic download address. Older servers may require opening the HTTPS dashboard manually.
 
-### Integrations
-
-Sign in to the dashboard and expand **Integrations**. Settings here override the initial YAML defaults for Readwise and weather and persist in the library across upgrades.
-
-- **Readwise** — Paste a [Readwise access token](https://readwise.io/access_token) and choose **Connect**. Reclaim verifies the token before saving it and requests the first import. Use **Sync now** for an incremental update. The dashboard automatically shows completion time and change counts. Adjust the schedule under Refresh schedule. Replace a token for the same account only. Disconnect removes the active token and excludes highlights from the next published batch. Existing imports and cached cards remain. Revoke the token at Readwise if needed.
-- **Weather** — Search for a city or postal code, select a match and save. Open-Meteo receives the search and forecast coordinates. Location data comes from GeoNames via [Open-Meteo](https://open-meteo.com/en/docs/geocoding-api). Advanced location settings allow manual coordinates, label and forecast time zone. Browser devices share this forecast and select their own layout. The forecast time zone leaves the schedule unchanged.
-
-The token is stored as a plaintext file with mode 600 in `.integrations/` beside the database. Protect backups of this directory. The native installer migrates legacy credentials and keeps a root-only rollback copy at `/etc/reclaim/readwise.key.pre-v09`. After verifying the migration, retire that copy. The two systemd path units trigger manual refreshes alongside the regular timers.
-
 ### Privacy and access
+
+Readwise and weather settings saved in the dashboard override the initial YAML defaults and persist across upgrades. Reclaim stores the Readwise token in a plaintext file with mode 600 in `.integrations/` beside the database. Protect backups of this directory. When migrating legacy credentials, the native installer keeps a root-only rollback copy at `/etc/reclaim/readwise.key.pre-v09`. Retire that copy after verifying the migration.
 
 - The display feed uses unauthenticated HTTP. Anyone who can reach it from an allowed network can read the rotating highlights, including future selections. Keep it on a trusted network and avoid publishing it to the internet.
 - The userscript matches ordinary HTTP and HTTPS pages and skips embedded frames. Cards can appear on any enabled site. Exclude sensitive domains and keep confidential material out of the card collection.
