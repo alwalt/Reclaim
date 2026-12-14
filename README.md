@@ -327,6 +327,12 @@ After changing a card renderer, run `python3 -m tools.build_preview` to regenera
 - [Wikipedia](https://en.wikipedia.org/) and [Wiktionary](https://en.wiktionary.org/) contributors provide learning content. Cards link to their sources and the [CC BY-SA 4.0 license](https://creativecommons.org/licenses/by-sa/4.0/). Excerpts may be shortened.
 - [Open-Meteo](https://open-meteo.com/en/docs) supplies forecasts and [CAMS air quality data](https://open-meteo.com/en/docs/air-quality-api).
 
+## Support Reclaim
+
+Reclaim is free and open source. If you enjoy using it, you can help fund new features and bug fixes.
+
+[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?style=flat&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/alwalt)
+
 ## License
 
 Reclaim’s code is available under the [MIT License](LICENSE). Imported highlights, articles, forecasts and other third-party content retain their respective rights and terms.
