@@ -72,6 +72,8 @@ function client(){
  const store={[key]:{lines:'',place:'',unit:'F',weatherMode:'off'}};
  w.GM_getValue=(k,v)=>store[k]??v;w.GM_setValue=(k,v)=>store[k]=v;
  w.GM_registerMenuCommand=(n,f)=>menus[n]=f;
+ const listeners={};
+ w.GM_addValueChangeListener=(k,fn)=>listeners[k]=fn;
  w.setInterval=(fn,t)=>{timers.set(t,[...(timers.get(t)||[]),fn]);return t};
  w.clearInterval=t=>timers.delete(t);
  let calls=0;
@@ -87,12 +89,24 @@ function client(){
  const dialog=roots.find(r=>r.querySelector('dialog')).querySelector('dialog');
  const click=title=>Array.from(dialog.querySelectorAll('button')).find(x=>x.textContent===title).click();
  click('Display');
- dialog.querySelector('#theme').value='dark';dialog.querySelector('#limit').value='1';
- dialog.querySelector('#cycle').value='30';dialog.querySelector('#exclusions').value='blocked.example';
- click('Save display');click('Close');
+ const setDisplay=(id,value)=>{const input=dialog.querySelector('#'+id);input.value=value;input.onchange()};
+ dialog.querySelector('#exclusions').value='blocked.example';
+ const remoteMode=placement=>{
+  const old=store[key];store[key]={...old,placement};
+  listeners[key](key,old,store[key],true);
+  assert.equal(dialog.querySelector('#default-placement').value,placement);
+  assert.equal(dialog.querySelector('#exclusions').value,'blocked.example');
+ };
+ remoteMode('off');assert.equal(d.querySelectorAll('[data-fit]').length,0);
+ remoteMode('restore');assert.equal(d.querySelectorAll('[data-fit]').length,2);
+ setDisplay('theme','dark');setDisplay('limit','1');setDisplay('cycle','30');
+ assert.equal(store[key].theme,'dark');assert.equal(store[key].cycle,30);
+ assert.equal(store[key].exclusions,undefined);
+ assert.equal(d.querySelectorAll('[data-fit]').length,1);
+ click('Save exclusions');assert.deepEqual(Array.from(store[key].exclusions),['blocked.example']);click('Close');
  assert.equal(store[key].cycle,30);assert.equal(store[key].theme,'dark');
  assert.equal(d.querySelectorAll('[data-fit]').length,1);
- const article=roots[0].querySelector('article');
+ const article=roots.find(r=>r.host.isConnected&&r.querySelector('article')).querySelector('article');
  const before=article.querySelector('p').textContent;
  timers.get(30000)[0]();
  assert.notEqual(article.querySelector('p').textContent,before);
@@ -103,7 +117,7 @@ function client(){
  menus.Reclaim();const other=roots.find(r=>r.querySelector('dialog[open]')).querySelector('dialog');
  other.querySelectorAll('nav button')[3].click();
  other.querySelector('#exclusions').value='example.org';
- Array.from(other.querySelectorAll('button')).find(x=>x.textContent==='Save display').click();
+ Array.from(other.querySelectorAll('button')).find(x=>x.textContent==='Save exclusions').click();
  assert.equal(d.querySelectorAll('[data-fit]').length,0);
  w.close();
 }

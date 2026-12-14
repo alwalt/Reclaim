@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.20.2 · Instant display settings
+
+### Changed
+
+- Apply browser placement, layout, theme, page limit and cycling immediately across tabs. Save domain exclusions separately.
+- Show site exceptions beside the browser default and let users clear them in place.
+
 ## v0.20.1 · Clearer site controls and preview
 
 ### Changed

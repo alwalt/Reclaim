@@ -58,7 +58,7 @@ function scheduleResume(){
 function applyMode(){
  scheduleResume();
  restore=effective()==='restore';
- if(excluded()||onBreak()||effective()==='off'){pauseSite();return}
+ if(excluded()||onBreak()||effective()==='off'){pauseSite();updateMenu?.();return}
  if(paused){
   paused=false;
   try{applyRules(savedRules())}catch{applyRules('')}
@@ -1147,15 +1147,33 @@ function openMenu(draft){
  const loaded=node('p',editor);loaded.id='shared-loaded';
  const placementInfo=node('p',editor);placementInfo.id='page-placement';
  const status=node('p',editor,weatherStatus);
- node('p',display,'Browser preferences · Press Ctrl + Shift + Y to open Reclaim on a page.');
+ node('p',display,'Dropdowns save immediately across tabs in this browser.');
  function selectOption(title,id,choices,current,parent=display){
   const label=node('label',parent,title);label.htmlFor=id;
   const input=node('select',parent);input.id=id;
   for(const [value,text] of choices)node('option',input,text).value=value;
   input.value=String(current);return input;
  }
- const defaultPlacement=selectOption('Default placement','default-placement',modes,browserMode());
- node('p',display,'Applies across sites unless you choose a different mode under This site.');
+ const defaults=node('section',display);
+ defaults.style.cssText='padding:1px 14px 12px;background:#eff5f1;border-radius:10px';
+ const defaultPlacement=selectOption('Browser default','default-placement',modes,browserMode(),defaults);
+ const placementStatus=node('p',defaults);
+ placementStatus.id='placement-status';placementStatus.setAttribute('role','status');
+ const follow=node('button',defaults,'Use browser setting on this site');
+ follow.id='follow-browser';
+ function setMode(value){
+  GM_setValue(modeKey,value);GM_setValue(pauseKey,false);
+  applyMode();
+ }
+ follow.onclick=()=>setMode('default');
+ function showPlacement(){
+  const custom=override()!=='default';
+  const name=modes.find(([id])=>id===effective())[1];
+  const message=excluded()?site+' is excluded.':onBreak()?'Reclaim is paused across this browser.':
+   custom?site+' has its own setting · '+name:site+' follows the browser setting.';
+  if(placementStatus.textContent!==message)placementStatus.textContent=message;
+  follow.hidden=!custom||excluded()||onBreak();
+ }
  const layout=selectOption('Weather layout','weather-layout',[['editorial','Editorial'],['compact','Compact']],cfg.layout||'editorial');
  const theme=selectOption('Card theme','theme',[['auto','Match system'],['light','Light'],['dark','Dark']],cfg.theme||'auto');
  const limit=selectOption('Maximum cards per page','limit',[[0,'Unlimited'],...[1,2,3,4,5,6,8,10,15,20].map(n=>[n,String(n)])],cfg.limit||0);
@@ -1165,16 +1183,32 @@ function openMenu(draft){
  const ex=node('textarea',display);ex.id='exclusions';ex.rows=4;ex.placeholder='example.org';ex.value=(cfg.exclusions||[]).join('\n');
  node('p',display,'Includes subdomains. Only enter hostnames, without paths or protocols.');
  const error=node('output',display);
- const apply=node('button',display,'Save display');apply.className='primary';
+ const fields=[
+  [defaultPlacement,'placement',()=>browserMode()],
+  [layout,'layout',()=>cfg.layout||'editorial'],
+  [theme,'theme',()=>cfg.theme||'auto'],
+  [limit,'limit',()=>cfg.limit||0],
+  [cycle,'cycle',()=>cfg.cycle||0]
+ ];
+ function saveDisplay(change){
+  cfg={...GM_getValue(key,cfg),...change};
+  GM_setValue(key,cfg);applyMode();
+ }
+ for(const [field,property] of fields)field.onchange=()=>{
+  saveDisplay({[property]:field===limit||field===cycle?Number(field.value):field.value});
+ };
+ const apply=node('button',display,'Save exclusions');apply.className='primary';
+ error.setAttribute('role','status');
+ ex.oninput=()=>{error.textContent='';};
  apply.onclick=()=>{
   const exclusions=[...new Set(ex.value.toLowerCase().split(/\s+/).filter(Boolean))];
   if(exclusions.some(n=>n.length>253||!n.split('.').every(part=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(part)))){
    error.textContent='Enter a hostname such as example.org.';return;
   }
-  cfg={...cfg,placement:defaultPlacement.value,layout:layout.value,theme:theme.value,limit:Number(limit.value),cycle:Number(cycle.value),exclusions};
-  GM_setValue(key,cfg);applyMode();
+  saveDisplay({exclusions});
   if(excluded()){dialog.close();return}
-  select(paused?sitePage:home);
+  ex.value=exclusions.join('\n');
+  error.textContent='Exclusions saved.';
  };
  function renderSite(){
   sitePage.replaceChildren();
@@ -1182,10 +1216,6 @@ function openMenu(draft){
   mode.style.cssText='margin:12px 0;padding:14px;background:#eff5f1;border-radius:10px';
   node('strong',mode,site);
   const placement=selectOption('Placement on this site','site-placement',modes,effective(),mode);
-  function setMode(value){
-   GM_setValue(modeKey,value);GM_setValue(pauseKey,false);
-   applyMode();renderSite();
-  }
   placement.onchange=()=>setMode(placement.value===browserMode()?'default':placement.value);
   if(override()!=='default'){
    const reset=node('button',mode,'Reset to browser setting');
@@ -1221,6 +1251,8 @@ function openMenu(draft){
   });
  }
  updateMenu=()=>{
+  for(const [field,,read] of fields)if(field.value!==String(read()))field.value=String(read());
+  showPlacement();
   showUpdates();
   const options=catalog();
   const signature=JSON.stringify([options,activeProfile]);
@@ -1339,7 +1371,7 @@ if(typeof GM_addValueChangeListener==='function'){
  GM_addValueChangeListener(connectionKey,(_k,_old,value,remote)=>{if(remote)changeFeed(value)});
  GM_addValueChangeListener(profileKey,(_k,_old,id,remote)=>{if(remote)chooseProfile(id)});
  for(const k of [pauseKey,modeKey,breakKey])GM_addValueChangeListener(k,(_k,_old,value,remote)=>{
-  if(remote){applyMode();updateMenu?.()}
+  if(remote)applyMode()
  });
  GM_addValueChangeListener(feedKey,(_k,_old,_new,remote)=>{if(remote&&started&&(_old?.version!==_new?.version||!_new)){applyWeatherPolicy();refresh()}});
  GM_addValueChangeListener(key,(_k,_old,value,remote)=>{if(remote&&value){cfg=value;weather='';applyMode();if(started){checkFeed();getWeather()}}});
