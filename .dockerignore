@@ -4,6 +4,7 @@
 !VERSION
 !config.example.yaml
 !configure.py
+!network_repair.py
 !server/
 !server/*.py
 !server/*.sh

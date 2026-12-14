@@ -1,13 +1,17 @@
 # Changelog
 
-## v0.20.2 · Instant display settings
+## v0.20.3 · Instant display settings and network recovery
 
 This release includes all changes since v0.19.0. Update the Tampermonkey script from **Browser installation** to get the new controls. Browsers without a saved placement choice now restore hidden spaces. Existing choices are preserved.
 
 ### Also included
 
 - Open Reclaim with **Ctrl + Shift + Y** and check live placement status on the preview page.
-- Follow a DHCP address change when there is one eligible address on the original admin network. The dashboard flags certificate mismatches. [Network recovery instructions](https://github.com/alwalt/Reclaim/blob/v0.20.2/README.md#network-and-dhcp) cover hostname changes and optional certificate renewal.
+- Follow a DHCP address change when there is one eligible address on the original admin network. The dashboard flags certificate mismatches. [Network recovery instructions](https://github.com/alwalt/Reclaim/blob/v0.20.3/README.md#network-and-dhcp) cover hostname changes and optional certificate renewal.
+
+### Fixed
+
+- Include the network repair helper in the Docker build. The v0.20.2 build stopped before publication.
 
 ### Changed
 
