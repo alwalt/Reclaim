@@ -2,6 +2,7 @@
 
 ## v0.17.0 · Docker Compose and system health
 
+- Fill empty New York Times top ad slots and withdraw the card if an ad loads.
 - Run Reclaim with Docker Compose or use the existing Debian and Proxmox installers.
 - Check system health, installation method, server and userscript versions, and the latest stable release in the dashboard.
 - Use one version for the API, browser script, server, release archives and published Docker image. The browser menu flags newer scripts offered by the connected server.

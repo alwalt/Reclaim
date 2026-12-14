@@ -57,6 +57,27 @@ function setup(markup,url='https://example.org/sample'){
  const other=setup(fs.readFileSync('server/preview.html','utf8'),'http://127.0.0.1:8080/preview');
  other.w.eval(source);assert.equal(other.d.querySelectorAll('[data-fit]').length,3);
  other.w.close();
+ const nytMarkup='<div class="ad top-wrapper css-rfqw0c" style="min-height:250px"><div id="top" class="place-ad" data-position="top" data-size-key="top" data-lazy-load="true" data-lazy-load-offset=""></div></div>';
+ const nytURL='https://www.nytimes.com/story';
+ const nyt=setup(nytMarkup,nytURL);
+ const topSlot=nyt.d.querySelector('#top');
+ topSlot.getBoundingClientRect=()=>({width:1440,height:90});
+ nyt.w.eval(source);
+ assert(topSlot.querySelector('[data-fit]'));
+ const creative=nyt.d.createElement('iframe');
+ creative.getClientRects=()=>[{width:728,height:90}];
+ topSlot.append(creative);
+ await new Promise(r=>setTimeout(r,400));
+ assert(!topSlot.querySelector('[data-fit]'));
+ assert(creative.isConnected);
+ nyt.w.close();
+ for(const [markup,url] of [[nytMarkup,'https://example.net/'],[nytMarkup.replace('data-position="top"','data-position="rail"'),nytURL],['<header>'+nytMarkup+'</header>',nytURL]]){
+  const skipped=setup(markup,url);
+  skipped.w.eval(source);
+  assert(!skipped.d.querySelector('[data-fit]'));
+  skipped.w.close();
+ }
+ console.log('PASS NYTimes top slot, late ad, domain, position and header restrictions');
  const banner=`<div class="ad-container" style="position:relative">
   <div style="display:none" id="top_center-frontpage_1024"></div>
   <div style="height:90px;width:728px">Advertisement</div>

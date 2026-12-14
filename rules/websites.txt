@@ -5,3 +5,5 @@ yahoo.com##div.ad-container:has(> div[id^="mid_center_ntk-frontpage_"])
 yahoo.com##div[id^="sda-LREC3-iframe_"] + div
 ! Yahoo homepage feed image placeholders
 www.yahoo.com##div.yahoo-nebula-ad-placeholder-image
+! New York Times top advertisement
+www.nytimes.com##div#top.place-ad[data-position="top"][data-size-key="top"]
