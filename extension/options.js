@@ -1,3 +1,4 @@
+const ext=globalThis.browser??globalThis.chrome;
 const $=id=>document.getElementById(id);
 const labels={history:'On this day',wikipedia:'Random Wikipedia',word:'Word of the day'};
 const access={readwise:['readwise.io'],wikipedia:['en.wikipedia.org'],history:['en.wikipedia.org'],
@@ -6,7 +7,15 @@ const access={readwise:['readwise.io'],wikipedia:['en.wikipedia.org'],history:['
 const keys=Object.keys(access).filter(k=>k!=='search');
 function allow(kinds){
  const origins=[...new Set(kinds.flatMap(k=>access[k]))].map(h=>'https://'+h+'/*');
- return origins.length?chrome.permissions.request({origins}):Promise.resolve(true);
+ if(!origins.length)return Promise.resolve(true);
+ const request={origins};
+ if(ext.runtime.getURL('').startsWith('moz-extension:')){
+  const types=[];
+  if(kinds.includes('readwise'))types.push('authenticationInfo');
+  if(kinds.includes('weather')||kinds.includes('search'))types.push('locationInfo');
+  if(types.length)request.data_collection=types;
+ }
+ return ext.permissions.request(request);
 }
 function el(tag,parent,text){
  const child=document.createElement(tag);parent.append(child);
@@ -22,7 +31,7 @@ for(const [k,v] of Object.entries({highlight:'Readwise',...labels,weather:'Weath
  input.type='number';input.min=1;input.max=10;input.id='weight-'+k;
 }
 let locationChoice=null,choices=[],dirty=false,busy=false;
-$('version').textContent=chrome.runtime.getManifest().version_name;
+$('version').textContent=ext.runtime.getManifest().version_name;
 function changed(){
  dirty=true;$('saved').textContent='Unsaved changes';
  $('weights').hidden=$('mix').value!=='weighted';
@@ -57,7 +66,7 @@ async function run(type,payload={},permissions=[]){
  $('message').textContent='';$('saved').textContent=type==='status'?'Loading…':'Working…';
  try{
   if(!await granted)throw Error('Permission declined. No changes saved.');
-  const reply=await chrome.runtime.sendMessage({type,...payload});
+  const reply=await ext.runtime.sendMessage({type,...payload});
   if(reply.error)throw Error(reply.error);
   if(type==='cities'){
    choices=reply.value;$('places').replaceChildren();
@@ -98,5 +107,5 @@ $('save').onclick=()=>{
  config.weights=Object.fromEntries([...document.querySelectorAll('#weights input')].map(x=>[x.id.slice(7),Number(x.value)]));
  run('save',{config},keys.filter(k=>config[k]));
 };
-chrome.storage.onChanged.addListener(changes=>{if(!busy&&changes.libraryRevision)run('status')});
+ext.storage.onChanged.addListener(changes=>{if(!busy&&changes.libraryRevision)run('status')});
 run('status');

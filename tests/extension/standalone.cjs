@@ -1,17 +1,19 @@
-// Exercise the actual distribution with mock Chrome messages and fake IndexedDB.
+// Exercise the actual distribution with mock browser messages and fake IndexedDB.
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const {JSDOM,VirtualConsole}=require('jsdom');
 global.indexedDB=require('fake-indexeddb').indexedDB;
-const path='dist/Reclaim/',file=name=>fs.readFileSync(path+name,'utf8');
+const firefox=process.argv[2]==='firefox',api=firefox?'browser':'chrome';
+const path=firefox?'dist/Reclaim-Firefox/':'dist/Reclaim/',file=name=>fs.readFileSync(path+name,'utf8');
 const manifest=JSON.parse(file('manifest.json'));
-const origin='chrome-extension://abcdefghijklmnopabcdefghijklmnop';
+const origin=firefox?'moz-extension://a634f0ed-8200-4ab3-abc9-557df31d3a96':'chrome-extension://abcdefghijklmnopabcdefghijklmnop';
 const page=origin+'/options.html';
 function event(){return {addListener(fn){this.run=fn}}}
 const values={},changes=event(),events={onInstalled:event(),onStartup:event(),onMessage:event(),id:'reclaim',
  getURL:name=>origin+'/'+name,getManifest:()=>manifest,openOptionsPage:async()=>{}};
 const storage={local:{get:async keys=>structuredClone(Object.fromEntries(keys.filter(k=>k in values).map(k=>[k,values[k]]))),
  set:async data=>Object.assign(values,structuredClone(data))},onChanged:changes};
-global.chrome={runtime:events,storage,alarms:{onAlarm:event(),get:async()=>null,create:async()=>{}},action:{onClicked:event()}};
+let consent=['authenticationInfo','locationInfo'];
+const extension=global[api]={permissions:{getAll:async()=>({data_collection:consent})},runtime:events,storage,alarms:{onAlarm:event(),get:async()=>null,create:async()=>{}},action:{onClicked:event()}};
 function send(m,url=page){
  return new Promise(resolve=>events.onMessage.run(m,{url,id:events.id},r=>resolve(structuredClone(r))));
 }
@@ -29,7 +31,7 @@ function dom(html,url){
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true};
  w.HTMLDialogElement.prototype.close=function(){this.open=false;this.onclose()};
  const onMessage=event();
- w.chrome={runtime:{...events,onMessage,sendMessage:m=>send(m,url)},storage:{...storage,onChanged:event()},permissions:{request:async()=>true}};
+ w[api]={runtime:{...events,onMessage,sendMessage:m=>send(m,url)},storage:{...storage,onChanged:event()},permissions:{request:async()=>true}};
  return {w,d:w.document,roots,onMessage,errors};
 }
 async function client(){
@@ -68,6 +70,16 @@ async function client(){
  opt.d.querySelector('#mix').value='weighted';opt.d.querySelector('#save').click();
  await wait(()=>!opt.d.querySelector('#save').disabled);
  assert.equal((await ask('status')).config.mix,'weighted');
+ if(firefox){
+  const requests=[];
+  opt.w.browser.permissions.request=async args=>{requests.push(args);return false};
+  for(const id of ['connect','search']){
+   opt.d.getElementById(id).onsubmit({preventDefault(){}});
+   await wait(()=>!opt.d.querySelector('#save').disabled);
+  }
+  assert.deepEqual(requests.map(r=>r.data_collection[0]),['authenticationInfo','locationInfo']);
+  assert.match(opt.d.getElementById('message').textContent,/Permission declined/);
+ }
  assert.equal(opt.errors.length,0);opt.w.close();
 }
 async function creditCards(){
@@ -130,7 +142,12 @@ async function test(){
   return Response.json({nextPageCursor:n===4?null:String(n+1),results:[{user_book_id:n,title:'Sample',author:'Test',
    highlights:Array.from({length:5},(_,i)=>({id:n*5+i,text:'Sample '+(n*5+i)}))}]});
  };
- await import('../../dist/Reclaim/worker.js');
+ if(firefox){
+  assert.deepEqual(manifest.background,{scripts:['worker.js'],type:'module'});
+  assert.equal(manifest.options_ui.page,'options.html');
+  assert.deepEqual(manifest.browser_specific_settings.gecko.data_collection_permissions.optional,consent);
+ }else assert.equal(manifest.background.service_worker,'worker.js');
+ await import('../../'+path+'worker.js');
  const firstView=dom(file('options.html'),page);
  assert(firstView.d.querySelector('#easylist').checked,'EasyList must be checked before settings load');
  firstView.w.close();
@@ -145,7 +162,7 @@ async function test(){
  const {config}=await ask('status');
  assert.equal(config.easylist,true);
  await ask('save',{config:{...config,easylist:false}});
- await import('../../dist/Reclaim/worker.js?optout');
+ await import('../../'+path+'worker.js?optout');
  await events.onInstalled.run({reason:'update'});
  await events.onStartup.run();
  await ask('sync');
@@ -162,7 +179,7 @@ async function test(){
  assert((await send({type:'connect',token:'fake-example'},'https://example.org/')).error);
  const first=await ask('connect',{token:'fake-example'});
  assert(first.status.readwise.partial);assert.equal(first.status.readwise.count,20);
- await chrome.alarms.onAlarm.run({name:'continue-import'});
+ await extension.alarms.onAlarm.run({name:'continue-import'});
  const next=await ask('status');assert.equal(next.status.readwise.count,25);
  assert(!JSON.stringify(next).includes('fake-example'));
  const demo=dom(file('preview.html'),origin+'/preview.html');
@@ -176,7 +193,7 @@ async function test(){
  const batch=await ask('feed');
  assert.equal(batch.rows.length,20);assert.equal(batch.deck.total,25);
  assert(await ask('seen',{...batch.deck,index:0}));
- await import('../../dist/Reclaim/worker.js?restart');
+ await import('../../'+path+'worker.js?restart');
  assert.deepEqual((await ask('feed')).deck.seen,[0]);
  assert.equal(await ask('seen',{...batch.deck,index:0}),false);
  for(let i=1;i<20;i++)assert(await ask('seen',{...batch.deck,index:i}));
@@ -201,10 +218,19 @@ async function test(){
  assert.equal((await ask('disconnect')).status.readwise.count,0);
  assert.equal((await ask('feed')).rows.length,5);
  assert(!JSON.stringify(values).includes('fake-example'));
- const providers=await import('../../dist/Reclaim/sources.js');
+ const providers=await import('../../'+path+'sources.js');
  assert.equal(providers.parseWord('<span id="WOTD-rss-title">test</span><div id="WOTD-rss-description"><li>A <b>test</b>.</li></div>').body,'A test.');
  const list=providers.parseList('[Adblock Plus 2.0]\n! Title: EasyList\n'+Array.from({length:60},(_,i)=>'##.ad-'+i).join('\n')+'\nexample.org#@#.ad-3\n##body\n##+js(x)');
  assert.equal(list.count,59);
+ if(firefox){
+  const before=calls;
+  consent=[];
+  await assert.rejects(providers.authorize('fake-example'),/Permission required/);
+  await assert.rejects(providers.cities('Test'),/Permission required/);
+  assert.equal(calls,before);
+  consent=['authenticationInfo','locationInfo'];
+  console.log('PASS Firefox manifest, optional data prompts and revoked consent');
+ }
  await creditCards();
  console.log('PASS packaged preview, placement controls, settings, storage isolation, incremental Readwise, resumable export, shuffle, offline fallback and disconnect');
 }

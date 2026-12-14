@@ -1,19 +1,20 @@
 (async function(){
 'use strict';
+const ext=globalThis.browser??globalThis.chrome;
 if(!document.body||document.contentType!=='text/html')return;
 const call=async(type,values={})=>{
- const result=await chrome.runtime.sendMessage({type,...values});
+ const result=await ext.runtime.sendMessage({type,...values});
  if(!result||result.error)throw Error('Extension unavailable');
  return result.value;
 };
-const feedOrigin=chrome.runtime.getURL('').slice(0,-1);
-const isPreview=location.protocol==='chrome-extension:'&&location.pathname==='/preview.html';
-const state=await chrome.storage.local.get(['reading-cards-v1','reclaim-personal-rules-v1','reclaim-pause-until',
+const feedOrigin=ext.runtime.getURL('').slice(0,-1);
+const isPreview=location.href.split(/[?#]/)[0]===ext.runtime.getURL('preview.html');
+const state=await ext.storage.local.get(['reading-cards-v1','reclaim-personal-rules-v1','reclaim-pause-until',
  'pause:'+location.hostname,location.hostname==='www.nytimes.com'?'reclaim-placement':'reclaim-placement:'+location.hostname]);
 function readPref(id,otherwise){return state[id]??otherwise}
 function writePref(id,value){
  state[id]=value;
- chrome.storage.local.set({[id]:value}).catch(()=>console.warn('Reclaim could not save a preference.'));
+ ext.storage.local.set({[id]:value}).catch(()=>console.warn('Reclaim could not save a preference.'));
 }
 let feed=null,loadingFeed=false,feedMessage='',generation=0,retryAfter=0;
 const labels={highlight:'READWISE',word:'WORD OF THE DAY',history:'ON THIS DAY',wikipedia:'WIKIPEDIA'};
@@ -90,11 +91,11 @@ async function markers(){
  };
  select(paused?sitePage:draft?personal:home);updateMenu();dialog.showModal();restartReading();
 }
-chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
- if(msg.type==='open'&&sender.id===chrome.runtime.id){openMenu();reply(true)}
+ext.runtime.onMessage.addListener((msg,sender,reply)=>{
+ if(msg.type==='open'&&sender.id===ext.runtime.id){openMenu();reply(true)}
 });
 // @include observe
-chrome.storage.onChanged.addListener((changes,area)=>{
+ext.storage.onChanged.addListener((changes,area)=>{
  if(area!=='local')return;
  for(const [id,{newValue}] of Object.entries(changes)){
   if(id==='libraryRevision'){

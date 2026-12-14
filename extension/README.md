@@ -1,8 +1,19 @@
-# Reclaim for Chrome · standalone alpha
+# Reclaim for Chrome and Firefox · standalone alpha
 
-This edition runs in one Chrome profile. It uses the existing Reclaim placement rules and card renderer. It needs no Proxmox container, dashboard login, local DNS entry or Tampermonkey script.
+This edition runs in one browser profile. It uses the existing Reclaim placement rules and card renderer. It needs no Proxmox container, dashboard login, local DNS entry or Tampermonkey script.
 
-## Try it
+## Firefox desktop
+
+Use Firefox 142 or newer. Each profile has its own library. Chrome settings and tokens stay in Chrome.
+
+1. Open `about:debugging#/runtime/this-firefox` and select **Load Temporary Add-on**.
+2. Select `dist/Reclaim-Firefox/manifest.json` from the unpacked build or choose the Firefox ZIP directly.
+3. Open Reclaim’s options and choose **Preview cards** to check the three sample slots. Reload open websites and use Reclaim in the Extensions menu for placement controls.
+4. Readwise and weather are optional. Firefox requests permission to send your token to Readwise or the chosen city and coordinates to Open-Meteo when enabling those features.
+
+Firefox removes temporary add-ons when it restarts. Use a test profile and treat temporary data as disposable. See [Mozilla’s temporary installation guide](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/).
+
+## Chrome
 
 1. Use a separate Chrome profile, or turn off just **Reclaim** in Tampermonkey for this test. Leave your ad blocker enabled.
 2. Unzip the Chrome build into a permanent folder. If building from source, use `dist/Reclaim` directly.
@@ -31,9 +42,12 @@ python3 -m pip install -r extension/requirements.txt
 python3 -m tools.build_extension
 npm install --no-save --no-package-lock jsdom@20.0.3 fake-indexeddb@6.2.4
 node tests/extension/standalone.cjs
+python3 -m tools.build_extension --browser firefox
+node tests/extension/standalone.cjs firefox
+npx --yes --ignore-scripts --package web-ext@10.10.0 web-ext lint -s dist/Reclaim-Firefox --warnings-as-errors
 ```
 
-The build writes an unpacked extension, ZIP and SHA-256 checksum under `dist/`. The test runs the packaged files with simulated Chrome APIs, DOM, storage and Readwise responses. Before promotion, check permission prompts in Chrome, a real Readwise import, offline startup, and placement on Reddit, Yahoo and NYTimes with uBO Lite enabled. This is a developer build with no store distribution or automatic updates.
+The build writes an unpacked extension, ZIP and SHA-256 checksum under `dist/`. The test runs the packaged files with simulated browser APIs, DOM, storage and Readwise responses. Before promotion, check permission prompts in Chrome, a real Readwise import, offline startup, and placement on Reddit, Yahoo and NYTimes with uBO Lite enabled. This is a developer build with no store distribution or automatic updates.
 
 ## Attribution
 

@@ -8,6 +8,15 @@ const wiki = (title,host='wikipedia') => 'https://en.'+host+'.org/wiki/'+encodeU
 const credit = ' contributors · Adapted';
 
 export async function request(url, headers={}, type='json'){
+ // Check consent again for scheduled downloads and after a permission is revoked.
+ if(globalThis.browser?.runtime.getURL('').startsWith('moz-extension:')){
+  const host=new URL(url).hostname;
+  const type=host==='readwise.io'?'authenticationInfo':host.endsWith('.open-meteo.com')?'locationInfo':null;
+  if(type){
+   const granted=await browser.permissions.getAll();
+   if(!granted.data_collection?.includes(type))throw Error('Permission required');
+  }
+ }
  const r=await fetch(url,{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',
    cache:'no-store',headers,signal:AbortSignal.timeout(20000)});
  if(!r.ok)throw Error('HTTP '+r.status);

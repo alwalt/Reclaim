@@ -1,12 +1,16 @@
-# Reclaim for Chrome
+# Reclaim for Chrome and Firefox
 
 [![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?style=flat&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/alwalt)
 
-Reclaim turns ad spaces into reading breaks. See your Readwise highlights, a word of the day, history, Wikipedia articles and local weather while you browse. The standalone Chrome extension works alongside your ad blocker and keeps a library on this device for offline use.
+Reclaim turns ad spaces into reading breaks. See your Readwise highlights, a word of the day, history, Wikipedia articles and local weather while you browse. The standalone browser extension works alongside your ad blocker and keeps a library on this device for offline use.
 
 ![A Readwise highlight from Seneca’s On the Shortness of Life in place of a sponsored post in Reddit’s dark mode feed](docs/screenshots/reddit-readwise.png)
 
-## Install the standalone alpha
+## Try Firefox desktop
+
+A Firefox 142+ test build shares the Chrome library and placement code. Follow the [temporary installation instructions](extension/README.md#firefox-desktop). Each browser keeps its own data.
+
+## Install the Chrome alpha
 
 1. Sign in to GitHub and open the [Chrome builds](https://github.com/alwalt/Reclaim/actions/workflows/standalone.yml?query=branch%3Amain). Choose a successful run on `main` and download **reclaim-chrome-alpha** under **Artifacts**. You can also [build from source](extension/README.md#build-and-test).
 2. Extract the download, then unzip the enclosed `Reclaim-Chrome-*.zip` into a permanent folder.

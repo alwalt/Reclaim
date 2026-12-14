@@ -1,5 +1,6 @@
 """Assemble the independent MV3 distribution from reviewed local sources."""
 from pathlib import Path
+import argparse
 import hashlib
 import json
 import re
@@ -10,7 +11,6 @@ import configure
 
 root = configure.ROOT
 src = root/"extension"
-out = root/"dist"/"Reclaim"
 manifest = json.loads((src/"manifest.json").read_text())
 version = manifest["version"]
 
@@ -34,7 +34,7 @@ def client():
     return text
 
 
-def icon(size):
+def icon(size, out):
     # An open book, drawn at 4x the largest icon size.
     im=Image.new("RGBA",(512,512))
     pen=ImageDraw.Draw(im)
@@ -46,10 +46,25 @@ def icon(size):
     im.resize((size,size),Image.Resampling.LANCZOS).save(out/f"icon{size}.png")
 
 
-def build():
+def build(browser="chrome"):
+    firefox = browser == "firefox"
+    out = root/"dist"/("Reclaim-Firefox" if firefox else "Reclaim")
+    target = manifest.copy()
+    if firefox:
+        target.pop("minimum_chrome_version")
+        target["background"] = {"scripts": ["worker.js"], "type": "module"}
+        target["options_ui"] = {"page": target.pop("options_page"), "open_in_tab": True}
+        target["browser_specific_settings"] = {"gecko": {
+            "id": "reclaim@alwalt.github.io",
+            "strict_min_version": "142.0",
+            "data_collection_permissions": {
+                "required": ["none"], "optional": ["authenticationInfo", "locationInfo"]
+            }
+        }}
     notices = ("LICENSE", "THIRD_PARTY_NOTICES.md")
     out.mkdir(parents=True,exist_ok=True)
-    for name in ["manifest.json","worker.js","sources.js","options.html","options.js","options.css"]:
+    (out/"manifest.json").write_text(json.dumps(target, indent=2)+"\n")
+    for name in ["worker.js","sources.js","options.html","options.js","options.css"]:
         shutil.copyfile(src/name,out/name)
     for notice in notices:
         shutil.copyfile(root/notice, out/notice)
@@ -59,8 +74,8 @@ def build():
         '<footer>Use Ctrl + Shift + Y for display preferences. <a href="options.html">Open library</a></footer>'
         '</article></main><script src="content.js"></script></body></html>')
     for size in manifest["icons"]:
-        icon(int(size))
-    archive=out.parent/f"Reclaim-Chrome-{version}.zip"
+        icon(int(size), out)
+    archive=out.parent/f"Reclaim-{browser.title()}-{version}.zip"
     expected={"manifest.json","worker.js","sources.js","content.js","options.html","options.js","options.css",
               "preview.html",*notices,*manifest["icons"].values()}
     if {p.name for p in out.iterdir()}-expected-{".DS_Store","_metadata"}:
@@ -77,4 +92,6 @@ def build():
 
 
 if __name__=="__main__":
-    build()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--browser", choices=["chrome", "firefox"], default="chrome")
+    build(parser.parse_args().browser)

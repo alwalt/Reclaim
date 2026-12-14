@@ -1,4 +1,5 @@
 import {day,historyCards,wikiCards,vocabulary,easylist,forecast,authorize,exportPage,mergeBooks,shuffle,cities} from './sources.js';
+const ext=globalThis.browser??globalThis.chrome;
 
 const hour=3600000, providers={history:historyCards,wikipedia:wikiCards,word:vocabulary,easylist};
 const kinds=['readwise',...Object.keys(providers),'weather'];
@@ -19,7 +20,7 @@ async function db(key,value){
  });
 }
 async function settings(){return {...defaults,...await db('settings')}}
-const notify=()=>chrome.storage.local.set({libraryRevision:crypto.randomUUID()});
+const notify=()=>ext.storage.local.set({libraryRevision:crypto.randomUUID()});
 const stamp=()=>new Date(Date.now()-300000).toISOString();
 const statusKey=k=>'status:'+k;
 let tail=Promise.resolve();
@@ -64,7 +65,7 @@ async function importHighlights(){
   await storeLibrary(state);
   if(!state.cursor)return true;
  }
- await chrome.alarms.create('continue-import',{when:Date.now()+60000});
+ await ext.alarms.create('continue-import',{when:Date.now()+60000});
  return false;
 }
 async function refresh(k,config,manual){
@@ -156,8 +157,8 @@ async function handle(m,sender){
  if(m.type==='feed')return feed();
  if(m.type==='seen')return record(m);
  if(m.type==='markers')return (await settings()).easylist?await db('easylist'):null;
- if(m.type==='options'){await chrome.runtime.openOptionsPage();return true}
- if(sender.url!==chrome.runtime.getURL('options.html'))throw Error('Options only');
+ if(m.type==='options'){await ext.runtime.openOptionsPage();return true}
+ if(sender.url!==ext.runtime.getURL('options.html'))throw Error('Options only');
  if(m.type==='status')return summary();
  if(m.type==='cities')return cities(m.name);
  if(m.type==='sync')await sync(true);
@@ -189,8 +190,8 @@ async function handle(m,sender){
  }else throw Error('Unknown action');
  return summary();
 }
-chrome.runtime.onMessage.addListener((m,sender,reply)=>{
- if(sender.id!==chrome.runtime.id)return;
+ext.runtime.onMessage.addListener((m,sender,reply)=>{
+ if(sender.id!==ext.runtime.id)return;
  // A slow provider must not block a tab opening from the local cache.
  const result=['feed','markers'].includes(m.type)?handle(m,sender):serial(()=>handle(m,sender));
  result.then(value=>reply({value}),e=>reply({error:
@@ -198,16 +199,16 @@ chrome.runtime.onMessage.addListener((m,sender,reply)=>{
  return true;
 });
 async function schedule(){
- if(!await chrome.alarms.get('refresh'))await chrome.alarms.create('refresh',{periodInMinutes:5});
+ if(!await ext.alarms.get('refresh'))await ext.alarms.create('refresh',{periodInMinutes:5});
  await serial(()=>sync());
 }
-chrome.runtime.onStartup.addListener(schedule);
-chrome.runtime.onInstalled.addListener(event=>{
- if(event.reason==='install')chrome.runtime.openOptionsPage();
+ext.runtime.onStartup.addListener(schedule);
+ext.runtime.onInstalled.addListener(event=>{
+ if(event.reason==='install')ext.runtime.openOptionsPage();
  return schedule();
 });
-chrome.alarms.onAlarm.addListener(alarm=>serial(()=>sync(false,alarm.name==='continue-import'?'readwise':null)));
-chrome.action.onClicked.addListener(async tab=>{
- try{await chrome.tabs.sendMessage(tab.id,{type:'open'},{frameId:0})}
- catch{await chrome.runtime.openOptionsPage()}
+ext.alarms.onAlarm.addListener(alarm=>serial(()=>sync(false,alarm.name==='continue-import'?'readwise':null)));
+ext.action.onClicked.addListener(async tab=>{
+ try{await ext.tabs.sendMessage(tab.id,{type:'open'},{frameId:0})}
+ catch{await ext.runtime.openOptionsPage()}
 });
