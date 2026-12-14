@@ -55,5 +55,5 @@ jobs:
           fi
           for tag in "${tags[@]}"; do
             docker tag reclaim:local "$repo:$tag"
-            docker push "$repo:$tag"
+            docker push --platform linux/amd64 "$repo:$tag"
           done
