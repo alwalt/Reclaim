@@ -5,7 +5,7 @@ export const day = (d = new Date()) => [d.getFullYear(),d.getMonth()+1,d.getDate
 const dateName = d => d.toLocaleDateString('en-US',{month:'long',day:'numeric'});
 const clean = value => String(value ?? '').replace(/\s+/g,' ').trim();
 const wiki = (title,host='wikipedia') => 'https://en.'+host+'.org/wiki/'+encodeURIComponent(title.replaceAll(' ','_'));
-const credit = ' contributors · CC BY-SA 4.0';
+const credit = ' contributors · Adapted';
 
 export async function request(url, headers={}, type='json'){
  const r=await fetch(url,{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',

@@ -2,6 +2,7 @@
 
 ## Standalone Chrome alpha 1
 
+- Include third-party notices in the Chrome ZIP and show data credits in the library and on cards.
 - Run Reclaim locally in Chrome with offline cards and optional Readwise, weather, Wikipedia, history, vocabulary and EasyList refreshes.
 - Manage sources in the extension library. Each Chrome profile has independent settings and shuffle progress.
 - Find the self-hosted edition on the [legacy branch](https://github.com/alwalt/Reclaim/tree/legacy).

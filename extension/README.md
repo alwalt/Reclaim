@@ -34,3 +34,7 @@ node tests/extension/standalone.cjs
 ```
 
 The build writes an unpacked extension, ZIP and SHA-256 checksum under `dist/`. The test runs the packaged files with simulated Chrome APIs, DOM, storage and Readwise responses. Before promotion, check permission prompts in Chrome, a real Readwise import, offline startup, and placement on Reddit, Yahoo and NYTimes with uBO Lite enabled. This is a developer build with no store distribution or automatic updates.
+
+## Attribution
+
+See [third-party notices](../THIRD_PARTY_NOTICES.md) for the optional data sources, how Reclaim adapts them and their licenses. The ZIP includes a copy alongside the MIT license.

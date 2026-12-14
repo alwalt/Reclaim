@@ -56,11 +56,53 @@ async function client(){
  opt.w.eval(file('options.js'));
  await wait(()=>!opt.d.querySelector('#save').disabled);
  assert(!opt.d.querySelector('#starter').hidden);
+ const placement=opt.d.querySelector('#easylist').closest('section');
+ assert.match(placement.textContent,/The EasyList authors/);
+ for(const href of ['https://easylist.to/','https://easylist.to/easylist/easylist.txt','https://creativecommons.org/licenses/by-sa/3.0/']){
+  assert(placement.querySelector('a[href="'+href+'"]'));
+ }
+ assert(opt.d.querySelector('a[href="https://www.geonames.org/"]'));
+ assert.equal(file('THIRD_PARTY_NOTICES.md'),fs.readFileSync('THIRD_PARTY_NOTICES.md','utf8'));
  assert(opt.d.querySelector('#connected').hidden);
  opt.d.querySelector('#mix').value='weighted';opt.d.querySelector('#save').click();
  await wait(()=>!opt.d.querySelector('#save').disabled);
  assert.equal((await ask('status')).config.mix,'weighted');
  assert.equal(opt.errors.length,0);opt.w.close();
+}
+async function creditCards(){
+ // Render each provider alone so a randomized mix cannot skip attribution checks.
+ const original=global.fetch;
+ try{
+  global.fetch=async url=>{
+   const u=new URL(url);
+   if(u.pathname.includes('onthisday'))return Response.json({events:[{year:1920,text:'Event'}]});
+   if(u.hostname==='en.wikipedia.org')return Response.json({query:{pages:[{title:'Article',extract:'A sufficiently long extract from a sample encyclopedia article.'}]}});
+   if(u.hostname==='en.wiktionary.org')return Response.json({parse:{text:'<span id="WOTD-rss-title">sample</span><div id="WOTD-rss-description">Example</div>'}});
+   if(u.hostname==='air-quality-api.open-meteo.com')return Response.json({current:{us_aqi:0}});
+   if(u.hostname==='api.open-meteo.com')return Response.json({timezone:'UTC',current:{time:1,temperature_2m:10},hourly:{time:[1]},daily:{time:[1]}});
+   throw Error('Unexpected provider');
+  };
+  for(const kind of ['history','wikipedia','word','weather']){
+   await ask('save',{config:{[kind]:true,weights:{},location:{name:'Test',lat:1,lon:1,unit:'C'}}});
+   const env=dom(file('preview.html'),origin+'/preview.html');
+   try{
+    await env.w.eval(file('content.js'));
+    await wait(()=>env.roots.some(root=>root.querySelector('footer a')));
+    const links=env.roots.flatMap(root=>Array.from(root.querySelectorAll('footer a')));
+    const has=url=>links.some(a=>a.href.startsWith(url));
+    if(kind==='weather'){
+     assert(has('https://open-meteo.com/'));
+     assert(links.some(a=>a.textContent==='CAMS ENSEMBLE'));
+     assert(has('https://creativecommons.org/licenses/by/4.0/'));
+    }else{
+     assert(has('https://en.'+(kind==='word'?'wiktionary':'wikipedia')+'.org/wiki/'));
+     assert(has('https://creativecommons.org/licenses/by-sa/4.0/'));
+     assert(env.roots.some(r=>r.textContent.includes('contributors · Adapted')));
+    }
+   }finally{env.w.close()}
+  }
+ }finally{global.fetch=original}
+ console.log('PASS rendered provider credits, source and license links');
 }
 async function test(){
  let calls=0,offline=false,incremental=false;
@@ -131,6 +173,7 @@ async function test(){
  assert.equal(providers.parseWord('<span id="WOTD-rss-title">test</span><div id="WOTD-rss-description"><li>A <b>test</b>.</li></div>').body,'A test.');
  const list=providers.parseList('[Adblock Plus 2.0]\n! Title: EasyList\n'+Array.from({length:60},(_,i)=>'##.ad-'+i).join('\n')+'\nexample.org#@#.ad-3\n##body\n##+js(x)');
  assert.equal(list.count,59);
+ await creditCards();
  console.log('PASS packaged preview, placement controls, settings, storage isolation, incremental Readwise, resumable export, shuffle, offline fallback and disconnect');
 }
 test().catch(e=>{console.error(e);process.exit(1)});

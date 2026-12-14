@@ -361,8 +361,15 @@ function weatherView(target,data,layout='editorial',advance=null,theme='auto'){
  const tabs=['Hourly','7 days','Details'];
  const stamp=el('footer',section);
  const age=el('span',stamp);
- const credit=el('a',stamp,'Open-Meteo \u00b7 CAMS');
- credit.href='https://open-meteo.com/en/docs/air-quality-api';credit.target='_blank';credit.rel='noopener noreferrer';
+ const credits=el('span',stamp);
+ function credit(label,url){
+  if(credits.childElementCount)credits.append(' · ');
+  const link=el('a',credits,label);
+  link.href=url;link.target='_blank';link.rel='noopener noreferrer';
+ }
+ credit('Open-Meteo','https://open-meteo.com/');
+ if(data.air?.us_aqi!=null)credit('CAMS ENSEMBLE','https://open-meteo.com/en/docs/air-quality-api');
+ credit('CC BY 4.0','https://creativecommons.org/licenses/by/4.0/');
  function show(tab){
   panel.replaceChildren();
   [...nav.children].forEach((btn,i)=>btn.setAttribute('aria-pressed',String(i===tab)));
@@ -498,7 +505,7 @@ function attach(slot,host,getCards=()=>cards){
  p{margin:8px 0;font:clamp(17px,3.3cqi,23px)/1.35 Georgia,serif;overflow-wrap:anywhere}
  h2{margin:7px 0 0;font:700 clamp(24px,6cqi - 2px,36px)/1.12 Georgia,serif;overflow-wrap:anywhere}
  h2:not([hidden])+p{margin:5px 0 10px;font-size:clamp(16px,2.7cqi,19px);line-height:1.4}
- footer{font-weight:400;letter-spacing:.3px}button,a{font:inherit;color:inherit;cursor:pointer}button{background:transparent;border:0;padding:4px}
+ footer{font-weight:400;letter-spacing:.3px;flex-wrap:wrap;gap:4px 10px}button,a{font:inherit;color:inherit;cursor:pointer}button{background:transparent;border:0;padding:4px}
  @container (max-width:360px){article{padding:12px}p{font-size:17px}}
  :host([data-reclaim-sponsored]) article{min-height:180px;display:flex;flex-direction:column;justify-content:space-between;border-radius:14px}
  :host([data-reclaim-sponsored]) article[hidden]{display:none}
@@ -550,7 +557,7 @@ function attach(slot,host,getCards=()=>cards){
   by.textContent=card.by;
   if(typeof card.url==='string'&&/^https:\/\/en\.(wikipedia|wiktionary)\.org\/wiki\//.test(card.url)){
    const link=node('a',by,'Source');link.href=card.url;link.target='_blank';link.rel='noopener noreferrer';
-   const license=node('a',by,'CC BY-SA');license.href='https://creativecommons.org/licenses/by-sa/4.0/';license.target='_blank';license.rel='noopener noreferrer';
+   const license=node('a',by,'CC BY-SA 4.0');license.href='https://creativecommons.org/licenses/by-sa/4.0/';license.target='_blank';license.rel='noopener noreferrer';
   }
  }
  }

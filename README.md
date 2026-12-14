@@ -23,3 +23,9 @@ Pin Reclaim and click its icon to inspect a placement, change how cards look, pa
 ## Self-hosted edition
 
 The [legacy branch](https://github.com/alwalt/Reclaim/tree/legacy) preserves the v0.20.3 server, Tampermonkey script, Docker and Proxmox instructions. The standalone build still shares rendering and placement code with that edition. Running the extension requires no server.
+
+## Data sources and licenses
+
+Reclaim optionally adapts [EasyList](https://easylist.to/easylist/easylist.txt) by [The EasyList authors](https://easylist.to/). It extracts ad-related class and ID selectors, skips exceptions, removes duplicates and groups markers by domain locally. The adapted markers remain under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+
+[Third-party notices](THIRD_PARTY_NOTICES.md) cover EasyList, Wikipedia, Wiktionary, Open-Meteo, CAMS, GeoNames and Readwise. The free weather API and personal Readwise integration are for non-commercial use.

@@ -47,10 +47,12 @@ def icon(size):
 
 
 def build():
+    notices = ("LICENSE", "THIRD_PARTY_NOTICES.md")
     out.mkdir(parents=True,exist_ok=True)
     for name in ["manifest.json","worker.js","sources.js","options.html","options.js","options.css"]:
         shutil.copyfile(src/name,out/name)
-    shutil.copyfile(root/"LICENSE",out/"LICENSE")
+    for notice in notices:
+        shutil.copyfile(root/notice, out/notice)
     (out/"content.js").write_text(client())
     sample=(root/"server/preview.html").read_text().split("<footer>")[0]
     (out/"preview.html").write_text(sample.replace("Missing cards? Check that Reclaim is enabled and uses this feed address.","Opening your library…")+
@@ -60,12 +62,16 @@ def build():
         icon(int(size))
     archive=out.parent/f"Reclaim-Chrome-{version}.zip"
     expected={"manifest.json","worker.js","sources.js","content.js","options.html","options.js","options.css",
-              "preview.html","LICENSE",*manifest["icons"].values()}
+              "preview.html",*notices,*manifest["icons"].values()}
     if {p.name for p in out.iterdir()}-expected-{".DS_Store","_metadata"}:
         raise ValueError("Unexpected file in extension output directory")
     with zipfile.ZipFile(archive,"w") as z:
         for name in sorted(expected):
             z.writestr(zipfile.ZipInfo(name),(out/name).read_bytes(),compress_type=zipfile.ZIP_DEFLATED)
+    with zipfile.ZipFile(archive) as packaged:
+        for notice in notices:
+            if packaged.read(notice) != (root/notice).read_bytes():
+                raise ValueError(f"Packaged notice differs from {notice}")
     archive.with_suffix(".sha256").write_text(hashlib.sha256(archive.read_bytes()).hexdigest()+"  "+archive.name+"\n")
     print(out,archive,sep="\n")
 
