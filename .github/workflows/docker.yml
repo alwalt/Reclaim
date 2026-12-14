@@ -1,0 +1,59 @@
+name: Reclaim Docker
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+permissions:
+  contents: read
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      packages: write
+    env:
+      RECLAIM_LAN: 127.0.0.1/32
+      COMPOSE_PROJECT_NAME: reclaim-ci
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and check setup in a disposable project
+        run: |
+          docker compose config --quiet
+          docker compose up -d --build --wait --wait-timeout 100
+          docker compose exec -T display sh -ec 'test ! -r /etc/reclaim/server.key && test ! -r /var/lib/reclaim/library.sqlite3 && test ! -w /var/cache/reclaim-display'
+          docker compose exec -T jobs test ! -r /etc/reclaim/admin.key
+          docker compose exec -T dashboard python3 - setup < tests/docker_smoke.py
+          docker compose exec -T dashboard sha256sum /etc/reclaim/server.crt /etc/reclaim/admin.key /etc/reclaim/reader.key > "$RUNNER_TEMP/checks"
+      - name: Recreate containers and verify the saved library and credentials
+        run: |
+          docker compose down
+          docker compose up -d --no-build --wait --wait-timeout 100
+          docker compose exec -T dashboard sha256sum -c - < "$RUNNER_TEMP/checks"
+          docker compose exec -T dashboard python3 - verify < tests/docker_smoke.py
+      - if: failure()
+        run: docker compose logs --tail 40
+      - if: always()
+        run: docker compose down --volumes
+      - name: Publish the tested image
+        if: github.event_name == 'push' && github.repository == 'alwalt/Reclaim'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          repo=ghcr.io/alwalt/reclaim
+          tags=("sha-$GITHUB_SHA")
+          if [[ "$GITHUB_REF_TYPE" == branch ]]; then
+            tags+=(edge)
+          elif [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            tags+=("${GITHUB_REF_NAME#v}" latest)
+          fi
+          for tag in "${tags[@]}"; do
+            docker tag reclaim:local "$repo:$tag"
+            docker push "$repo:$tag"
+          done

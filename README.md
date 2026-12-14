@@ -2,7 +2,7 @@
 
 Reclaim turns empty ad slots into reading breaks. A Tampermonkey userscript places book highlights, vocabulary, history, Wikipedia excerpts, and weather cards alongside the article you’re reading.
 
-**[Try the offline demo](demo/index.html)** · [Integrations](#integrations) · [Browser controls](#browser-controls) · [Proxmox LXC](#proxmox-lxc) · [Self-hosting](#self-hosting) · [Development](#development)
+**[Try the offline demo](demo/index.html)** · [Integrations](#integrations) · [Browser controls](#browser-controls) · [Docker Compose](#docker-compose) · [Proxmox LXC](#proxmox-lxc) · [Self-hosting](#self-hosting) · [Development](#development)
 
 ## Try it in a minute
 
@@ -131,6 +131,17 @@ Choose **Report website** to review a local preview. **Open GitHub draft** sends
 
 ## Self-hosting
 
+### Docker Compose
+
+On a Linux Docker host with a stable LAN address, use the project root containing `compose.yaml`. Reserve ports 8443 and 8080 and restrict them to your trusted LAN. Devices on the allowed subnet can claim the first admin account and read shared cards.
+
+```sh
+docker compose up -d --build --wait
+docker compose logs dashboard
+```
+
+Verify the printed certificate fingerprint, open the HTTPS dashboard and create your account promptly. The three services use persistent named volumes. See [Docker setup, backups and upgrades](docker/README.md) for alternate networks, local-only testing and prebuilt images.
+
 ### Proxmox LXC
 
 Run Reclaim’s [standalone installer](proxmox/README.md) as root in your **Proxmox node shell** on an amd64 host with DHCP and a trusted private LAN. Review the [script](proxmox/reclaim-lxc.sh) before running it.
@@ -258,6 +269,7 @@ Start with `install.sh` for a server install or [the offline demo](demo/index.ht
 | Directory | Contents |
 | --- | --- |
 | [browser](browser/) | Tampermonkey template. Install the generated copy from your dashboard. |
+| [docker](docker/) | Compose service startup, network selection, volume backups and updates. |
 | [proxmox](proxmox/) | Standalone LXC creation and release updates from a Proxmox node. |
 | [rules](rules/) | Generic selectors, site rules and exceptions for ReclaimList. |
 | [demo](demo/) | Standalone sample page with fictional data. |

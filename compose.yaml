@@ -1,0 +1,66 @@
+name: reclaim
+x-common: &common
+  image: ${RECLAIM_IMAGE:-reclaim:local}
+  pull_policy: never
+  restart: unless-stopped
+  init: true
+  read_only: true
+  tmpfs:
+    - /tmp:rw,nosuid,nodev,noexec,mode=1777
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+
+services:
+  dashboard:
+    <<: *common
+    build: .
+    network_mode: host
+    command: ["dashboard"]
+    environment:
+      RECLAIM_LAN: ${RECLAIM_LAN:-auto}
+    volumes:
+      - library:/var/lib/reclaim
+      - credentials:/etc/reclaim
+      - network:/var/lib/reclaim-network
+      - cards:/var/cache/reclaim-display:ro
+    healthcheck:
+      test: ["CMD", "python3", "/app/entrypoint.py", "check", "dashboard"]
+      interval: 10s
+      start_period: 15s
+      timeout: 5s
+      retries: 4
+  jobs:
+    <<: *common
+    command: ["jobs"]
+    depends_on:
+      dashboard:
+        condition: service_healthy
+    volumes:
+      - library:/var/lib/reclaim
+      - network:/var/lib/reclaim-network:ro
+      - cards:/var/cache/reclaim-display
+      - forecast:/var/cache/reclaim-weather
+  display:
+    <<: *common
+    network_mode: host
+    command: ["display"]
+    user: "10002:10002"
+    depends_on:
+      dashboard:
+        condition: service_healthy
+    volumes:
+      - network:/var/lib/reclaim-network:ro
+      - cards:/var/cache/reclaim-display:ro
+      - forecast:/var/cache/reclaim-weather:ro
+    healthcheck:
+      test: ["CMD", "python3", "/app/entrypoint.py", "check", "display"]
+      interval: 10s
+      timeout: 5s
+      retries: 4
+
+volumes:
+  library:
+  credentials:
+  network:
+  cards:
+  forecast:
