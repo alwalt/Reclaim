@@ -53,7 +53,7 @@ Restore mode also supports a single image or frame in the Yahoo homepage feed pl
 
 ## Optional EasyList markers
 
-The EasyList importer accepts ad-related classes, IDs, selected attributes, descendant and child selectors, and one terminal `:has()`. It supports comma-separated domains, exclusions and domain-scoped cosmetic exceptions. The browser revalidates selectors and activates up to 128 candidates per page. Network rules, scriptlets and style actions are ignored.
+The EasyList importer accepts classes and IDs without requiring ad keywords. It also supports selected attributes, descendant and child selectors, limited `:not()`, `:is()` and positional tests, and one terminal `:has()`. Targets must identify a container by class, ID or attribute. Reclaim considers only div, section, aside and ins elements for imported placements. It supports comma-separated domains, exclusions and domain-scoped cosmetic exceptions. The browser revalidates selectors and activates up to 128 candidates per page. Network rules, scriptlets and style actions are ignored.
 
 Imported rules normally require an empty slot. On X and Twitter, Restore mode also checks for a tracking container within a feed cell, a recognized structure or impression pixel, one tweet and an Ad or Promoted label outside the tweet text. Fill mode skips these posts. These rules apply only to EasyList. Personal and bundled rules retain the syntax above.
 

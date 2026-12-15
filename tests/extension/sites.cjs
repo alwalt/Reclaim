@@ -236,14 +236,15 @@ async function redditFeed(){
  await redditFeed();
  await advancedMarkers();
  const communityURL='https://news.sample.org/story';
- const community=setup('<main><div class="ad-rail"></div><div class="ad-promo"><img></div><div class="ad-denied"></div><div class="ad-ignored"></div><div class="not-an-advert"></div></main>',communityURL);
+ const community=setup('<main><div class="ad-rail"></div><div class="ad-promo"><img></div><div class="ad-denied"></div><div class="ad-ignored"></div><div class="xyz123"></div></main>',communityURL);
  const cacheKey='reclaim-easylist-v1';
  settings[cacheKey]={
-  list:{version:'1234567890abcdef',groups:{'':['.ad-rail','.ad-promo','.ad-denied','.not-an-advert','.ad-x,body'],
+  list:{version:'1234567890abcdef',groups:{'':['.ad-rail','.ad-promo','.ad-denied','.xyz123','.ad-x,body'],
    'sample.org':['#ad-late'],'other.org':['.ad-ignored']}}};
  settings['reclaim-personal-rules-v1']='sample.org#@#.ad-denied';
  await run(community.w,source);
- assert.equal(community.d.querySelectorAll('[data-fit]').length,1);
+ assert.equal(community.d.querySelectorAll('[data-fit]').length,2);
+ assert(community.d.querySelector('.xyz123 [data-fit]'));
  assert(community.d.querySelector('.ad-rail [data-fit]'));
  assert(!JSON.stringify(community.requests).includes('sample.org'));
  community.d.querySelector('main').insertAdjacentHTML('beforeend','<div id="ad-late"></div>');
@@ -469,9 +470,11 @@ async function advancedMarkers(){
   ...Array.from({length:60},(_,i)=>'##.ad-'+i),
   'twitter.com,x.com##'+structural,'twitter.com,x.com##'+pixel,
   'x.com,~help.x.com##.news > div[data-ad-slot]',
-  '##div.ad-frame:has(> div[data-ad-id])','##.ad-x,body','##div.ad:has(:has(.ad))',
+  '##div.ad-frame:has(> div[data-ad-id])',
+  '##.abc123:not(.skip, .article)','##.rail > div[data-unit="side box"]','##.m42:has(> span.placeholder)',
+  '##.bad:has(.one:has(.two))','##.bad:not(.a, body) + main','##div:empty','##div[class]','##.ad-x,body','##div.ad:has(:has(.ad))',
   '##.ad:style(display:none)','##+js(ad)','||example.org^','##[href*="ad"]'].join('\n'));
- assert.equal(list.count,64);
+ assert.equal(list.count,67);
  assert.deepEqual(siteMarkers(list,'help.x.com').groups['x.com'],[structural,pixel]);
  assert.deepEqual(siteMarkers(list,'twitter.com').groups['twitter.com'],[structural,pixel]);
  const cache='reclaim-easylist-v1',mode='reclaim-placement:x.com';
@@ -480,7 +483,9 @@ async function advancedMarkers(){
  const tick=()=>new Promise(resolve=>setTimeout(resolve,400));
  const tweet='<article data-testid="tweet"><span>Ad</span><div data-testid="tweetText">Message</div></article>';
  const cell=(id,body,attr='')=>'<div data-testid="cellInnerDiv"><div><div class="wrap"><div data-testid="placementTracking" id="'+id+'" '+attr+'>'+body+'</div></div></div></div>';
- const markup=cell('paid',tweet,'class="post"')+
+ const markup='<div class="abc123"></div><div class="abc123 skip"></div><div class="abc123" tabindex="0"></div><div class="abc123">News</div>'+
+  '<div class="rail"><div data-unit="side box"></div></div><div class="m42"><span class="placeholder"></span></div>'+
+  cell('paid',tweet,'class="post"')+
   cell('hidden',tweet+'<div data-testid="ad-impression-pixel"></div>','style="display:none"')+
   cell('ordinary',tweet.replace('<span>','<span data-testid="tweetText">'),'class="post"')+
   cell('unmatched',tweet)+'<div class="news"><div id="later"></div></div><div class="ad-frame"></div>';
@@ -488,6 +493,10 @@ async function advancedMarkers(){
  const count=()=>d.querySelectorAll('[data-reclaim-sponsored]').length;
  await run(w,source);
  assert.equal(count(),2);
+ assert.equal(d.querySelectorAll('.abc123 [data-fit]').length,1);
+ assert(d.querySelector('.abc123:first-child [data-fit]'));
+ assert(d.querySelector('.rail [data-fit]'));
+ assert(d.querySelector('.m42 [data-fit]'));
  assert.equal(d.querySelector('#paid').style.display,'none');
  assert.equal(d.querySelector('#ordinary').style.display,'');
  assert.equal(d.querySelector('#unmatched').style.display,'');

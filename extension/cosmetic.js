@@ -1,38 +1,62 @@
-// Shared by the importer and the content script. Accept only a bounded subset
-// of cosmetic CSS. No escapes, URLs, arbitrary pseudos, scriptlets or actions.
-export function cosmeticTarget(rule){
- if(typeof rule!=='string'||rule.length>256)return;
- const simple=/^[.#][a-zA-Z_][\w-]{0,79}$/;
- const hint=/(?:^|[^a-z0-9])(?:ads?|adunit|adslot|advert(?:isement|ising)|adsbygoogle|sponsored|dfp|gpt)(?:[^a-z0-9]|$)/i;
- if(simple.test(rule))return hint.test(rule.slice(1))?rule:null;
- const parts=rule.split(':has(');
- if(parts.length>2||!hint.test(rule)&&!rule.includes('[data-testid="placementTracking"]'))return;
- // Match up to five descendant/child compounds and one terminal :has().
- function chain(text){
-  const compounds=text.split(/ *> *| +/);
-  if(compounds.length>5)return;
-  let anchor;
-  for(const compound of compounds){
-   if(!compound)return;
-   const tag=/^(div|aside|section|ins|span|li|ul|article|main|header|footer)(?=$|[.#\[])/.exec(compound);
-   let rest=compound.slice(tag?.[0].length||0);
-   anchor=null;
-   for(let i=0;rest&&i<5;i++){
-    const part=/^(?:[.#][a-zA-Z_][\w-]{0,79}|\[(id|class|data-[a-z0-9_-]{1,64}|aria-label|role)(?:[*^$~]?="[\w .:-]{1,96}")?\])/.exec(rest);
-    if(!part)return;
-    if(!part[1])anchor=part[0];
-    else if(!anchor||anchor==='[class]'||anchor==='[id]')anchor='['+part[1]+']';
-    rest=rest.slice(part[0].length);
+// Shared by the importer and content script. Parse inert selectors only.
+// Index the rightmost container, never a class inside :not() or :has().
+export function cosmeticTarget(rule,details=false){
+ if(typeof rule!=='string'||!rule.length||rule.length>512)return;
+ if(/^[.#][a-zA-Z_][\w-]{0,127}$/.test(rule))return details?{key:rule,target:rule,attrs:[]}:rule;
+ const attrs=new Set();
+ let has=false;
+ function chain(text,depth=0){
+  let target,key,needle;
+  for(let i=0;i<8;i++){
+   const start=text;
+   const tag=/^[a-zA-Z][\w-]*/.exec(text)?.[0]||'';
+   text=text.slice(tag.length);
+   key=null;needle=null;
+   for(let j=0;j<10&&text;j++){
+    const token=/^[.#][a-zA-Z_][\w-]{0,127}/.exec(text);
+    if(token){
+     key=token[0];needle=null;text=text.slice(key.length);continue;
+    }
+    const attr=/^\[([a-zA-Z_][\w-]{0,79})(?:[*^$~|]?=(?:"([^"\\\r\n]+)"|'([^'\\\r\n]+)'|([\w-]+))(?: [is])?)?\]/.exec(text);
+    if(attr){
+     const name=attr[1].toLowerCase();
+     if(/^on|^data-reclaim/.test(name))return;
+     attrs.add(name);
+     if(!key||key==='[class]'||key==='[id]'){
+      key='['+name+']';
+      needle=/ i\]$/.test(attr[0])?null:attr[2]||attr[3]||attr[4];
+     }
+     text=text.slice(attr[0].length);continue;
+    }
+    const position=/^:(?:(?:first|last|only)-(?:child|of-type)|nth-(?:last-)?(?:child|of-type)\((?:odd|even|\d{1,5})\))/.exec(text);
+    if(position){text=text.slice(position[0].length);continue}
+    if(!depth){
+     const test=/^:(not|is)\(([^()]+)\)/.exec(text);
+     if(test){
+      const options=test[2].split(',');
+      if(options.length>8||!options.every(s=>chain(s.trim(),1)))return;
+      text=text.slice(test[0].length);continue;
+     }
+     if(text.startsWith(':has(')&&text.endsWith(')')){
+      if(!chain(text.slice(5,-1).trim().replace(/^> */,''),1))return;
+      has=true;
+      break;
+     }
+    }
+    break;
    }
-   if(rest)return;
+   if(start===text)return;
+   target=start.slice(0,start.length-text.length);
+   if(!text||has){
+    if(depth)return true;
+    if(tag&&!/^(div|section|aside|ins)$/i.test(tag))return;
+    if(!key||['[href]','[src]','[action]'].includes(key)||(!needle&&(key==='[class]'||key==='[id]')))return;
+    return details?{key,target,needle,has,attrs:[...attrs]}:key;
+   }
+   const join=/^(?: *> *| +)/.exec(text);
+   if(!join)return;
+   text=text.slice(join[0].length);
   }
-  return anchor;
  }
- if(parts.length===2&&(!parts[1].endsWith(')')||!chain(parts[1].slice(0,-1).replace(/^> */,''))))return;
- const key=chain(parts[0]);
- // Don't index every element with an id or class for broad presence tests.
- if(key==='[class]'||key==='[id]'){
-  if(!/\[(?:class|id)[*^$~]?="[^"]+"\]$/.test(parts[0]))return;
- }
- return key;
+ return chain(rule);
 }

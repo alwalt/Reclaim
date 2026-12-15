@@ -112,7 +112,7 @@ function parsePersonal(text){
 function savedRules(){return readPref(personalKey,'')}
 let active,exceptions,adjacent,mounts,selector,observedAttributes,scopes;
 let community=new Map(),communityVersion='none',baseSelector,discovered=new Set();
-const communityAttributes=new Set();
+const communityAttributes=new Set(),relatedTargets=new Set();
 function loadCommunity(list){
  community.clear();communityAttributes.clear();communityVersion='none';
  if(!list?.groups||!/^[a-f0-9]{16}$/.test(list.version))return;
@@ -121,17 +121,15 @@ function loadCommunity(list){
  for(let domain=site;;domain=domain.includes('.')?domain.slice(domain.indexOf('.')+1):''){
   const rules=list.groups[domain];
   if(Array.isArray(rules))for(const rule of rules.slice(0,30000)){
-   const key=cosmeticTarget(rule);
-   if(!key)continue;
-   const target=rule.split(':has(')[0].split(/ *> *| +/).pop();
+   const parsed=cosmeticTarget(rule,true);
+   if(!parsed)continue;
+   const {key,target,needle,attrs,has}=parsed;
    if(key!==rule){
-    try{document.documentElement.matches(rule)}catch{continue}
-    for(const match of rule.matchAll(/\[([a-z0-9_-]+)/g))communityAttributes.add(match[1]);
+    try{document.documentElement.matches(rule);document.documentElement.matches(target)}catch{continue}
+    for(const attr of attrs)communityAttributes.add(attr);
    }
    if(!community.has(key))community.set(key,[]);
-   const needle=(key==='[class]'||key==='[id]')&&target.startsWith(key.slice(0,-1))&&
-    target.match(/^\[(?:class|id)[*^$~]?="([^"]+)"\]$/)?.[1];
-   community.get(key).push({rule,domain,target,needle});
+   community.get(key).push({rule,domain,target,needle,has});
   }
   if(!domain)break;
  }
@@ -146,11 +144,12 @@ function discover(root,deep=true){
    const rules=community.get(key);
    if(!rules)continue;
    const value=key.startsWith('[')?el.getAttribute(key.slice(1,-1)):'';
-   for(const {rule,domain,target,needle} of rules){
-    if(needle&&!value.includes(needle))continue;
+   for(const {rule,domain,target,needle,has} of rules){
+    if(needle&&!value?.includes(needle))continue;
     if(discovered.size>=128)return;
     if(active.has(rule)||exceptions.has(rule)||exceptions.has(el.localName+rule))continue;
     if(key!==rule&&!el.matches(target))continue;
+    if(has)relatedTargets.add(target);
     discovered.add(rule);active.add(rule);scopes.set(rule,domain);
    }
   }
@@ -186,8 +185,8 @@ function compileRules(entries){
  }
  if(isPreview)active.add('div[data-reclaim-demo]');
  baseSelector=selector=Array.from(active).join(',')||':not(*)';
- discovered.clear();discover(document.body);
- observedAttributes=new Set([...communityAttributes,'style','hidden','class','id','aria-hidden','inert','src','srcdoc','name','role','tabindex','contenteditable','aria-live']);
+ discovered.clear();relatedTargets.clear();discover(document.body);
+ observedAttributes=new Set([...communityAttributes,'onclick','aria-label','style','hidden','class','id','aria-hidden','inert','src','srcdoc','name','role','tabindex','contenteditable','aria-live']);
  for(const rule of [...active,...Array.from(mounts.values()).flat()]){
   for(const match of rule.matchAll(/\[([a-z0-9_-]+)/g))observedAttributes.add(match[1]);
  }
@@ -630,7 +629,9 @@ function placement(slot){
  if(imported){
   if(Array.from(exceptions).some(r=>simplePattern.test(r)&&slot.matches(r)))return {reason:'Excluded by rule'};
   if(/^(www\.)?(x|twitter)\.com$/.test(site)&&slot.matches('div[data-testid="placementTracking"]'))return xPlacement(slot);
-  if(slot.closest('shreddit-ad-post,[role="alert"],[role="status"],[aria-live]')||
+  if(slot.matches('[role],[tabindex],[onclick]')||
+     (slot.hasAttribute('aria-label')&&!/^(advertisement|ads?)$/i.test(slot.getAttribute('aria-label')))||
+     slot.closest('shreddit-ad-post,[role="alert"],[role="status"],[aria-live]')||
      slot.querySelector(baseSelector)||!emptyChain(slot,slots.get(slot)?.host)||
      slot.textContent.trim()||getComputedStyle(slot).backgroundImage?.includes('url(')){
    return {reason:'Community marker contains content'};
@@ -1267,7 +1268,7 @@ const observer=new MutationObserver(records=>{
    for(const slot of watched)if(slot.contains(el))return schedule();
    if(r.type==='attributes'&&(communityAttributes.has(r.attributeName)||['class','id'].includes(r.attributeName))&&
       Array.from(discovered).some(rule=>rule.includes(' '))&&el.querySelector(selector))return schedule();
-   for(const rule of discovered)if(rule.includes(':has(')&&el.closest(rule.split(':has(')[0]))return schedule();
+   for(const target of relatedTargets)if(el.closest(target))return schedule();
   }
   if(adjacent&&el){
    const rail=el.closest('div[id^="sda-LREC3-iframe_"]')||el;

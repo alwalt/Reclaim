@@ -2,7 +2,7 @@
 
 ## 1.1.0
 
-- Expanded EasyList support to include attribute selectors, nested elements and a limited form of `:has()`. Exceptions now apply on the domains they name.
+- Removed the ad-keyword requirement for EasyList. Added attribute selectors, nested elements and limited support for `:has()`, `:not()` and `:is()`. Exceptions now apply on the domains they name.
 - Added replacement of verified X ads in Restore mode with EasyList enabled. Reclaim removes the card when the feed reuses the slot for a regular post.
 
 ## 1.0.2
