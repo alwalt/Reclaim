@@ -43,6 +43,10 @@ The exact adjacent-sibling form above is restricted to scoped rules and exceptio
 
 Use **This site → Inspect placement** to copy a matching rule or inspect why a slot was skipped. Review any suggested selector against other pages before submitting it.
 
+## Yahoo sponsored stories and sidebar
+
+On the Yahoo homepage, Restore checks for a sponsored row inside the stream list and a matching Taboola ad mount. It can replace that row as a unit, even after its placeholder disappears. A headline or an “Ad” label alone never authorizes replacement. The desktop sidebar can contain several ad mounts. Reclaim checks the full group before replacing it with one card. Fill mode leaves occupied rows and sidebars alone.
+
 ## Delayed ads
 
 Restore mode also supports a single image or frame in the Yahoo homepage feed placeholder and recognizable Google ad frames in built-in generic slots. The card stays in place through ad refreshes while the slot still qualifies. If ordinary content appears, Reclaim withdraws its card. Pausing the site restores the original ad visibility. This visual replacement does not prevent network requests.

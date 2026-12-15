@@ -52,6 +52,7 @@ def build(browser="chrome"):
     target = manifest.copy()
     if firefox:
         target.pop("minimum_chrome_version")
+        target.pop("version_name", None)
         target["background"] = {"scripts": ["worker.js"], "type": "module"}
         target["options_ui"] = {"page": target.pop("options_page"), "open_in_tab": True}
         target["browser_specific_settings"] = {"gecko": {

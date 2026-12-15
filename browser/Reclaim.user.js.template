@@ -647,6 +647,34 @@ function labeledPlaceholder(slot,own){
   }
  }
 }
+// Yahoo replaces the skeleton inside an ad row, sometimes removing the
+// placeholder and label altogether. Verify the stable outer structure.
+const yahooStream='.cls-stream-ad.yahoo-nebula-dense-native-ad';
+const yahooStack='div.cls-ad-rail.ad-container';
+function yahooPlacement(slot){
+ if(!restore||!['www.yahoo.com','yahoo.com'].includes(site)||slot.closest(protectedArea))return;
+ if(slot.matches('li'+yahooStream)&&active.has(yahooStream)){
+  if(!slot.parentElement?.matches('ul.cls-stream-list')||
+     slot.querySelector('article,li,form,input,textarea,[contenteditable],.cls-card-story')||
+     !Array.from(slot.querySelectorAll('[id^="taboola-stream-fp-"]')).some(el=>/^taboola-stream-fp-\d+$/.test(el.id)))return;
+  return sponsoredPlacement(slot,slot.parentElement);
+ }
+ if(!slot.matches(yahooStack)||!active.has(yahooStack)||!active.has(yahooRail))return;
+ // Require only known ad mounts and optional placeholder labels in this rail.
+ // Multi-frame ad creatives may include tracking pixels and nested wrappers.
+ let loaded=false;
+ for(const group of slot.children){
+  if(!group.matches('div')||group.childElementCount>2)return;
+  const [mount,label]=group.children;
+  if(!mount?.matches('div')||!/^sda-(?:LREC[34]|MON2)-iframe_\d+$/.test(mount.id))return;
+  if(label&&(!label.matches('div,span')||label.childElementCount||
+     !['','Advertisement'].includes(label.textContent.trim())))return;
+  if(mount.querySelector('iframe,img'))loaded=true;
+ }
+ if(!loaded||slot.querySelector('article,form,input,textarea,[contenteditable],h1,h2,h3,.cls-card-story')||
+    slot.textContent.replace(/Advertisement/g,'').trim())return;
+ return sponsoredPlacement(slot,slot.parentElement);
+}
 // Only a bundled, exact-host rule can replace an occupied post.
 function redditPlacement(slot){
  const feed=slot.parentElement;
@@ -656,6 +684,9 @@ function redditPlacement(slot){
     slot.querySelector('shreddit-post,shreddit-feed')||slot.closest(protectedArea)){
   return {reason:'Unverified sponsored post'};
  }
+ return sponsoredPlacement(slot,feed);
+}
+function sponsoredPlacement(slot,feed){
  // Some feed elements use display:contents, so measure their containing block.
  let container=feed;
  while(container&&getComputedStyle(container).display==='contents')container=container.parentElement;
@@ -688,6 +719,10 @@ function sponsoredDetail(mode){
 }
 function placement(slot){
  if(slot.localName==='shreddit-ad-post')return redditPlacement(slot);
+ if(yahooSite){
+  const yahoo=yahooPlacement(slot);
+  if(yahoo)return yahoo;
+ }
  if(!slot.matches('div,section,aside,ins'))return {reason:'Unsupported element'};
  const siblingLabel=adjacent&&slot.matches(adjacent);
  if(discovered.size&&!slot.matches(baseSelector)){
@@ -820,6 +855,7 @@ function scanSlots(){
  for(const slot of markers)if(!watched.has(slot)){sizes?.observe(slot);watched.add(slot)}
  const planned=new Map(),anchors=new Set();
  for(const slot of markers){
+  if(yahooSite&&planned.get(slot.parentElement?.closest(yahooStream+','+yahooStack))?.sponsored)continue;
   const {anchor,depth,reason,fit=false,labeled=false,sponsored=false,media}=placement(slot);
   if(reason||anchors.has(anchor)){report.push(reason||'Shared wrapper');continue}
   if(cfg.limit>0&&planned.size>=cfg.limit){report.push('Page limit reached');continue}
@@ -844,10 +880,12 @@ function scanSlots(){
    continue;
   }
   const host=document.createElement('div');
+  // A native li cannot host the card's shadow root.
+  if(sponsored&&slot.localName==='li')host.setAttribute('role','listitem');
   let position,display;
   if(sponsored){
    host.setAttribute('data-reclaim-sponsored','');
-   host.style.cssText='display:block;width:100%;min-width:0;box-sizing:border-box;margin:8px 0';
+   host.style.cssText='display:block;width:100%;min-width:0;box-sizing:border-box;margin:8px 0;list-style:none';
    if(sponsored==='replace')display={value:slot.style.display,priority:slot.style.getPropertyPriority('display')};
   }else if(fit){
    if(getComputedStyle(slot).position==='static'){

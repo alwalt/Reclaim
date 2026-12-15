@@ -57,6 +57,7 @@ async function client(){
  const opt=dom(file('options.html'),page);
  opt.w.eval(file('options.js'));
  await wait(()=>!opt.d.querySelector('#save').disabled);
+ assert.equal(opt.d.querySelector('#version').textContent,firefox?manifest.version:manifest.version_name);
  assert(!opt.d.querySelector('#starter').hidden);
  const placement=opt.d.querySelector('#easylist').closest('section');
  assert(opt.d.querySelector('#easylist').checked);
@@ -82,6 +83,52 @@ async function client(){
  }
  assert.equal(opt.errors.length,0);opt.w.close();
 }
+async function yahooHomepage(){
+ values['reclaim-placement:www.yahoo.com']='restore';
+ const {w,d,roots,onMessage,errors}=dom(`<main>
+ <ul class="cls-stream-list">
+  <li class="cls-card-story"><a href="/news">News story</a></li>
+  <li class="cls-stream-ad yahoo-nebula-dense-native-ad">
+   <div><div class="yahoo-nebula-ad-placeholder-image"></div><div id="taboola-stream-fp-1"></div></div>
+  </li>
+  <li class="cls-stream-ad yahoo-nebula-dense-native-ad"><a href="/news">Ad</a></li>
+ </ul>
+ <div class="cls-ad-rail ad-container">
+  <div><div id="sda-LREC3-iframe_1024"></div><div>Advertisement</div></div>
+  <div><div id="sda-LREC4-iframe_1024"></div><span></span></div>
+  <div><div id="sda-MON2-iframe_1024"></div><span></span></div>
+ </div></main>`,'https://www.yahoo.com/');
+ try{
+  await w.eval(file('content.js'));
+  const ad=d.querySelector('.cls-stream-ad'),rail=d.querySelector('.cls-ad-rail');
+  const replacements=()=>d.querySelectorAll('[data-reclaim-sponsored]').length;
+  await wait(()=>ad.style.display==='none'&&rail.querySelector('[data-fit]'));
+  const host=ad.previousElementSibling;
+  assert.equal(host.getAttribute('role'),'listitem');
+  assert.equal(replacements(),1);
+  assert.equal(ad.nextElementSibling.style.display,'');
+  assert.equal(d.querySelector('.cls-card-story').style.display,'');
+  ad.querySelector('.yahoo-nebula-ad-placeholder-image').remove();
+  ad.querySelector('[id]').innerHTML='<a href="/redirect"><span>Ad</span> Gift guide</a>';
+  rail.querySelector('#sda-LREC3-iframe_1024').nextElementSibling.remove();
+  rail.querySelector('#sda-MON2-iframe_1024').innerHTML='<div><iframe></iframe><img></div>';
+  await wait(()=>replacements()===2&&rail.style.display==='none');
+  assert(!rail.querySelector('[data-fit]'));
+  assert.equal(ad.previousElementSibling,host);
+  const story=d.createElement('article');story.textContent='Story';ad.append(story);
+  await wait(()=>ad.style.display===''&&replacements()===1);
+  assert(!host.isConnected);
+  onMessage.run({type:'open'},events,()=>{});
+  const dialog=roots.find(r=>r.querySelector('dialog')).querySelector('dialog');
+  Array.from(dialog.querySelectorAll('nav button')).find(b=>b.textContent==='This site').click();
+  const mode=dialog.querySelector('#site-placement');
+  mode.value='off';mode.onchange();
+  assert.equal(rail.style.display,'');assert.equal(replacements(),0);
+  assert.equal(errors.length,0);
+  console.log('PASS Yahoo native story and multi-mount rail, label removal, article protection and pause');
+ }finally{w.close()}
+}
+
 async function delayedAds(){
  const {w,d,onMessage,roots,errors}=dom(`<main>
   <div class="ad-container"><div id="top_center-frontpage_1024" style="display:none"></div><div>Advertisement</div></div>
@@ -193,6 +240,7 @@ async function test(){
    highlights:Array.from({length:5},(_,i)=>({id:n*5+i,text:'Sample '+(n*5+i)}))}]});
  };
  if(firefox){
+  assert(!('version_name' in manifest));
   assert.deepEqual(manifest.background,{scripts:['worker.js'],type:'module'});
   assert.equal(manifest.options_ui.page,'options.html');
   assert.deepEqual(manifest.browser_specific_settings.gecko.data_collection_permissions.optional,consent);
@@ -208,6 +256,7 @@ async function test(){
  assert.equal((await ask('markers')).count,60);
  await client();
  await delayedAds();
+ await yahooHomepage();
  assert.equal(calls,0);
  assert.equal(downloads,1);
  const {config}=await ask('status');

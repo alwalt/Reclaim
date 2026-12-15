@@ -2,6 +2,7 @@
 
 ## Standalone browser alpha 1
 
+- Recognize Yahoo’s sponsored feed rows and multi-slot sidebar. Omit the Chrome-only version name from Firefox packages.
 - Keep cards in place when verified Yahoo ads and Google ad frames load late in Restore mode. Fill mode continues to skip occupied placements.
 - Enable daily EasyList placement markers by default in new profiles and preserve existing preferences.
 - Include third-party notices in the Chrome ZIP and show data credits in the library and on cards.

@@ -3,6 +3,9 @@ yahoo.com##div.ad-container:has(> div[id^="top_center-frontpage_"])
 yahoo.com##div.ad-container:has(> div[id^="top_right-1-frontpage_"])
 yahoo.com##div.ad-container:has(> div[id^="mid_center_ntk-frontpage_"])
 yahoo.com##div[id^="sda-LREC3-iframe_"] + div
+! Yahoo desktop feed rows and multi-slot sidebar
+yahoo.com##.cls-stream-ad.yahoo-nebula-dense-native-ad
+yahoo.com##div.cls-ad-rail.ad-container
 ! Yahoo homepage feed image placeholders
 www.yahoo.com##div.yahoo-nebula-ad-placeholder-image
 ! New York Times top advertisement

@@ -31,7 +31,8 @@ for(const [k,v] of Object.entries({highlight:'Readwise',...labels,weather:'Weath
  input.type='number';input.min=1;input.max=10;input.id='weight-'+k;
 }
 let locationChoice=null,choices=[],dirty=false,busy=false;
-$('version').textContent=ext.runtime.getManifest().version_name;
+const manifest=ext.runtime.getManifest();
+$('version').textContent=manifest.version_name||manifest.version;
 function changed(){
  dirty=true;$('saved').textContent='Unsaved changes';
  $('weights').hidden=$('mix').value!=='weighted';
