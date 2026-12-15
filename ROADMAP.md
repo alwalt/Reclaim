@@ -14,10 +14,6 @@ These ideas are listed in suggested priority order. Check off an item when it sh
 - [ ] **Offer Daily Review as a card source.** Let readers choose the daily selection alone or show it before the rest of their shuffled library. Cache the selection and handle days without a review. Displaying a card should leave review completion under the reader’s control.
 - [ ] **Offer more context on reading cards.** Add optional book covers, highlight dates, tags, favorite indicators, annotations and links back to Readwise. Keep personal notes hidden by default and avoid fetching covers on every page view.
 
-### Explore separately
-
-- [ ] **Save selected text to Readwise.** This would introduce writes to the reader’s account. Before enabling it, review permissions and privacy, let readers preview the selected text, title and URL, and require an explicit save action.
-
 See the [Readwise API documentation](https://readwise.io/api_deets) for export fields, review endpoints and rate limits.
 
 ## Anki
