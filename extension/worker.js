@@ -1,4 +1,4 @@
-import {day,historyCards,wikiCards,vocabulary,easylist,forecast,authorize,exportPage,mergeBooks,shuffle,cities} from './sources.js';
+import {day,historyCards,wikiCards,vocabulary,easylist,siteMarkers,forecast,authorize,exportPage,mergeBooks,shuffle,cities} from './sources.js';
 const ext=globalThis.browser??globalThis.chrome;
 
 const hour=3600000, providers={history:historyCards,wikipedia:wikiCards,word:vocabulary,easylist};
@@ -156,7 +156,10 @@ async function handle(m,sender){
  // Tokens and provider calls are available only from the packaged options page.
  if(m.type==='feed')return feed();
  if(m.type==='seen')return record(m);
- if(m.type==='markers')return (await settings()).easylist?await db('easylist'):null;
+ if(m.type==='markers'){
+  if(!(await settings()).easylist)return null;
+  return siteMarkers(await db('easylist'),new URL(sender.url||'about:blank').hostname);
+ }
  if(m.type==='options'){await ext.runtime.openOptionsPage();return true}
  if(sender.url!==ext.runtime.getURL('options.html'))throw Error('Options only');
  if(m.type==='status')return summary();

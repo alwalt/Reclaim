@@ -53,7 +53,9 @@ Restore mode also supports a single image or frame in the Yahoo homepage feed pl
 
 ## Optional EasyList markers
 
-The extension’s background worker accepts only a single ad-like class or ID on a generic or single-domain rule. It discards tokens with matching cosmetic exceptions, even when the exception is site-specific. The browser revalidates tokens, checks page classes and IDs locally, and activates at most 128 additional matched selectors per page. Imported rules cannot replace occupied posts. ReclaimList and personal exceptions remain in control.
+The EasyList importer accepts ad-related classes, IDs, selected attributes, descendant and child selectors, and one terminal `:has()`. It supports comma-separated domains, exclusions and domain-scoped cosmetic exceptions. The browser revalidates selectors and activates up to 128 candidates per page. Network rules, scriptlets and style actions are ignored.
+
+Imported rules normally require an empty slot. On X and Twitter, Restore mode also checks for a tracking container within a feed cell, a recognized structure or impression pixel, one tweet and an Ad or Promoted label outside the tweet text. Fill mode skips these posts. These rules apply only to EasyList. Personal and bundled rules retain the syntax above.
 
 ## Distribution
 

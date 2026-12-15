@@ -23,6 +23,7 @@ def client():
         raise ValueError("Expected one placement rules insertion point")
     rules = json.dumps(placement_rules(root / "rules"), separators=(",", ":"))
     declarations = [
+        (src / "cosmetic.js").read_text().replace("export function cosmeticTarget", "function cosmeticTarget"),
         f"const placementRules={rules};",
         f"const domainPattern=new RegExp({json.dumps('^' + _DOMAIN.pattern + '$')});",
         f"const simplePattern=new RegExp({json.dumps('^' + _SELECTOR.pattern + '$')});",
@@ -60,7 +61,7 @@ def build(browser="chrome"):
     notices = ("LICENSE", "THIRD_PARTY_NOTICES.md")
     out.mkdir(parents=True,exist_ok=True)
     (out/"manifest.json").write_text(json.dumps(target, indent=2)+"\n")
-    for name in ["worker.js","sources.js","options.html","options.js","options.css","preview.html"]:
+    for name in ["worker.js","sources.js","cosmetic.js","options.html","options.js","options.css","preview.html"]:
         shutil.copyfile(src/name,out/name)
     for notice in notices:
         shutil.copyfile(root/notice, out/notice)
@@ -80,7 +81,7 @@ def build(browser="chrome"):
     for size in manifest["icons"]:
         icon(int(size), out)
     archive=out.parent/f"Reclaim-{browser.title()}-{version}.zip"
-    expected={"manifest.json","worker.js","sources.js","content.js","options.html","options.js","options.css",
+    expected={"manifest.json","worker.js","sources.js","cosmetic.js","content.js","options.html","options.js","options.css",
               "preview.html","privacy.html",*notices,*manifest["icons"].values()}
     if {p.name for p in out.iterdir()}-expected-{".DS_Store","_metadata"}:
         raise ValueError("Unexpected file in extension output directory")

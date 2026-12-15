@@ -6,7 +6,7 @@ The [MIT license](LICENSE) covers Reclaim's code. The following terms apply sepa
 
 [EasyList](https://easylist.to/easylist/easylist.txt) by [The EasyList authors](https://easylist.to/) is available under [dual licensing terms](https://easylist.to/pages/licence.html). Reclaim uses the [Creative Commons Attribution-ShareAlike 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/) option.
 
-When enabled, Reclaim extracts simple ad-related class and ID selectors, skips selectors with exceptions, removes duplicates and groups the remaining markers by domain on this device. The adapted EasyList markers remain under CC BY-SA 3.0. Preserve the credit, license and description of changes when sharing them. The built-in ReclaimList is maintained separately.
+When enabled, Reclaim extracts a subset of ad-related cosmetic selectors, removes duplicates and applies domain exclusions and exceptions locally. The adapted EasyList markers remain under CC BY-SA 3.0. Preserve the credit, license and description of changes when sharing them. The built-in ReclaimList is maintained separately.
 
 ## Wikipedia and Wiktionary
 

@@ -234,6 +234,7 @@ async function redditFeed(){
  delete settings['reclaim-placement:example'];
  await settle();off.w.close();
  await redditFeed();
+ await advancedMarkers();
  const communityURL='https://news.sample.org/story';
  const community=setup('<main><div class="ad-rail"></div><div class="ad-promo"><img></div><div class="ad-denied"></div><div class="ad-ignored"></div><div class="not-an-advert"></div></main>',communityURL);
  const cacheKey='reclaim-easylist-v1';
@@ -458,3 +459,59 @@ async function redditFeed(){
  console.log('PASS Yahoo placeholder, hidden variants, late iframe, refill and domain isolation');
  console.log('PASS extension preview, dynamic placement, protected areas, per-host pause, no unnecessary requests, live fixture');
 })().catch(e=>{console.error(e);process.exit(1)});
+
+async function advancedMarkers(){
+ const {parseList,siteMarkers}=await import('../../'+dist+'sources.js');
+ const tracking='div[data-testid="placementTracking"]';
+ const structural='div[data-testid="cellInnerDiv"] > div > div[class] > div[class][data-testid="placementTracking"]';
+ const pixel=tracking+':has(div[data-testid$="-impression-pixel"])';
+ const list=parseList(['[Adblock Plus 2.0]','! Title: EasyList',
+  ...Array.from({length:60},(_,i)=>'##.ad-'+i),
+  'twitter.com,x.com##'+structural,'twitter.com,x.com##'+pixel,
+  'x.com,~help.x.com##.news > div[data-ad-slot]',
+  '##div.ad-frame:has(> div[data-ad-id])','##.ad-x,body','##div.ad:has(:has(.ad))',
+  '##.ad:style(display:none)','##+js(ad)','||example.org^','##[href*="ad"]'].join('\n'));
+ assert.equal(list.count,64);
+ assert.deepEqual(siteMarkers(list,'help.x.com').groups['x.com'],[structural,pixel]);
+ assert.deepEqual(siteMarkers(list,'twitter.com').groups['twitter.com'],[structural,pixel]);
+ const cache='reclaim-easylist-v1',mode='reclaim-placement:x.com';
+ settings[mode]='restore';
+ settings[cache]={list:siteMarkers(list,'x.com')};
+ const tick=()=>new Promise(resolve=>setTimeout(resolve,400));
+ const tweet='<article data-testid="tweet"><span>Ad</span><div data-testid="tweetText">Message</div></article>';
+ const cell=(id,body,attr='')=>'<div data-testid="cellInnerDiv"><div><div class="wrap"><div data-testid="placementTracking" id="'+id+'" '+attr+'>'+body+'</div></div></div></div>';
+ const markup=cell('paid',tweet,'class="post"')+
+  cell('hidden',tweet+'<div data-testid="ad-impression-pixel"></div>','style="display:none"')+
+  cell('ordinary',tweet.replace('<span>','<span data-testid="tweetText">'),'class="post"')+
+  cell('unmatched',tweet)+'<div class="news"><div id="later"></div></div><div class="ad-frame"></div>';
+ const {d,w}=setup(markup,'https://x.com/home');
+ const count=()=>d.querySelectorAll('[data-reclaim-sponsored]').length;
+ await run(w,source);
+ assert.equal(count(),2);
+ assert.equal(d.querySelector('#paid').style.display,'none');
+ assert.equal(d.querySelector('#ordinary').style.display,'');
+ assert.equal(d.querySelector('#unmatched').style.display,'');
+ d.querySelector('#paid span').textContent='User';
+ d.querySelector('#hidden > div').remove();
+ d.querySelector('#later').setAttribute('data-ad-slot','1');
+ d.querySelector('.ad-frame').innerHTML='<div data-ad-id="3"></div>';
+ await tick();
+ assert.equal(count(),0);
+ assert.equal(d.querySelector('#paid').style.display,'');
+ assert(d.querySelector('#later [data-fit]'));
+ assert(d.querySelector('.ad-frame [data-fit]'));
+ d.querySelector('.ad-frame > div[data-ad-id]').remove();
+ await tick();
+ assert(!d.querySelector('.ad-frame [data-fit]'));
+ w.close();
+ for(const value of ['fill','off','restore']){
+  settings[mode]=value;
+  if(value==='restore')delete settings[cache];
+  const page=setup(markup,'https://x.com/home');
+  await run(page.w,source);
+  assert(!page.d.querySelector('[data-reclaim-sponsored]'));
+  page.w.close();
+ }
+ delete settings[mode];
+ console.log('PASS EasyList domains, nested selectors, X label verification, recycling, Fill, Off and opt-out');
+}

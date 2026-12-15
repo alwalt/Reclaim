@@ -352,7 +352,9 @@ async function test(){
  const providers=await import('../../'+path+'sources.js');
  assert.equal(providers.parseWord('<span id="WOTD-rss-title">test</span><div id="WOTD-rss-description"><li>A <b>test</b>.</li></div>').body,'A test.');
  const list=providers.parseList('[Adblock Plus 2.0]\n! Title: EasyList\n'+Array.from({length:60},(_,i)=>'##.ad-'+i).join('\n')+'\nexample.org#@#.ad-3\n##body\n##+js(x)');
- assert.equal(list.count,59);
+ assert.equal(list.count,60);
+ assert(!providers.siteMarkers(list,'news.example.org').groups[''].includes('.ad-3'));
+ assert(providers.siteMarkers(list,'other.org').groups[''].includes('.ad-3'));
  if(firefox){
   const before=calls;
   consent=[];

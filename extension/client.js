@@ -112,17 +112,26 @@ function parsePersonal(text){
 function savedRules(){return readPref(personalKey,'')}
 let active,exceptions,adjacent,mounts,selector,observedAttributes,scopes;
 let community=new Map(),communityVersion='none',baseSelector,discovered=new Set();
+const communityAttributes=new Set();
 function loadCommunity(list){
- community.clear();communityVersion='none';
+ community.clear();communityAttributes.clear();communityVersion='none';
  if(!list?.groups||!/^[a-f0-9]{16}$/.test(list.version))return;
  communityVersion=list.version;
- // Only index ad-like classes and IDs. Never run external CSS or scriptlets.
+ // Index the target compound so we don't query the document for thousands of rules.
  for(let domain=site;;domain=domain.includes('.')?domain.slice(domain.indexOf('.')+1):''){
-  const tokens=list.groups[domain];
-  if(Array.isArray(tokens))for(const token of tokens.slice(0,25000)){
-   if(typeof token==='string'&&/^[.#][a-zA-Z_][a-zA-Z0-9_-]{1,79}$/.test(token)&&
-      /(^|[-_])(ad|ads|adunit|adslot|advertisement|advertising)([-_]|$)/i.test(token.slice(1))&&
-      !community.has(token))community.set(token,domain);
+  const rules=list.groups[domain];
+  if(Array.isArray(rules))for(const rule of rules.slice(0,30000)){
+   const key=cosmeticTarget(rule);
+   if(!key)continue;
+   const target=rule.split(':has(')[0].split(/ *> *| +/).pop();
+   if(key!==rule){
+    try{document.documentElement.matches(rule)}catch{continue}
+    for(const match of rule.matchAll(/\[([a-z0-9_-]+)/g))communityAttributes.add(match[1]);
+   }
+   if(!community.has(key))community.set(key,[]);
+   const needle=(key==='[class]'||key==='[id]')&&target.startsWith(key.slice(0,-1))&&
+    target.match(/^\[(?:class|id)[*^$~]?="([^"]+)"\]$/)?.[1];
+   community.get(key).push({rule,domain,target,needle});
   }
   if(!domain)break;
  }
@@ -131,10 +140,19 @@ function discover(root,deep=true){
  if(!community.size||paused||discovered.size>=128)return false;
  const before=discovered.size;
  function check(el){
-  for(const token of ['#'+el.id,...Array.from(el.classList,c=>'.'+c)]){
-   if(discovered.size>=128)break;
-   if(!community.has(token)||active.has(token)||exceptions.has(token)||exceptions.has(el.localName+token))continue;
-   discovered.add(token);active.add(token);scopes.set(token,community.get(token));
+  const keys=['#'+el.id,...Array.from(el.classList,c=>'.'+c)];
+  for(const attr of el.getAttributeNames())if(communityAttributes.has(attr))keys.push('['+attr+']');
+  for(const key of keys){
+   const rules=community.get(key);
+   if(!rules)continue;
+   const value=key.startsWith('[')?el.getAttribute(key.slice(1,-1)):'';
+   for(const {rule,domain,target,needle} of rules){
+    if(needle&&!value.includes(needle))continue;
+    if(discovered.size>=128)return;
+    if(active.has(rule)||exceptions.has(rule)||exceptions.has(el.localName+rule))continue;
+    if(key!==rule&&!el.matches(target))continue;
+    discovered.add(rule);active.add(rule);scopes.set(rule,domain);
+   }
   }
  }
  if(root.matches('div,section,aside,ins'))check(root);
@@ -169,7 +187,7 @@ function compileRules(entries){
  if(isPreview)active.add('div[data-reclaim-demo]');
  baseSelector=selector=Array.from(active).join(',')||':not(*)';
  discovered.clear();discover(document.body);
- observedAttributes=new Set(['style','hidden','class','id','aria-hidden','inert','src','srcdoc','name','role','tabindex','contenteditable','aria-live']);
+ observedAttributes=new Set([...communityAttributes,'style','hidden','class','id','aria-hidden','inert','src','srcdoc','name','role','tabindex','contenteditable','aria-live']);
  for(const rule of [...active,...Array.from(mounts.values()).flat()]){
   for(const match of rule.matchAll(/\[([a-z0-9_-]+)/g))observedAttributes.add(match[1]);
  }
@@ -574,6 +592,32 @@ function sponsoredPlacement(slot,feed){
 function sponsoredDetail(mode){
  return mode==='restored'?'Restored sponsored placement':'Sponsored content replacement';
 }
+// An imported selector alone never authorizes replacing a populated post.
+function xPlacement(slot){
+ const cell=slot.closest('div[data-testid="cellInnerDiv"]');
+ const tweets=slot.querySelectorAll('article');
+ if(!cell||cell.querySelectorAll('article').length!==1||slot.closest(protectedArea+',article')||tweets.length!==1||
+    !tweets[0].matches('[data-testid="tweet"]')||slot.querySelector('form,input,textarea,[contenteditable]')||
+    !(slot.matches('div[data-testid="cellInnerDiv"] > div > div[class] > div[class][data-testid="placementTracking"]')||
+      slot.querySelector('div[data-testid$="-impression-pixel"]'))||
+    !Array.from(discovered).some(rule=>rule.includes('[data-testid="placementTracking"]')&&slot.matches(rule)))
+  return {reason:'Unverified X placement'};
+ const labeled=Array.from(tweets[0].querySelectorAll('span')).some(el=>
+  !el.children.length&&/^(Ad|Promoted)$/.test(el.textContent.trim())&&
+  !el.closest('[data-testid="tweetText"],[data-testid="User-Name"],a,button,[role="link"],[role="button"]'));
+ return labeled?sponsoredPlacement(slot,slot.parentElement):{reason:'Missing X ad label'};
+}
+function emptyChain(slot,own){
+ let el=slot;
+ for(let depth=0;depth<=5;depth++){
+  const children=Array.from(el.children).filter(child=>child!==own);
+  if(!children.length)return true;
+  if(children.length!==1||!children[0].matches('div,span,aside,section,ins'))return false;
+  el=children[0];
+  if(el.matches('[role],[tabindex],[aria-live],[contenteditable]')||getComputedStyle(el).backgroundImage?.includes('url('))return false;
+ }
+ return false;
+}
 function placement(slot){
  if(slot.localName==='shreddit-ad-post')return redditPlacement(slot);
  if(yahooSite){
@@ -582,13 +626,15 @@ function placement(slot){
  }
  if(!slot.matches('div,section,aside,ins'))return {reason:'Unsupported element'};
  const siblingLabel=adjacent&&slot.matches(adjacent);
- if(discovered.size&&!slot.matches(baseSelector)){
+ const imported=discovered.size&&!slot.matches(baseSelector);
+ if(imported){
+  if(Array.from(exceptions).some(r=>simplePattern.test(r)&&slot.matches(r)))return {reason:'Excluded by rule'};
+  if(/^(www\.)?(x|twitter)\.com$/.test(site)&&slot.matches('div[data-testid="placementTracking"]'))return xPlacement(slot);
   if(slot.closest('shreddit-ad-post,[role="alert"],[role="status"],[aria-live]')||
-     slot.querySelector(baseSelector)||Array.from(slot.children).some(el=>el!==slots.get(slot)?.host)||
+     slot.querySelector(baseSelector)||!emptyChain(slot,slots.get(slot)?.host)||
      slot.textContent.trim()||getComputedStyle(slot).backgroundImage?.includes('url(')){
    return {reason:'Community marker contains content'};
   }
-  if(Array.from(exceptions).some(r=>simplePattern.test(r)&&slot.matches(r)))return {reason:'Excluded by rule'};
  }
  if(!siblingLabel&&slot.parentElement?.closest(baseSelector))return {reason:'Nested marker'};
  if(slot.closest(protectedArea)||slot.querySelector(content))return {reason:'Protected page content'};
@@ -617,7 +663,7 @@ function placement(slot){
   }
   // Unknown media and mixed content always take priority.
   if(slot.textContent.trim()||slot.querySelector('iframe,img,canvas,svg,audio')||
-     Array.from(slot.children).some(el=>el!==own&&!el.matches('script,style,noscript')&&
+     !imported&&Array.from(slot.children).some(el=>el!==own&&!el.matches('script,style,noscript')&&
       getComputedStyle(el).display!=='none'&&el.getClientRects().length)){
    return {reason:'Reserved space contains content'};
   }
@@ -712,6 +758,7 @@ function scanSlots(){
  for(const slot of markers)if(!watched.has(slot)){sizes?.observe(slot);watched.add(slot)}
  const planned=new Map(),anchors=new Set();
  for(const slot of markers){
+  if(discovered.size&&planned.has(slot.parentElement?.closest(selector)))continue;
   if(yahooSite&&planned.get(slot.parentElement?.closest(yahooStream+','+yahooStack))?.sponsored)continue;
   const {anchor,depth,reason,fit=false,labeled=false,sponsored=false,media}=placement(slot);
   if(reason||anchors.has(anchor)){report.push(reason||'Shared wrapper');continue}
@@ -1124,7 +1171,7 @@ function openMenu(draft){
    reset.id='reset-placement';reset.onclick=()=>setMode('default');
   }
   node('p',mode,paused?'Off. Your ad blocker stays in control.':restore?
-   'Restore can add space beside hidden slots and replace verified ads, including sponsored Reddit posts.':
+   'Restore can add space beside hidden slots and replace verified ads, including verified Reddit and X posts.':
    'Fill uses existing space and skips hidden slots and sponsored posts.');
   if(onBreak()){
    const end=readPref(breakKey,0);
@@ -1208,13 +1255,20 @@ function schedule(){if(!timer)timer=setTimeout(()=>{timer=0;scan()},250)}
 const observer=new MutationObserver(records=>{
  if(community.size&&discovered.size<128){
   for(const r of records){
-   if(r.type==='attributes'&&['class','id'].includes(r.attributeName)&&discover(r.target,false))schedule();
+   if(r.type==='attributes'&&(['class','id'].includes(r.attributeName)||communityAttributes.has(r.attributeName))&&discover(r.target,false))schedule();
    for(const child of r.addedNodes)if(child.nodeType===1&&discover(child))schedule();
   }
  }
  if(timer)return;
  for(const r of records){
   const el=r.target.nodeType===1?r.target:r.target.parentElement;
+  if(el&&discovered.size){
+   // Re-evaluate when a child stops satisfying :has() or an ancestor changes.
+   for(const slot of watched)if(slot.contains(el))return schedule();
+   if(r.type==='attributes'&&(communityAttributes.has(r.attributeName)||['class','id'].includes(r.attributeName))&&
+      Array.from(discovered).some(rule=>rule.includes(' '))&&el.querySelector(selector))return schedule();
+   for(const rule of discovered)if(rule.includes(':has(')&&el.closest(rule.split(':has(')[0]))return schedule();
+  }
   if(adjacent&&el){
    const rail=el.closest('div[id^="sda-LREC3-iframe_"]')||el;
    if(rail.nextElementSibling?.matches(adjacent))return schedule();

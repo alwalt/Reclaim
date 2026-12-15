@@ -85,18 +85,43 @@ export async function forecast({name,lat,lon,unit}){
  return {current:r.current,hours:rows(r.hourly).filter(h=>h.time<=r.current.time+21600&&h.time>r.current.time-3600),
   days:rows(r.daily),location:name,timezone:r.timezone,air:air?.current,as_of:fetched,unit,wind_unit:us?'mph':'km/h'};
 }
+import {cosmeticTarget} from './cosmetic.js';
+
 export function parseList(raw){
  if(raw.length>12000000||!raw.startsWith('[Adblock Plus')||!raw.slice(0,1000).includes('! Title: EasyList'))throw Error('Unknown list');
- const groups=Object.create(null),rules=new Set(),lines=raw.split(/\r?\n/);
- const excluded=new Set(lines.filter(l=>l.includes('#@#')).map(l=>l.split('#@#')[1]));
- for(const line of lines){
-  const m=/^((?:[a-z0-9-]+\.)+[a-z]{2,}|)##([.#][a-zA-Z_][a-zA-Z0-9_-]{1,79})$/.exec(line);
-  if(!m||m[1].length>253||excluded.has(m[2])||rules.has(line))continue;
-  if(!/(^|[-_])(ad|ads|adunit|adslot|advertisement|advertising)([-_]|$)/i.test(m[2].slice(1)))continue;
-  (groups[m[1]]??=[]).push(m[2]);rules.add(line);
+ const groups=Object.create(null),except=Object.create(null),seen=new Set();
+ let count=0,entries=0;
+ for(const line of raw.split(/\r?\n/)){
+  if(line.length>2048||!line.includes('##')&&!line.includes('#@#'))continue;
+  const m=/^([^#]*)(##|#@#)(.+)$/.exec(line);
+  if(!m||seen.has(line)||!cosmeticTarget(m[3]))continue;
+  const domains=m[1]?m[1].split(','):[];
+  if(domains.length>64||domains.some(d=>d.length>253||!/^~?(?:[a-z0-9-]+\.)+[a-z]{2,}$/.test(d)))continue;
+  seen.add(line);
+  const include=domains.filter(d=>!d.startsWith('~')),omit=domains.filter(d=>d.startsWith('~')).map(d=>d.slice(1));
+  const target=m[2]==='##'?groups:except;
+  if(target===groups)count++;
+  for(const domain of include.length?include:['']){
+   if(++entries>60000)throw Error('Too many domain entries');
+   (target[domain]??=[]).push(omit.length?{rule:m[3],omit}:m[3]);
+  }
  }
- if(rules.size<50||rules.size>25000)throw Error('Unexpected list size');
- return {groups,count:rules.size,version:now().toString(16).padStart(16,'0')};
+ if(count<50||count>30000)throw Error('Unexpected list size');
+ return {groups,except,count,version:now().toString(16).padStart(16,'0')};
+}
+
+// Resolve domains locally. Send only applicable rules to each tab. A domain
+// exception cancels the same selector on that domain and its children.
+export function siteMarkers(list,site){
+ if(!list)return null;
+ const domains=[''];
+ for(let d=site;d.includes('.');d=d.slice(d.indexOf('.')+1))domains.unshift(d);
+ const matches=(index,d)=>(index?.[d]||[]).flatMap(entry=>typeof entry==='string'?[entry]:
+  entry.omit.some(host=>site===host||site.endsWith('.'+host))?[]:[entry.rule]);
+ const excluded=new Set(domains.flatMap(d=>matches(list.except,d)));
+ const groups=Object.create(null);
+ for(const d of domains)groups[d]=matches(list.groups,d).filter(rule=>!excluded.has(rule));
+ return {groups,count:list.count,version:list.version};
 }
 export async function easylist(){return parseList(await request('https://easylist.to/easylist/easylist.txt',{},'text'))}
 

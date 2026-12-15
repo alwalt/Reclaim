@@ -44,6 +44,6 @@ Click the Reclaim icon to inspect a placement, change how cards look, pause a si
 
 Read the [privacy policy](PRIVACY.md) for details about local storage, provider requests and reporting placement problems.
 
-Reclaim optionally adapts [EasyList](https://easylist.to/easylist/easylist.txt) by [The EasyList authors](https://easylist.to/). It extracts ad-related class and ID selectors, skips exceptions, removes duplicates and groups markers by domain locally. The adapted markers remain under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+Reclaim optionally adapts [EasyList](https://easylist.to/easylist/easylist.txt) by [The EasyList authors](https://easylist.to/). It extracts a subset of ad-related cosmetic selectors, removes duplicates and applies domain exclusions and exceptions locally. The adapted markers remain under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
 
 [Third-party notices](THIRD_PARTY_NOTICES.md) cover EasyList, Wikipedia, Wiktionary, Open-Meteo, CAMS, GeoNames and Readwise. The free weather API and personal Readwise integration are for non-commercial use.
