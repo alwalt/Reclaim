@@ -1005,6 +1005,8 @@ function openMenu(draft){
  textarea,input,select,button{font:inherit;box-sizing:border-box;max-width:100%;border:1px solid #a5bdb6;padding:8px;border-radius:6px;background:white;color:inherit}
  textarea{width:100%;resize:vertical}button{cursor:pointer;margin:8px 6px 0 0}button.primary,nav button[aria-pressed=true]{background:#20584a;color:white;border-color:#20584a}
  nav,.top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.top{justify-content:space-between}
+ footer{margin-top:18px;padding-top:12px;border-top:1px solid #ccd8d0}
+ footer a{color:#20584a;font-size:13px;text-underline-offset:3px}
  nav{margin:8px 0 16px;border-bottom:1px solid #ccd8d0}nav button{margin:0 0 9px;padding:7px 10px}
  button:hover{border-color:#20584a}button:disabled{cursor:not-allowed;opacity:.48;background:#eee;border-color:#ccc}small{font:12px system-ui;color:#52645e}
  [hidden]{display:none!important}details{margin:10px 0}summary{cursor:pointer}
@@ -1033,6 +1035,9 @@ function openMenu(draft){
  const [home,sitePage,display,personal]=panels.map(x=>x.page);
  rulesEditor(personal,dialog,draft);
  const options=node('button',nav,'Library ↗');options.onclick=()=>call('options');
+ const support=node('a',node('footer',dialog),'☕︎ Buy me a coffee ↗');
+ support.href='https://buymeacoffee.com/alwalt';
+ support.target='_blank';support.rel='noopener noreferrer';
  function select(page){
   for(const item of panels){
    item.page.hidden=item.page!==page;

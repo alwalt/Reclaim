@@ -25,6 +25,10 @@ input[type=checkbox]{margin:0;width:19px;height:19px}
 #learning div{border-top:1px solid #d9e1d9}#learning p{margin:3px 0 13px 29px;font-size:14px}
 #weights input{width:68px;margin-left:auto}#weights label{font-size:14px}
 #message:not(:empty){display:block;border-left:4px solid #bf6e39;padding:10px 15px;margin-bottom:20px;background:#fff4de}
+.support{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.support h2{font-size:24px;margin:0}.support p{margin:4px 0 0}
+.support a{padding:10px 16px;background:#20584a;color:#fffef8;border-radius:8px;text-decoration:none}
+.support a:hover,.support a:focus-visible{text-decoration:underline}
 footer{position:fixed;bottom:0;width:100%;background:#fffef9;border-top:1px solid #c9d5cb;padding:14px 0}#saved{font-size:14px}
 @media(max-width:760px){.grid{display:block}.intro{display:block;margin:25px 0}h1{font-size:45px}.row,footer .wrap{flex-wrap:wrap}section{padding:20px}body{padding-bottom:150px}}
 @media(max-width:420px){form .row>input{flex-basis:100%;width:100%}form .row>button{width:100%}}

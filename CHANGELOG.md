@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1 · Unreleased
+
+- Add an optional Buy Me a Coffee link to the Reclaim menu and Library.
+
 ## 1.0.0
 
 First stable release for Chrome and Firefox desktop.

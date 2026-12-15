@@ -34,6 +34,13 @@ function dom(html,url){
  w[api]={runtime:{...events,onMessage,sendMessage:m=>send(m,url)},storage:{...storage,onChanged:event()},permissions:{request:async()=>true}};
  return {w,d:w.document,roots,onMessage,errors};
 }
+const tipUrl='https://buymeacoffee.com/alwalt';
+function checkSupport(root){
+ const links=root.querySelectorAll('a[href="'+tipUrl+'"]');
+ assert.equal(links.length,1);
+ assert.equal(links[0].target,'_blank');
+ assert(links[0].relList.contains('noreferrer')&&links[0].relList.contains('noopener'));
+}
 async function client(){
  const env=dom('<main><div data-ad-slot></div><div data-ad-slot>Keep me</div></main>','https://example.org/');
  const {w,d,roots,onMessage,errors}=env;
@@ -41,9 +48,11 @@ async function client(){
  await wait(()=>d.querySelector('[data-fit]'));
  assert.equal(d.querySelectorAll('[data-fit]').length,1);
  assert.match(roots[0].textContent,/WORD OF THE DAY/);
+ assert(!roots.some(r=>r.querySelector('a[href="'+tipUrl+'"]')));
  onMessage.run({type:'open'},events,()=>{});
  const dialog=roots.find(r=>r.querySelector('dialog')).querySelector('dialog');
  assert(dialog.open);assert(dialog.textContent.includes('Library'));
+ checkSupport(dialog.querySelector('footer'));
  Array.from(dialog.querySelectorAll("nav button")).find(b=>b.textContent==="This site").click();
  const mode=dialog.querySelector('#site-placement');
  mode.value='off';mode.onchange();assert.equal(d.querySelectorAll('[data-fit]').length,0);
@@ -72,6 +81,7 @@ async function client(){
  assert.match(preview.d.querySelector('#reclaim-preview-status').textContent,/3 of 3/);
  preview.w.close();
  const opt=dom(file('options.html'),page);
+ checkSupport(opt.d);
  assert(opt.d.querySelector('a[href="privacy.html"]'));
  assert(file('privacy.html').includes('Copy report'));
  opt.w.eval(file('options.js'));
