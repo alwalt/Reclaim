@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.1 · Unreleased
+## 1.0.1
 
 - Add an optional Buy Me a Coffee link to the Reclaim menu and Library.
 
