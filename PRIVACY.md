@@ -1,6 +1,6 @@
 # Reclaim browser extension privacy policy
 
-Effective December 14, 2026. This policy covers the standalone Chrome and Firefox extensions. Reclaim has no analytics or developer-operated service that receives your browsing history.
+Effective December 15, 2026. This policy covers the standalone Chrome and Firefox extensions. Reclaim has no analytics or developer-operated service that receives your browsing history.
 
 ## Chrome Web Store Limited Use
 
@@ -8,9 +8,15 @@ Reclaim’s use and transfer of user data complies with the Chrome Web Store Use
 
 ## On your device
 
-Reclaim reads page structure on sites where you allow it to run. It checks elements, dimensions and placement rules locally to find places for cards. Your browser profile stores settings, site preferences, personal rules, card data, sync status and shuffle progress. These can include hostnames. Reclaim does not sync them between browser profiles.
+**Card placement.** On sites where you allow Reclaim to run, it checks the hostname, page structure, ad labels and element dimensions to find places for cards. Reclaim stores your preferences, personal rules, card data and refresh status in your browser profile. Site preferences and rules can include hostnames.
+
+**Reading progress.** To avoid repeating Readwise highlights, Reclaim checks how much of a card is visible and whether the tab is active and the window has focus. It counts a highlight as seen when at least half the card stays in view for three continuous seconds or when you select **Next**. Preview cards do not count. Reclaim saves your position in the shuffle and which highlights you’ve seen in the current batch. This progress stays in your browser profile and is never sent to Readwise.
+
+**Placement inspection.** While **Inspect placement** is open, Reclaim uses your pointer position and clicks to identify the element you want to inspect and suggest a rule. It does not record a history of pointer movements or clicks. Inspection happens locally. You choose whether to save a rule or share a report.
 
 Cards display on pages you visit. Anyone viewing your screen may see highlights or weather. Pause Reclaim on sensitive sites. Replacing an ad visually does not prevent the website from loading it or contacting its providers.
+
+Reclaim does not sync settings, cards or reading progress between browser profiles.
 
 ## Network requests
 
