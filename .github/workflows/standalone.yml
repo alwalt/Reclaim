@@ -45,7 +45,7 @@ jobs:
       - run: cd dist && sha256sum -c Reclaim-*.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: reclaim-${{ matrix.browser }}-alpha
+          name: reclaim-${{ matrix.browser }}-build
           path: |
             dist/Reclaim-*.zip
             dist/Reclaim-*.sha256
@@ -71,9 +71,13 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: reclaim-*-alpha
+          pattern: reclaim-*-build
           merge-multiple: true
           path: packages
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: source
       - name: Publish verified browser packages
         working-directory: packages
         env:
@@ -88,7 +92,9 @@ jobs:
             test "$(unzip -p "$base.zip" manifest.json | jq -r .version)" = "$version"
             assets+=("$base.zip" "$base.sha256")
           done
+          awk -v release="$version" '/^## / { show = ($2 == release); next } show' ../source/CHANGELOG.md > notes.md
+          test -s notes.md
           flags=()
           if [[ "$version" == 0.* ]]; then flags+=(--prerelease); fi
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Reclaim $GITHUB_REF_NAME" --generate-notes "${flags[@]}" "${assets[@]}"
+            --title "Reclaim $GITHUB_REF_NAME" --notes-file notes.md "${flags[@]}" "${assets[@]}"

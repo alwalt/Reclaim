@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.0
+
+First stable release for Chrome and Firefox desktop.
+
+- Replace ad spaces and supported sponsored posts with Readwise highlights, daily discoveries and local weather.
+- Try the offline vocabulary collection without an account.
+- Choose placement per site and add personal rules alongside the built-in rules and optional EasyList markers.
+
+[Manual installation](https://github.com/alwalt/Reclaim/blob/v1.0.0/extension/README.md) · [Privacy policy](https://github.com/alwalt/Reclaim/blob/v1.0.0/PRIVACY.md)
+
 ## 0.99.4
 
 - Explain how EasyList expands placement coverage and mark it as recommended. Saved preferences stay unchanged.
