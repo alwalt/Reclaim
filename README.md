@@ -13,7 +13,7 @@ Reclaim turns ad spaces into reading breaks. See your Readwise highlights, a wor
 | Chrome 120+ | Chrome Web Store · Coming soon |
 | Firefox 142+ | Firefox Add-ons · Coming soon |
 
-[Install manually from GitHub](extension/README.md)
+[Manual installation](extension/README.md) · [GitHub releases](https://github.com/alwalt/Reclaim/releases)
 
 ## Get started
 

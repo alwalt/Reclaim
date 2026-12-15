@@ -34,6 +34,6 @@ The build writes an unpacked extension, ZIP and SHA-256 checksum under `dist/`. 
 
 ## Releases
 
-Update `extension/manifest.json` and [the changelog](CHANGELOG.md). After the checks pass on main, push a matching `vX.Y.Z` tag to publish both ZIPs and checksums on GitHub. Store submissions are separate.
+Update `extension/manifest.json` and [the changelog](CHANGELOG.md). After the checks pass on main, push a matching `vX.Y.Z` tag to publish both ZIPs and checksums on GitHub. Verify both downloads and update the [manual installation links](extension/README.md). Store submissions are separate.
 
 For Mozilla review, run `python3 -m tools.firefox_source` after building Firefox. It creates a separate source archive and verifies that it reproduces the extension ZIP.
