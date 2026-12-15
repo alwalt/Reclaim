@@ -4,7 +4,7 @@
 
 Reclaim turns ad spaces into reading breaks. See your Readwise highlights, a word of the day, history, Wikipedia articles and local weather while you browse. The standalone browser extension works alongside your ad blocker and keeps a library on this device for offline use.
 
-![A Readwise highlight from Seneca’s On the Shortness of Life in place of a sponsored post in Reddit’s dark mode feed](docs/screenshots/reddit-readwise.png)
+![The same Reddit feed before and after Reclaim replaces a sponsored post with a sample Readwise highlight from Walden](docs/screenshots/reddit-comparison.png)
 
 ## Try Firefox desktop
 
@@ -20,9 +20,15 @@ A Firefox 142+ test build shares the Chrome library and placement code. Follow t
 
 This developer build requires manual updates. Each Chrome profile keeps its own settings and highlights. Existing server data stays on your server. See the [extension guide](extension/README.md) for permissions, storage, updates and troubleshooting.
 
+## Your library
+
+Choose which sources appear and how often you see them. The Firefox preview below uses sample data.
+
+![Reclaim Library with Readwise highlights enabled, daily discoveries and card rotation settings](docs/screenshots/library.png)
+
 ## Browser controls
 
-Pin Reclaim and click its icon to inspect a placement, change how cards look, pause a site or add a rule. Reclaim uses [community placement rules](rules/README.md) and downloads EasyList rules daily by default. To use only built-in and personal rules, uncheck **Add EasyList rules** in **Library → Placement rules** and save. [Contributions](CONTRIBUTING.md) are welcome.
+Pin Reclaim and click its icon to inspect a placement, change how cards look, pause a site or add a rule. Reclaim uses [community placement rules](rules/README.md) and downloads EasyList rules daily by default. To use only built-in and personal rules, uncheck **Add EasyList rules** in **Library → Placement rules** and save. See the [roadmap](ROADMAP.md) for proposed Readwise improvements or [contribute to Reclaim](CONTRIBUTING.md).
 
 ## Self-hosted edition
 
