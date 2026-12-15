@@ -22,7 +22,7 @@ This developer build requires manual updates. Each Chrome profile keeps its own 
 
 ## Browser controls
 
-Pin Reclaim and click its icon to inspect a placement, change how cards look, pause a site or add a rule. Reclaim uses [community placement rules](rules/README.md) and downloads EasyList markers daily by default. To use only built-in and personal rules, uncheck **Add EasyList markers** in **Library → Placement rules** and save. [Contributions](CONTRIBUTING.md) are welcome.
+Pin Reclaim and click its icon to inspect a placement, change how cards look, pause a site or add a rule. Reclaim uses [community placement rules](rules/README.md) and downloads EasyList rules daily by default. To use only built-in and personal rules, uncheck **Add EasyList rules** in **Library → Placement rules** and save. [Contributions](CONTRIBUTING.md) are welcome.
 
 ## Self-hosted edition
 
