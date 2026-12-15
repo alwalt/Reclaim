@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.99.2 · Browser alpha
+
+- Build Chrome and Firefox desktop extensions with the same version number. Firefox requires version 142 or later.
+- Preview and copy placement reports locally. Opening GitHub no longer includes the site name or diagnostics in the URL.
+- Include a privacy policy in both packages and link to it from the Library.
+
 ## Standalone browser alpha 1
 
 - Recognize Yahoo’s sponsored feed rows and multi-slot sidebar. Omit the Chrome-only version name from Firefox packages.

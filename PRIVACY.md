@@ -1,0 +1,30 @@
+# Reclaim browser extension privacy policy
+
+Effective December 14, 2026. This policy covers the standalone Chrome and Firefox extensions. Reclaim has no analytics or developer-operated service that receives your browsing history.
+
+## On your device
+
+Reclaim reads page structure on sites where you allow it to run. It checks elements, dimensions and placement rules locally to find places for cards. Your browser profile stores settings, site preferences, personal rules, card data, sync status and shuffle progress. These can include hostnames. Reclaim does not sync them between browser profiles.
+
+Cards display on pages you visit. Anyone viewing your screen may see highlights or weather. Pause Reclaim on sensitive sites. Replacing an ad visually does not prevent the website from loading it or contacting its providers.
+
+## Network requests
+
+Providers receive your IP address and normal connection information. Reclaim does not send the page you are browsing to its card providers.
+
+- **EasyList** is enabled by default. Reclaim downloads placement rules from easylist.to on first use and daily. Matching happens locally. Clear **Add EasyList rules** in the Library and save to stop downloads and matching.
+- **Readwise** is optional. Connecting stores your API token in the browser profile without extra encryption. Reclaim sends it over HTTPS to readwise.io to verify access and import highlights and book information. It checks for changes daily. The integration only reads your account.
+- **Daily discoveries** are optional. Reclaim requests history and encyclopedia entries from English Wikipedia and vocabulary from English Wiktionary.
+- **Weather** is optional. Searching sends your search text to Open-Meteo. The browser stores your selected location and units. Forecast and air quality requests send coordinates to Open-Meteo, and forecasts include unit preferences. Enabled weather refreshes every 30 minutes.
+
+Manual refreshes can also contact enabled providers. Firefox asks for optional data permissions for Readwise authentication and weather location information.
+
+## Sharing a placement report
+
+**Report website** shows a local preview that can include the hostname, version, element details, dimensions and placement rule. **Copy report** puts the text on your clipboard, which may sync through your device settings. **Open GitHub** opens the issue page without attaching the report or sending the referring page. Review and redact details before pasting them into GitHub. Submitted issues are public. Opening external links connects you to the linked service.
+
+## Removing data and getting help
+
+Disabling a source stops its scheduled refreshes. Cached data and saved credentials can remain. **Disconnect & erase** removes the Readwise token, imported library and reading progress from this profile. It leaves your Readwise account intact. Uninstalling the extension normally clears its local storage. Clipboard copies, exported files and data already shared with providers or GitHub are separate.
+
+For questions, [contact the maintainer on GitHub](https://github.com/alwalt/Reclaim/issues). Leave tokens, personal highlights and private site details out of public issues.

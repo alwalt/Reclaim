@@ -8,7 +8,7 @@ title: "[Placement] "
 
 ## What happened
 
-## Browser, userscript version, ad blocker and placement mode
+## Browser, Reclaim version, ad blocker and placement mode
 
 ## Reclaim → This site details
 

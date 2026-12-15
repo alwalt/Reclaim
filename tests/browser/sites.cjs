@@ -381,10 +381,12 @@ async function redditFeed(){
  const selectRule=openPicker();
  buttons(selectRule,'Report website').click();
  assert.equal(opened,null);
- buttons(selectRule,'Open GitHub draft').click();
- assert.equal(opened.origin+opened.pathname,'https://github.com/alwalt/Reclaim/issues/new');
- const body=opened.searchParams.get('body');
+ buttons(selectRule,'Copy report').click();
+ const body=selectRule.querySelector('textarea').value;
  assert(body.includes('www.example.net##div.sidebar-ad'));assert(!/private|secret|Account/.test(body));
+ assert.equal(opened,null);
+ buttons(selectRule,'Open GitHub').click();
+ assert.equal(opened.href,'https://github.com/alwalt/Reclaim/issues/new');
  buttons(selectRule,'Try rule').click();
  assert(sidebar.querySelector('[data-fit]'));assert(!settings[personal]);
  assert.equal(local.d.querySelectorAll('.sidebar-ad [data-fit]').length,1);

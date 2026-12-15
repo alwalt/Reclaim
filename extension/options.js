@@ -32,7 +32,7 @@ for(const [k,v] of Object.entries({highlight:'Readwise',...labels,weather:'Weath
 }
 let locationChoice=null,choices=[],dirty=false,busy=false;
 const manifest=ext.runtime.getManifest();
-$('version').textContent=manifest.version_name||manifest.version;
+$('version').textContent=manifest.version;
 function changed(){
  dirty=true;$('saved').textContent='Unsaved changes';
  $('weights').hidden=$('mix').value!=='weighted';

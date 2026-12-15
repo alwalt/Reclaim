@@ -1067,14 +1067,15 @@ function startInspector(){
  const reportSite=node('button',actions,'Report website');
  const draft=node('div',panel);draft.hidden=true;
  const summary=node('pre',draft);
- node('p',draft,'Opening GitHub shares this draft with GitHub. Review it there before submitting a public issue.');
- const open=node('button',draft,'Open GitHub draft');
+ node('p',draft,'Check the site name and rule for private details. Copy the report, then paste only what you want to share into a public issue. Open GitHub sends no report details.');
+ const copyReport=node('button',draft,'Copy report');
+ const open=node('button',draft,'Open GitHub');
  const again=node('button',actions,'Pick another'),exit=node('button',actions,'Close');
  const notice=node('div',panel);notice.setAttribute('role','status');
  let selection=null;
  function reset(){
   draft.hidden=reportSite.hidden=test.hidden=save.hidden=true;
-  selection=null;frame.hidden=true;info.hidden=copyRule.hidden=copyInfo.hidden=again.hidden=true;
+  selection=null;summary.textContent='';frame.hidden=true;info.hidden=copyRule.hidden=copyInfo.hidden=again.hidden=true;
   head.style.borderColor='';message.textContent='Point to a space and click to inspect. Esc exits.';
   notice.textContent='';panel.className='';
  }
@@ -1122,13 +1123,10 @@ function startInspector(){
  reportSite.onclick=()=>{
   summary.textContent='[Placement] '+site+'\n\nReclaim v'+scriptVersion+'\n'+selection.info+'\n\nWhat I expected\n\nWhat happened\n';
   draft.hidden=!draft.hidden;
+  if(!draft.hidden)copyReport.focus();
  };
- open.onclick=()=>{
-  const url=new URL('https://github.com/alwalt/Reclaim/issues/new');
-  url.searchParams.set('title','[Placement] '+site);
-  url.searchParams.set('body',summary.textContent.split('\n').slice(2).join('\n'));
-  window.open(url.href,'_blank','noopener,noreferrer');
- };
+ copyReport.onclick=()=>copy(summary.textContent);
+ open.onclick=()=>window.open('https://github.com/alwalt/Reclaim/issues/new','_blank','noopener,noreferrer');
  copyRule.onclick=()=>copy(selection.line);copyInfo.onclick=()=>copy(selection.info);
  again.onclick=reset;exit.onclick=stop;stopInspector=stop;restartReading();
  screen.onpointermove=e=>pick(e,false);

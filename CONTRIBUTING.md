@@ -2,7 +2,7 @@
 
 ## Report a placement problem
 
-In **This site → Inspect placement**, click the affected area and select **Report website**. Review the preview before opening the GitHub draft. You can also open a [website placement issue](https://github.com/alwalt/Reclaim/issues/new?template=website.md). Include a public page, browser, extension version, ad blocker and placement mode. Check **Reclaim → This site** for placement details. Crop screenshots and remove account details, personal cards, tokens and private network addresses.
+In **This site → Inspect placement**, click the affected area and select **Report website**. Review the local preview, choose **Copy report**, then **Open GitHub**. Paste only the details you want to share. Reclaim leaves the issue form unfilled. You can also open a [website placement issue](https://github.com/alwalt/Reclaim/issues/new?template=website.md). Include a public page, browser, extension version, ad blocker and placement mode. Check **Reclaim → This site** for placement details. Crop screenshots and remove account details, personal cards, tokens and private network addresses.
 
 ## Add a rule
 

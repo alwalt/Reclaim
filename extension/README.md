@@ -26,11 +26,13 @@ For updates, replace the build in the same folder, click **Reload** on the exten
 
 ## What stays local
 
+See the [privacy policy](../PRIVACY.md) for details about provider requests and optional reports.
+
 - Each browser profile has its own library, placement settings and shuffle progress. This alpha does not import server settings, sync across devices or offer named server profiles.
 - The extension can run on HTTP and HTTPS pages to find placements. Highlights can appear on sites you visit. Use site controls to exclude sensitive sites. Keep private content out of the library if it should never appear on a webpage.
 - The worker stores your Readwise token and highlights in extension IndexedDB without extra encryption. The token goes only to Readwise. **Disconnect** deletes the local token and imported library. Never put a token in the source or ZIP.
 - Starter cards work offline. New profiles download EasyList from easylist.to on first use and daily thereafter. The extension requests access to that host at installation. Saved choices take priority. To stop downloads and matching, clear **Add EasyList rules** in **Placement rules** and save. Existing cached rules may remain on disk. Enabled sources contact their providers directly. City searches send the search text to Open-Meteo. Forecasts use the selected coordinates. EasyList supplies a limited set of placement rules, matched locally.
-- While Chrome runs, Reclaim checks for updates every five minutes. Readwise and EasyList refresh daily, calendar sources refresh on a new local day and weather refreshes every 30 minutes. Offline, cached cards may reflect an earlier day. Forecasts expire after 24 hours. Reconnect and use **Refresh now** for an immediate retry.
+- While the browser runs, Reclaim checks for updates every five minutes. Readwise and EasyList refresh daily, calendar sources refresh on a new local day and weather refreshes every 30 minutes. Offline, cached cards may reflect an earlier day. Forecasts expire after 24 hours. Reconnect and use **Refresh now** for an immediate retry.
 - The preview leaves shuffle progress alone. Regular browsing draws from shuffled batches of 20 highlights. A new import may reset the shuffle when the set of highlights changes.
 
 ## Build and test

@@ -2,6 +2,7 @@
 from pathlib import Path
 import argparse
 import hashlib
+from html import escape
 import json
 import re
 import zipfile
@@ -52,7 +53,6 @@ def build(browser="chrome"):
     target = manifest.copy()
     if firefox:
         target.pop("minimum_chrome_version")
-        target.pop("version_name", None)
         target["background"] = {"scripts": ["worker.js"], "type": "module"}
         target["options_ui"] = {"page": target.pop("options_page"), "open_in_tab": True}
         target["browser_specific_settings"] = {"gecko": {
@@ -69,6 +69,18 @@ def build(browser="chrome"):
         shutil.copyfile(src/name,out/name)
     for notice in notices:
         shutil.copyfile(root/notice, out/notice)
+    policy = escape((root/"PRIVACY.md").read_text())
+    policy = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", policy)
+    policy = re.sub(r"\[([^]]+)\]\((https://github.com/alwalt/Reclaim/issues)\)", r'<a href="\2">\1</a>', policy)
+    blocks = []
+    for line in policy.splitlines():
+        if line:
+            tag = "h1" if line.startswith("# ") else "h2" if line.startswith("## ") else "p"
+            blocks.append(f"<{tag}>{line.lstrip('# ')}</{tag}>")
+    (out/"privacy.html").write_text(
+        '<!doctype html><html lang="en"><meta charset="utf-8"><title>Reclaim · Privacy</title>'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        '<link href="options.css" rel="stylesheet"><main class="wrap">' + "".join(blocks) + '</main></html>')
     (out/"content.js").write_text(client())
     sample=(root/"server/preview.html").read_text().split("<footer>")[0]
     (out/"preview.html").write_text(sample.replace("Missing cards? Check that Reclaim is enabled and uses this feed address.","Opening your library…")+
@@ -78,7 +90,7 @@ def build(browser="chrome"):
         icon(int(size), out)
     archive=out.parent/f"Reclaim-{browser.title()}-{version}.zip"
     expected={"manifest.json","worker.js","sources.js","content.js","options.html","options.js","options.css",
-              "preview.html",*notices,*manifest["icons"].values()}
+              "preview.html","privacy.html",*notices,*manifest["icons"].values()}
     if {p.name for p in out.iterdir()}-expected-{".DS_Store","_metadata"}:
         raise ValueError("Unexpected file in extension output directory")
     with zipfile.ZipFile(archive,"w") as z:
