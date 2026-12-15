@@ -147,7 +147,7 @@ function discover(root,deep=true){
    for(const {rule,domain,target,needle,has} of rules){
     if(needle&&!value?.includes(needle))continue;
     if(discovered.size>=128)return;
-    if(active.has(rule)||exceptions.has(rule)||exceptions.has(el.localName+rule))continue;
+    if(discovered.has(rule)||exceptions.has(rule)||exceptions.has(el.localName+rule))continue;
     if(key!==rule&&!el.matches(target))continue;
     if(has)relatedTargets.add(target);
     discovered.add(rule);active.add(rule);scopes.set(rule,domain);
@@ -449,7 +449,7 @@ function attach(slot,host,getCards=()=>cards){
 const protectedArea='[contenteditable],input,textarea,select,summary,label,[role="button"],[role="link"],[role="textbox"],[role="menu"],[role="toolbar"],nav,header,footer,aside[aria-label="Related"],figure,dialog,a,button,form,[role="dialog"],[role="navigation"]';
 const content='input,textarea,select,[contenteditable],button,a[href],h1,h2,video,form,[data-testid="article-body"]';
 let report=[];
-// Only bundled placement rules can authorize hiding media. Require a single
+// Bundled fallback for single ad creatives. Require a single
 // creative inside an otherwise empty chain of non-interactive wrappers.
 function adCreative(root,own){
  let parent=root;
@@ -549,7 +549,7 @@ function yahooPlacement(slot){
     slot.textContent.replace(/Advertisement/g,'').trim())return;
  return sponsoredPlacement(slot,slot.parentElement);
 }
-// Only a bundled, exact-host rule can replace an occupied post.
+// Bundled fallback for Reddit, including when EasyList is disabled.
 function redditPlacement(slot){
  const feed=slot.parentElement;
  if(site!=='www.reddit.com'||!active.has('shreddit-ad-post')||
@@ -591,20 +591,25 @@ function sponsoredPlacement(slot,feed){
 function sponsoredDetail(mode){
  return mode==='restored'?'Restored sponsored placement':'Sponsored content replacement';
 }
-// An imported selector alone never authorizes replacing a populated post.
-function xPlacement(slot){
- const cell=slot.closest('div[data-testid="cellInnerDiv"]');
- const tweets=slot.querySelectorAll('article');
- if(!cell||cell.querySelectorAll('article').length!==1||slot.closest(protectedArea+',article')||tweets.length!==1||
-    !tweets[0].matches('[data-testid="tweet"]')||slot.querySelector('form,input,textarea,[contenteditable]')||
-    !(slot.matches('div[data-testid="cellInnerDiv"] > div > div[class] > div[class][data-testid="placementTracking"]')||
-      slot.querySelector('div[data-testid$="-impression-pixel"]'))||
-    !Array.from(discovered).some(rule=>rule.includes('[data-testid="placementTracking"]')&&slot.matches(rule)))
-  return {reason:'Unverified X placement'};
- const labeled=Array.from(tweets[0].querySelectorAll('span')).some(el=>
-  !el.children.length&&/^(Ad|Promoted)$/.test(el.textContent.trim())&&
-  !el.closest('[data-testid="tweetText"],[data-testid="User-Name"],a,button,[role="link"],[role="button"]'));
- return labeled?sponsoredPlacement(slot,slot.parentElement):{reason:'Missing X ad label'};
+// EasyList identifies the ad. Reclaim checks only whether this container
+// can be replaced with a reversible sibling without taking over page controls.
+const protectedRegion='nav,main,form,dialog,[role="navigation"],[role="main"],[role="dialog"],[role="search"],[role="feed"],[role="menu"],[role="toolbar"]';
+function easyPlacement(slot){
+ const own=slots.get(slot)?.host;
+ if(slot.closest(protectedArea+',shreddit-ad-post,[role="navigation"],[role="search"],[role="alert"],[role="status"],[aria-live]')||
+    slot.matches(protectedRegion+',[tabindex],[onclick]')||
+    slot.querySelector(protectedRegion+',input,textarea,select,[contenteditable],[role="textbox"],[data-testid="article-body"]')||
+    (document.activeElement!==own&&slot.contains(document.activeElement)))return {reason:'Protected page content'};
+ if(!slot.textContent.trim()&&emptyChain(slot,own)&&!getComputedStyle(slot).backgroundImage?.includes('url('))return;
+ if(!restore)return {reason:'Populated EasyList slot requires Restore'};
+ // Inserting a sibling or setting display:none could invalidate these rules
+ // and cause repeated detach/reattach cycles.
+ if(!Array.from(discovered).some(rule=>!/:(?:first|last|only|nth)-|\[style\b/i.test(rule)&&slot.matches(rule)))
+  return {reason:'Unstable placement selector'};
+ const result=sponsoredPlacement(slot,slot.parentElement);
+ if(result.sponsored==='replace'&&!slots.get(slot)?.display&&slot.getBoundingClientRect().height<80)
+  return {reason:'Reserved space too small'};
+ return result;
 }
 function emptyChain(slot,own){
  let el=slot;
@@ -619,24 +624,19 @@ function emptyChain(slot,own){
 }
 function placement(slot){
  if(slot.localName==='shreddit-ad-post')return redditPlacement(slot);
+ const imported=discovered.size&&slot.matches('div,section,aside,ins')&&
+  Array.from(discovered).some(rule=>slot.matches(rule));
+ if(imported){
+  if(Array.from(exceptions).some(r=>simplePattern.test(r)&&slot.matches(r)))return {reason:'Excluded by rule'};
+  const replacement=easyPlacement(slot);
+  if(replacement)return replacement;
+ }
  if(yahooSite){
   const yahoo=yahooPlacement(slot);
   if(yahoo)return yahoo;
  }
  if(!slot.matches('div,section,aside,ins'))return {reason:'Unsupported element'};
  const siblingLabel=adjacent&&slot.matches(adjacent);
- const imported=discovered.size&&!slot.matches(baseSelector);
- if(imported){
-  if(Array.from(exceptions).some(r=>simplePattern.test(r)&&slot.matches(r)))return {reason:'Excluded by rule'};
-  if(/^(www\.)?(x|twitter)\.com$/.test(site)&&slot.matches('div[data-testid="placementTracking"]'))return xPlacement(slot);
-  if(slot.matches('[role],[tabindex],[onclick]')||
-     (slot.hasAttribute('aria-label')&&!/^(advertisement|ads?)$/i.test(slot.getAttribute('aria-label')))||
-     slot.closest('shreddit-ad-post,[role="alert"],[role="status"],[aria-live]')||
-     slot.querySelector(baseSelector)||!emptyChain(slot,slots.get(slot)?.host)||
-     slot.textContent.trim()||getComputedStyle(slot).backgroundImage?.includes('url(')){
-   return {reason:'Community marker contains content'};
-  }
- }
  if(!siblingLabel&&slot.parentElement?.closest(baseSelector))return {reason:'Nested marker'};
  if(slot.closest(protectedArea)||slot.querySelector(content))return {reason:'Protected page content'};
  let railMedia;
@@ -755,11 +755,17 @@ function scan(){
 function scanSlots(){
  report=[];
  const markers=new Set(document.querySelectorAll(selector));
+ for(const {host} of slots.values())markers.delete(host);
  for(const slot of watched)if(!markers.has(slot)){sizes?.unobserve(slot);watched.delete(slot)}
  for(const slot of markers)if(!watched.has(slot)){sizes?.observe(slot);watched.add(slot)}
  const planned=new Map(),anchors=new Set();
  for(const slot of markers){
-  if(discovered.size&&planned.has(slot.parentElement?.closest(selector)))continue;
+  // A skipped intermediate marker must not allow a second nested card.
+  if(discovered.size){
+   let ancestor=slot.parentElement;
+   while(ancestor&&!planned.has(ancestor))ancestor=ancestor.parentElement;
+   if(ancestor)continue;
+  }
   if(yahooSite&&planned.get(slot.parentElement?.closest(yahooStream+','+yahooStack))?.sponsored)continue;
   const {anchor,depth,reason,fit=false,labeled=false,sponsored=false,media}=placement(slot);
   if(reason||anchors.has(anchor)){report.push(reason||'Shared wrapper');continue}
@@ -923,7 +929,7 @@ function inspectRegion(target){
   }
  }
  const bounds=(placed&&!placed[1].fit?placed[1].host:candidate).getBoundingClientRect();
- let rule=marker&&Array.from(active).find(r=>candidate.matches(r));
+ let rule=marker&&(Array.from(discovered).find(r=>candidate.matches(r))||Array.from(active).find(r=>candidate.matches(r)));
  if(rule&&mounts.size){
   const mount=candidate.firstElementChild;
   for(const [parent,children] of mounts){
@@ -1172,7 +1178,7 @@ function openMenu(draft){
    reset.id='reset-placement';reset.onclick=()=>setMode('default');
   }
   node('p',mode,paused?'Off. Your ad blocker stays in control.':restore?
-   'Restore can add space beside hidden slots and replace verified ads, including verified Reddit and X posts.':
+   'Restore can add space beside hidden slots and replace ads matched by EasyList or built-in rules.':
    'Fill uses existing space and skips hidden slots and sponsored posts.');
   if(onBreak()){
    const end=readPref(breakKey,0);
@@ -1188,7 +1194,7 @@ function openMenu(draft){
    };
   }
   if(paused)return;
-  if(community.size)node('p',mode,'EasyList · '+discovered.size+' matching ad selectors');
+  if(community.size)node('p',mode,'EasyList · '+Array.from(discovered).filter(rule=>document.querySelector(rule)).length+' matching ad selectors');
   node('button',mode,'Inspect placement').onclick=()=>{dialog.close();startInspector()};
   const details=node('details',sitePage);
   node('summary',details,report.length+' ad markers \u00b7 '+slots.size+' inline cards');

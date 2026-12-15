@@ -55,7 +55,7 @@ Restore mode also supports a single image or frame in the Yahoo homepage feed pl
 
 The EasyList importer accepts classes and IDs without requiring ad keywords. It also supports selected attributes, descendant and child selectors, limited `:not()`, `:is()` and positional tests, and one terminal `:has()`. Targets must identify a container by class, ID or attribute. Reclaim considers only div, section, aside and ins elements for imported placements. It supports comma-separated domains, exclusions and domain-scoped cosmetic exceptions. The browser revalidates selectors and activates up to 128 candidates per page. Network rules, scriptlets and style actions are ignored.
 
-Imported rules normally require an empty slot. On X and Twitter, Restore mode also checks for a tracking container within a feed cell, a recognized structure or impression pixel, one tweet and an Ad or Promoted label outside the tweet text. Fill mode skips these posts. These rules apply only to EasyList. Personal and bundled rules retain the syntax above.
+In Restore mode a full EasyList match can replace a populated container, including a sponsored post on X. No second label or site rule is required. Reclaim checks space, skips protected areas such as forms and navigation, and avoids duplicate cards inside replaced elements. Populated slots matched only by position or inline style are skipped because inserting a card can change the match. The original element stays in the page and reappears when the match ends or Reclaim is turned off, unless another blocker hides it. Fill mode leaves populated slots alone. Personal rules alone cannot authorize replacing occupied slots.
 
 ## Distribution
 

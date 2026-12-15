@@ -235,6 +235,7 @@ async function redditFeed(){
  await settle();off.w.close();
  await redditFeed();
  await advancedMarkers();
+ await occupiedMarkers();
  const communityURL='https://news.sample.org/story';
  const community=setup('<main><div class="ad-rail"></div><div class="ad-promo"><img></div><div class="ad-denied"></div><div class="ad-ignored"></div><div class="xyz123"></div></main>',communityURL);
  const cacheKey='reclaim-easylist-v1';
@@ -483,11 +484,11 @@ async function advancedMarkers(){
  const tick=()=>new Promise(resolve=>setTimeout(resolve,400));
  const tweet='<article data-testid="tweet"><span>Ad</span><div data-testid="tweetText">Message</div></article>';
  const cell=(id,body,attr='')=>'<div data-testid="cellInnerDiv"><div><div class="wrap"><div data-testid="placementTracking" id="'+id+'" '+attr+'>'+body+'</div></div></div></div>';
- const markup='<div class="abc123"></div><div class="abc123 skip"></div><div class="abc123" tabindex="0"></div><div class="abc123">News</div>'+
+ const markup='<div class="abc123"></div><div class="abc123 skip"></div><div class="abc123" tabindex="0"></div><div class="abc123 skip">News</div>'+
   '<div class="rail"><div data-unit="side box"></div></div><div class="m42"><span class="placeholder"></span></div>'+
-  cell('paid',tweet,'class="post"')+
+  cell('paid',tweet.replace('<span>Ad</span>',''),'class="post"')+
   cell('hidden',tweet+'<div data-testid="ad-impression-pixel"></div>','style="display:none"')+
-  cell('ordinary',tweet.replace('<span>','<span data-testid="tweetText">'),'class="post"')+
+  cell('ordinary',tweet.replace('<span>','<span data-testid="tweetText">'))+
   cell('unmatched',tweet)+'<div class="news"><div id="later"></div></div><div class="ad-frame"></div>';
  const {d,w}=setup(markup,'https://x.com/home');
  const count=()=>d.querySelectorAll('[data-reclaim-sponsored]').length;
@@ -500,7 +501,7 @@ async function advancedMarkers(){
  assert.equal(d.querySelector('#paid').style.display,'none');
  assert.equal(d.querySelector('#ordinary').style.display,'');
  assert.equal(d.querySelector('#unmatched').style.display,'');
- d.querySelector('#paid span').textContent='User';
+ d.querySelector('#paid').removeAttribute('class');
  d.querySelector('#hidden > div').remove();
  d.querySelector('#later').setAttribute('data-ad-slot','1');
  d.querySelector('.ad-frame').innerHTML='<div data-ad-id="3"></div>';
@@ -522,5 +523,46 @@ async function advancedMarkers(){
   page.w.close();
  }
  delete settings[mode];
- console.log('PASS EasyList domains, nested selectors, X label verification, recycling, Fill, Off and opt-out');
+ console.log('PASS EasyList domains, nested selectors, X replacement without a label, recycling, Fill, Off and opt-out');
+}
+
+async function occupiedMarkers(){
+ const cache='reclaim-easylist-v1',mode='reclaim-placement:example.org';
+ settings[mode]='restore';
+ settings[cache]={list:{version:'1234567890abcdef',groups:{'':['.xyz','div.ad-slot','.shell:has(.creative)']}}};
+ const {d,w,menus,roots}=setup('<main>'+
+  '<div class="xyz" id="full" style="display:flex!important"><a href="/more">Read more</a><img><button>Details</button></div>'+
+  '<div class="ad-slot" id="overlap"><iframe></iframe></div>'+
+  '<div class="shell" id="outer"><div class="creative xyz"><div class="xyz">Sponsored</div></div></div>'+
+  '<div class="xyz"><form><input></form></div><nav><div class="xyz">Menu</div></nav>'+
+  '<div class="xyz"><nav>Links</nav></div><div class="xyz" id="tiny">Ad</div>'+
+  '<div class="shell">Unmatched</div><div class="xyz" id="late"></div></main>');
+ const original=d.querySelector('#full'),link=original.firstChild;
+ d.querySelector('#tiny').getBoundingClientRect=()=>({width:300,height:20});
+ const tick=()=>new Promise(resolve=>setTimeout(resolve,400));
+ const count=()=>d.querySelectorAll('[data-reclaim-sponsored]').length;
+ await run(w,source);
+ assert.equal(count(),3);
+ for(const id of ['full','overlap','outer'])assert.equal(d.getElementById(id).style.display,'none');
+ assert(d.querySelector('#late [data-fit]'));
+ d.querySelector('#late').insertAdjacentHTML('beforeend','<a href="#">Loaded creative</a>');
+ await tick();
+ assert.equal(count(),4);
+ assert.equal(d.querySelector('#late').style.display,'none');
+ original.classList.remove('xyz');
+ await tick();
+ assert.equal(count(),3);
+ assert.equal(original.style.display,'flex');
+ assert.equal(original.style.getPropertyPriority('display'),'important');
+ assert.equal(original.firstChild,link);
+ menus.Reclaim();
+ const controls=roots.find(r=>r.querySelector('dialog')).querySelector('dialog');
+ Array.from(controls.querySelectorAll('button')).find(b=>b.textContent==='This site').click();
+ choose(controls,'off');
+ assert.equal(count(),0);
+ assert.equal(d.querySelector('#overlap').style.display,'');
+ assert.equal(d.querySelector('#late').style.display,'');
+ w.close();
+ delete settings[cache];delete settings[mode];
+ console.log('PASS EasyList populated ads, overlap, nesting, protected areas, size, late loads and restoration');
 }

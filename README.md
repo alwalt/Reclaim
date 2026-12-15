@@ -31,7 +31,7 @@ Choose which sources appear and how often you see them. The Firefox preview belo
 
 Click the Reclaim icon to inspect a placement, change how cards look, pause a site or add a rule.
 
-**Add EasyList rules (recommended)** is on by default. Daily downloads help Reclaim recognize ad spaces on more sites. To use only [built-in](rules/README.md) and personal rules, clear the checkbox in **Library → Placement rules** and save.
+**Add EasyList rules (recommended)** is on by default. In **Restore hidden spaces**, Reclaim can replace ads that have already loaded when their containers match EasyList. Choose **Fill existing spaces** to leave occupied slots alone. To use only [built-in](rules/README.md) and personal rules, clear the checkbox in **Library → Placement rules** and save.
 
 ## On the roadmap
 
