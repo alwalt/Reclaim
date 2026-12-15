@@ -51,6 +51,20 @@ npx --yes --ignore-scripts --package web-ext@10.10.0 web-ext lint -s dist/Reclai
 
 The build writes an unpacked extension, ZIP and SHA-256 checksum under `dist/`. The test runs the packaged files with simulated browser APIs, DOM, storage and Readwise responses. Before promotion, check permission prompts in Chrome, a real Readwise import, offline startup, and placement on Reddit, Yahoo and NYTimes with uBO Lite enabled. This is a developer build with no store distribution or automatic updates.
 
+## Packaging and releases
+
+[Browser builds](https://github.com/alwalt/Reclaim/actions/workflows/standalone.yml) creates separate Chrome and Firefox artifacts. Each contains an extension ZIP and its SHA-256 checksum. The Firefox job also prepares **firefox-review-source** for Mozilla. Download the browser and reviewer artifacts from the same run and extract the outer GitHub archives before uploading the inner ZIPs.
+
+To generate the reviewer ZIP locally after building Firefox, run `python -m tools.firefox_source`. This packages the build inputs, dependency versions and instructions. It rebuilds Firefox from the extracted sources and fails if the ZIP differs. Use the source ZIP in Mozilla’s source field and the regular Firefox ZIP in the add-on field.
+
+### Publish a GitHub release
+
+1. Update `version` in `extension/manifest.json` and record the changes in the changelog. Merge and check the build on main.
+2. From a clean, up-to-date main checkout, create and push a matching tag. For example, run `git tag v0.99.2` and `git push origin v0.99.2` for version 0.99.2.
+3. Check the tag run. A mismatched version or failed test blocks publication. After verification, GitHub publishes one release with both browser ZIPs and checksums. Versions starting with 0 are marked as pre-releases. The Firefox ZIP is unsigned and intended for temporary installation or submission to Mozilla.
+
+Regular pushes to main and manual workflow runs only build and test. Browser store submissions remain separate.
+
 ## Attribution
 
 See [third-party notices](../THIRD_PARTY_NOTICES.md) for the optional data sources, how Reclaim adapts them and their licenses. The ZIP includes a copy alongside the MIT license.
