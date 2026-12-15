@@ -4,7 +4,7 @@
 
 Reclaim turns ad spaces into reading breaks. See your Readwise highlights, a word of the day, history, Wikipedia articles and local weather while you browse. The standalone Chrome extension works alongside your ad blocker and keeps a library on this device for offline use.
 
-![A Readwise highlight from Seneca’s On the Shortness of Life in place of a sponsored post in Reddit’s dark mode feed](docs/screenshots/reddit-readwise.png)
+![The same Reddit feed before and after Reclaim replaces a sponsored post with a sample Readwise highlight from Walden](docs/screenshots/reddit-comparison.png)
 
 ## Install the standalone alpha
 
@@ -15,6 +15,12 @@ Reclaim turns ad spaces into reading breaks. See your Readwise highlights, a wor
 5. Choose **Preview cards** to try the offline starter collection. Connect your preferred sources in **Library**, then reload open tabs.
 
 This developer build requires manual updates. Each Chrome profile keeps its own settings and highlights. Existing server data stays on your server. See the [extension guide](extension/README.md) for permissions, storage, updates and troubleshooting.
+
+## Your library
+
+Choose which sources appear and how often you see them. The Firefox preview below uses sample data.
+
+![Reclaim Library with Readwise highlights enabled, daily discoveries and card rotation settings](docs/screenshots/library.png)
 
 ## Browser controls
 
