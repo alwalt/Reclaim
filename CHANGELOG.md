@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.99.4
+
+- Explain how EasyList expands placement coverage and mark it as recommended. Saved preferences stay unchanged.
+- Include the Chrome Web Store Limited Use statement in the public and bundled privacy policies.
+
 ## 0.99.3 · Browser alpha
 
 - Build both extensions and the Firefox review archive directly from the browser code, preview and placement rules.

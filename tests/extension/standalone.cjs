@@ -80,7 +80,7 @@ async function client(){
  assert(!opt.d.querySelector('#starter').hidden);
  const placement=opt.d.querySelector('#easylist').closest('section');
  assert(opt.d.querySelector('#easylist').checked);
- assert.equal(placement.querySelector('label').textContent,'Add EasyList rules');
+ assert.equal(placement.querySelector('label').textContent,'Add EasyList rules (recommended)');
  assert.equal(placement.querySelector('.credits').textContent,'Adapted from EasyList · CC BY-SA 3.0');
  assert.match(file('THIRD_PARTY_NOTICES.md'),/The EasyList authors/);
  for(const href of ['https://easylist.to/','https://creativecommons.org/licenses/by-sa/3.0/']){

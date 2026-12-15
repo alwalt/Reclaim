@@ -6,18 +6,20 @@ Reclaim turns ad spaces into reading breaks. See your Readwise highlights, a wor
 
 ![The same Reddit feed before and after Reclaim replaces a sponsored post with a sample Readwise highlight from Walden](docs/screenshots/reddit-comparison.png)
 
-## Try Firefox desktop
+## Install Reclaim
 
-A Firefox 142+ test build shares the Chrome library and placement code. Follow the [temporary installation instructions](extension/README.md#firefox-desktop). Each browser keeps its own data.
+| Browser | Extension store |
+| --- | --- |
+| Chrome 120+ | Chrome Web Store · Coming soon |
+| Firefox 142+ | Firefox Add-ons · Coming soon |
 
-## Install the Chrome alpha
+Store installations stay installed across browser restarts and receive updates automatically when browser settings allow. To try Reclaim before the listings go live, see the [manual installation guide](extension/README.md).
 
-1. Sign in to GitHub and open the [Chrome builds](https://github.com/alwalt/Reclaim/actions/workflows/standalone.yml?query=branch%3Amain). Choose a successful run on `main` and download **reclaim-chrome-alpha** under **Artifacts**. You can also [build from source](extension/README.md#build-and-test).
-2. Extract the download, then unzip the enclosed `Reclaim-Chrome-*.zip` into a permanent folder.
-3. Open `chrome://extensions`, enable **Developer mode** and choose **Load unpacked**. Select the folder containing `manifest.json`.
-4. Choose **Preview cards** to try the offline starter collection. Connect your preferred sources in **Library**, then reload open tabs.
+## Get started
 
-This developer build requires manual updates. Each Chrome profile keeps its own settings and highlights. See the [extension guide](extension/README.md) for permissions, storage, updates and troubleshooting.
+1. Open **Library → Preview cards** to try five vocabulary cards offline. No account is required.
+2. Choose your sources in **Library**. Connect Readwise for highlights or choose a city for weather. Each browser profile keeps its own settings and library.
+3. Reload open tabs and pin Reclaim to your toolbar for quick access to site controls.
 
 ## Your library
 
@@ -27,7 +29,9 @@ Choose which sources appear and how often you see them. The Firefox preview belo
 
 ## Browser controls
 
-Pin Reclaim and click its icon to inspect a placement, change how cards look, pause a site or add a rule. Reclaim uses [community placement rules](rules/README.md) and downloads EasyList rules daily by default. To use only built-in and personal rules, uncheck **Add EasyList rules** in **Library → Placement rules** and save. See the [roadmap](ROADMAP.md) for proposed Readwise improvements or [contribute to Reclaim](CONTRIBUTING.md).
+Click the Reclaim icon to inspect a placement, change how cards look, pause a site or add a rule.
+
+**Add EasyList rules (recommended)** is on by default. Daily downloads help Reclaim recognize ad spaces on more sites. To use only [built-in](rules/README.md) and personal rules, clear the checkbox in **Library → Placement rules** and save. See the [roadmap](ROADMAP.md) for proposed Readwise improvements or [contribute to Reclaim](CONTRIBUTING.md).
 
 ## Data sources and licenses
 

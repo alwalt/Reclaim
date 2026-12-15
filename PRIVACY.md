@@ -2,6 +2,10 @@
 
 Effective December 14, 2026. This policy covers the standalone Chrome and Firefox extensions. Reclaim has no analytics or developer-operated service that receives your browsing history.
 
+## Chrome Web Store Limited Use
+
+Reclaim’s use and transfer of user data complies with the Chrome Web Store User Data Policy, including its Limited Use requirements. Reclaim uses this data to provide the features described below. We do not sell user data or use it for advertising.
+
 ## On your device
 
 Reclaim reads page structure on sites where you allow it to run. It checks elements, dimensions and placement rules locally to find places for cards. Your browser profile stores settings, site preferences, personal rules, card data, sync status and shuffle progress. These can include hostnames. Reclaim does not sync them between browser profiles.
