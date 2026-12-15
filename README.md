@@ -31,7 +31,14 @@ Choose which sources appear and how often you see them. The Firefox preview belo
 
 Click the Reclaim icon to inspect a placement, change how cards look, pause a site or add a rule.
 
-**Add EasyList rules (recommended)** is on by default. Daily downloads help Reclaim recognize ad spaces on more sites. To use only [built-in](rules/README.md) and personal rules, clear the checkbox in **Library → Placement rules** and save. See the [roadmap](ROADMAP.md) for proposed Readwise improvements or [contribute to Reclaim](CONTRIBUTING.md).
+**Add EasyList rules (recommended)** is on by default. Daily downloads help Reclaim recognize ad spaces on more sites. To use only [built-in](rules/README.md) and personal rules, clear the checkbox in **Library → Placement rules** and save.
+
+## On the roadmap
+
+- Filter Readwise highlights by book, tag or favorite.
+- Import Anki decks (`.apkg`) and review flashcards offline.
+
+[Full roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md)
 
 ## Data sources and licenses
 

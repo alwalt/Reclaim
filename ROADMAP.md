@@ -19,3 +19,8 @@ These ideas are listed in suggested priority order. Check off an item when it sh
 - [ ] **Save selected text to Readwise.** This would introduce writes to the reader’s account. Before enabling it, review permissions and privacy, let readers preview the selected text, title and URL, and require an explicit save action.
 
 See the [Readwise API documentation](https://readwise.io/api_deets) for export fields, review endpoints and rate limits.
+
+## Anki
+
+- [ ] **Import decks from `.apkg` files.** Start with text cards. Let readers choose which decks appear alongside other cards and review offline without Anki Desktop.
+- [ ] **Track reviews locally.** Reveal the answer, then grade it to schedule the next review. Showing or skipping a card leaves its schedule unchanged. Progress stays in the browser profile and does not sync to Anki.
