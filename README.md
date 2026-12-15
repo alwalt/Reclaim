@@ -13,7 +13,7 @@ Reclaim turns ad spaces into reading breaks. See your Readwise highlights, a wor
 | Chrome 120+ | Chrome Web Store · Coming soon |
 | Firefox 142+ | Firefox Add-ons · Coming soon |
 
-Store installations stay installed across browser restarts and receive updates automatically when browser settings allow. To try Reclaim before the listings go live, see the [manual installation guide](extension/README.md).
+[Install manually from GitHub](extension/README.md)
 
 ## Get started
 

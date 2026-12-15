@@ -11,10 +11,29 @@ In **This site → Inspect placement**, click the affected area and select **Rep
 3. Run the checks below or let GitHub run them on your pull request. For changes to the engine, include a regression test in `tests/extension/sites.cjs` with both a match and a case that must be skipped.
 4. Open a pull request against main. Keep generated packages, personal configuration and full website captures out of the repository.
 
-## Development
+## Build and test
 
-Follow the [build and test guide](extension/README.md#build-and-test) to test both browsers. Edit the placement engine in `extension/client.js` and the list validator in `tools/placement_rules.py`. Rebuild after changes. Check the affected page with placement enabled and paused, and verify nearby links and controls remain usable.
+From the repository root with Python 3.12 and Node 22, in a virtual environment, run
+
+```sh
+python3 -m pip install -r extension/requirements.txt
+python3 -m unittest discover -s tests/python
+python3 -m tools.build_extension
+npm install --no-save --no-package-lock jsdom@20.0.3 fake-indexeddb@6.2.4
+node tests/extension/standalone.cjs
+node tests/extension/sites.cjs
+node tests/extension/shuffle.cjs
+python3 -m tools.build_extension --browser firefox
+node tests/extension/standalone.cjs firefox
+node tests/extension/sites.cjs firefox
+node tests/extension/shuffle.cjs firefox
+npx --yes --ignore-scripts --package web-ext@10.10.0 web-ext lint -s dist/Reclaim-Firefox --warnings-as-errors
+```
+
+The build writes an unpacked extension, ZIP and SHA-256 checksum under `dist/`. Test placement on a live page with Reclaim enabled and paused.
 
 ## Releases
 
-Set the version in `extension/manifest.json` and record user-visible changes in [the changelog](CHANGELOG.md). For fixes, include a regression test and link the issue when available. Follow the [release instructions](extension/README.md#packaging-and-releases) after the checks pass. Never reuse a published version for changed code.
+Update `extension/manifest.json` and [the changelog](CHANGELOG.md). After the checks pass on main, push a matching `vX.Y.Z` tag to publish both ZIPs and checksums on GitHub. Store submissions are separate.
+
+For Mozilla review, run `python3 -m tools.firefox_source` after building Firefox. It creates a separate source archive and verifies that it reproduces the extension ZIP.
