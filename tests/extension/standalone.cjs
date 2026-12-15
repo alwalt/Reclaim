@@ -82,6 +82,56 @@ async function client(){
  }
  assert.equal(opt.errors.length,0);opt.w.close();
 }
+async function delayedAds(){
+ const {w,d,onMessage,roots,errors}=dom(`<main>
+  <div class="ad-container"><div id="top_center-frontpage_1024" style="display:none"></div><div>Advertisement</div></div>
+  <div class="yahoo-nebula-ad-placeholder-image"></div>
+  <div id="sda-LREC3-iframe_1024"></div><div>Advertisement</div>
+  <div class="ad-slot"></div><div class="ad-banner"></div></main>`,'https://www.yahoo.com/');
+ try{
+  await w.eval(file('content.js'));
+  const [banner,tile,rail,label,google,ordinary]=d.querySelector('main').children;
+  const card=el=>el.querySelector('[data-fit]');
+  await wait(()=>[banner,tile,label,google,ordinary].every(card));
+  const initial=[banner,tile,label,google].map(card);
+  function add(parent,tag,id=''){
+   const el=d.createElement(tag);el.id=id;
+   el.style.setProperty('visibility','visible','important');
+   el.getClientRects=()=>[{width:600,height:168}];
+   parent.append(el);return el;
+  }
+  const frame=add(banner.firstElementChild,'iframe'),image=add(tile,'img');
+  const side=add(rail,'iframe'),gpt=add(google,'iframe','google_ads_iframe_123');
+  const other=add(ordinary,'iframe');
+  const hidden=el=>el.style.visibility==='hidden';
+  await wait(()=>[frame,image,side,gpt].every(hidden)&&!card(ordinary));
+  assert(!hidden(other));
+  [banner,tile,label,google].forEach((el,i)=>assert.equal(card(el),initial[i]));
+  banner.firstElementChild.style.display='block';banner.children[1].remove();
+  const next=add(tile,'img');image.remove();
+  await wait(()=>hidden(next)&&!hidden(image));
+  assert.equal(card(tile),initial[1]);assert.equal(card(banner),initial[0]);assert(hidden(frame));
+  const headline=d.createElement('h2');headline.textContent='Article';tile.append(headline);
+  await wait(()=>!card(tile)&&!hidden(next));assert(headline.isConnected);
+  onMessage.run({type:'open'},events,()=>{});
+  const dialog=roots.find(r=>r.querySelector('dialog')).querySelector('dialog');
+  Array.from(dialog.querySelectorAll('nav button')).find(b=>b.textContent==='This site').click();
+  const mode=value=>{const el=dialog.querySelector('#site-placement');el.value=value;el.onchange()};
+  mode('fill');
+  assert(!card(banner)&&!card(label)&&!card(google));
+  assert([frame,side,gpt].every(el=>!hidden(el)));
+  mode('restore');assert([frame,side,gpt].every(hidden));
+  mode('off');
+  assert.equal(d.querySelectorAll('[data-fit]').length,0);
+  for(const el of [frame,side,gpt]){
+   assert(el.isConnected);assert.equal(el.style.visibility,'visible');
+   assert.equal(el.style.getPropertyPriority('visibility'),'important');
+  }
+  assert.equal(errors.length,0);
+  console.log('PASS delayed Yahoo and Google ads, refresh, ordinary iframe, article, Fill and pause');
+ }finally{w.close()}
+}
+
 async function creditCards(){
  // Render each provider alone so a randomized mix cannot skip attribution checks.
  const original=global.fetch;
@@ -157,6 +207,7 @@ async function test(){
  assert.equal(downloads,1);
  assert.equal((await ask('markers')).count,60);
  await client();
+ await delayedAds();
  assert.equal(calls,0);
  assert.equal(downloads,1);
  const {config}=await ask('status');

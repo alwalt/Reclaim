@@ -284,6 +284,8 @@ async function redditFeed(){
   skipped.w.close();
  }
  console.log('PASS NYTimes top slot, late ad, domain, position and header restrictions');
+ // In Fill mode, late ads must still reclaim the space.
+ settings['reclaim-placement:www.yahoo.com']='fill';
  const banner=`<div class="ad-container" style="position:relative">
   <div style="display:none" id="top_center-frontpage_1024"></div>
   <div style="height:90px;width:728px">Advertisement</div>
@@ -354,6 +356,7 @@ async function redditFeed(){
  assert.equal(feed.d.querySelectorAll('[data-fit]').length,0);
  assert(image.isConnected);assert.equal(tiles[1].textContent,'Story headline');
  feed.w.close();
+ delete settings['reclaim-placement:www.yahoo.com'];
  const finance=setup(tile,'https://finance.yahoo.com/');
  finance.w.eval(source);assert(!finance.d.querySelector('[data-fit]'));finance.w.close();
  console.log('PASS Yahoo feed image placeholders, narrow slots, late content and domain scope');

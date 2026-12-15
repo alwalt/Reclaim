@@ -1,6 +1,6 @@
 # ReclaimList
 
-Reclaim uses a small subset of EasyList cosmetic filter syntax to find potential card placements. Keep your ad blocker enabled. Reclaim checks the page locally and skips occupied or protected spaces.
+Reclaim uses a small subset of EasyList cosmetic filter syntax to find potential card placements. Keep your ad blocker enabled. Reclaim checks the page locally and skips protected content. Restore mode can visually replace specific verified ads.
 
 | File | Example | Effect |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ Exceptions win regardless of order. A different selector may still match the sam
 
 ## Reddit feed posts
 
-The bundled rule `www.reddit.com##shreddit-ad-post` is the only rule allowed to replace occupied content. It requires a direct child of the Reddit feed with the promoted class and label. Reclaim keeps the original node and restores it on pause. Restore handles visible sponsored posts and can insert a sibling card when a blocker hides one. Fill skips sponsored posts. Visual replacement does not block downloads or tracking.
+The bundled rule `www.reddit.com##shreddit-ad-post` can replace a verified sponsored post in Restore mode. It requires a direct child of the Reddit feed with the promoted class and label. Reclaim keeps the original node and restores it on pause. Restore handles visible sponsored posts and can insert a sibling card when a blocker hides one. Fill skips sponsored posts. Visual replacement does not block downloads or tracking.
 
 To leave these posts alone, add `www.reddit.com#@#shreddit-ad-post` in **My rules**. Personal rules cannot authorize replacement of occupied content.
 
@@ -31,7 +31,7 @@ Yahoo keeps an empty, hidden ad mount next to a visible label. The following sit
 yahoo.com##div.ad-container:has(> div[id^="top_center-frontpage_"])
 ```
 
-This exact direct-child ID-prefix pattern is the only supported form of `:has()`. Keep the spacing shown. The parent must already be in generic.txt. Reclaim checks for a hidden empty div followed by a plain div labeled “Advertisement”. Extra content, links and loaded frames prevent this placement. A matching exception can cancel the complete rule. Canceling the parent selector disables the associated mount checks too.
+This exact direct-child ID-prefix pattern is the only supported form of `:has()`. Keep the spacing shown. The parent must already be in generic.txt. Reclaim checks for a hidden empty div followed by a plain div labeled “Advertisement”. Links and mixed content prevent this placement. Restore mode also recognizes a single ad image or frame inside a bundled Yahoo mount, even if the label disappears. A matching exception can cancel the complete rule. Canceling the parent selector disables the associated mount checks too.
 
 For a rail with multiple slots, match the label next to a single empty mount.
 
@@ -39,9 +39,13 @@ For a rail with multiple slots, match the label next to a single empty mount.
 yahoo.com##div[id^="sda-LREC3-iframe_"] + div
 ```
 
-The exact adjacent-sibling form above is restricted to scoped rules and exceptions. Only a plain “Advertisement” label following an empty mount qualifies. Reclaim checks the label’s own dimensions and withdraws the card when the mount fills.
+The exact adjacent-sibling form above is restricted to scoped rules and exceptions. The sidebar requires a visible “Advertisement” label following the mount. Fill mode withdraws the card when the mount fills. Restore mode can keep the card when a single image or frame loads in the bundled Yahoo sidebar mount.
 
 Use **This site → Inspect placement** to copy a matching rule or inspect why a slot was skipped. Review any suggested selector against other pages before submitting it.
+
+## Delayed ads
+
+Restore mode also supports a single image or frame in the Yahoo homepage feed placeholder and recognizable Google ad frames in built-in generic slots. The card stays in place through ad refreshes while the slot still qualifies. If ordinary content appears, Reclaim withdraws its card. Pausing the site restores the original ad visibility. This visual replacement does not prevent network requests.
 
 ## Optional EasyList markers
 

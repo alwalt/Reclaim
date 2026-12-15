@@ -164,7 +164,7 @@ function compileRules(entries){
  if(location.origin===feedOrigin&&location.pathname==='/preview')active.add('div[data-reclaim-demo]');
  baseSelector=selector=Array.from(active).join(',')||':not(*)';
  discovered.clear();discover(document.body);
- observedAttributes=new Set(['style','hidden','class','id','aria-hidden','inert']);
+ observedAttributes=new Set(['style','hidden','class','id','aria-hidden','inert','src','srcdoc','name','role','tabindex','contenteditable','aria-live']);
  for(const rule of [...active,...Array.from(mounts.values()).flat()]){
   for(const match of rule.matchAll(/\[([a-z0-9_-]+)/g))observedAttributes.add(match[1]);
  }
@@ -575,17 +575,77 @@ function attach(slot,host,getCards=()=>cards){
 const protectedArea='[contenteditable],input,textarea,select,summary,label,[role="button"],[role="link"],[role="textbox"],[role="menu"],[role="toolbar"],nav,header,footer,aside[aria-label="Related"],figure,dialog,a,button,form,[role="dialog"],[role="navigation"]';
 const content='input,textarea,select,[contenteditable],button,a[href],h1,h2,video,form,[data-testid="article-body"]';
 let report=[];
-// A scoped mount rule permits only a hidden empty div beside a plain ad label.
+// Only bundled placement rules can authorize hiding media. Require a single
+// creative inside an otherwise empty chain of non-interactive wrappers.
+function adCreative(root,own){
+ let parent=root;
+ for(let depth=0;depth<7;depth++){
+  if(Array.from(parent.childNodes).some(n=>n.nodeType===3&&n.textContent.trim()))return null;
+  const children=Array.from(parent.children).filter(el=>el!==own&&!el.matches('script,style,noscript'));
+  if(children.length!==1)return null;
+  const el=children[0];
+  if(el.matches('[role],[tabindex],[contenteditable],[aria-live]')&&!el.matches('iframe,img'))return null;
+  if(el.matches('iframe,img'))return el;
+  if(!el.matches('div,ins')||getComputedStyle(el).backgroundImage?.includes('url('))return null;
+  parent=el;
+ }
+ return null;
+}
+const yahooSite=site==='yahoo.com'||site.endsWith('.yahoo.com');
+const yahooRail='div[id^="sda-LREC3-iframe_"] + div';
+const yahooTile='div.yahoo-nebula-ad-placeholder-image';
+
+function verifiedMedia(slot,own){
+ if(!slot.querySelector('iframe,img'))return null;
+ const tile=site==='www.yahoo.com'&&active.has(yahooTile)&&slot.matches(yahooTile);
+ if(!tile&&!placementRules.generic.some(rule=>active.has(rule)&&slot.matches(rule)))return null;
+ const media=adCreative(slot,own);
+ if(!media||tile)return media;
+ if(media.localName!=='iframe'||media.hasAttribute('srcdoc'))return null;
+ if(media.id.startsWith('google_ads_iframe_')||media.name.startsWith('google_ads_iframe_')||
+    (slot.matches('ins.adsbygoogle')&&/^aswift_\d+$/.test(media.id)))return media;
+ try{
+  const url=new URL(media.src);
+  if(url.protocol==='https:'&&/^(?:[\w-]+\.)*(?:doubleclick\.net|googlesyndication\.com)$/.test(url.hostname))return media;
+ }catch{}
+ return null;
+}
+// Preserve the box dimensions and the page's original inline style. Never
+// remove the iframe or navigate it. A refreshed ad may reuse the same slot.
+function syncCreative(item,media){
+ const old=item.mask;
+ if(old){
+  const style=old.el.style;
+  if(style.visibility==='hidden'&&style.getPropertyPriority('visibility')==='important'){
+   if(old.el===media)return;
+   style.setProperty('visibility',old.value,old.priority);
+  }
+  item.mask=null;
+ }
+ if(!media)return;
+ const style=media.style;
+ item.mask={el:media,value:style.visibility,priority:style.getPropertyPriority('visibility')};
+ style.setProperty('visibility','hidden','important');
+}
 function labeledPlaceholder(slot,own){
- if(!mounts.size)return false;
+ if(!mounts.size)return;
  const parts=Array.from(slot.children).filter(el=>el!==own&&el.localName!=='style');
- if(parts.length!==2)return false;
+ if(!parts.length||parts.length>2)return;
  const [mount,label]=parts;
- return Array.from(mounts).some(([parent,children])=>slot.matches(parent)&&mount.matches(children.join(',')))&&
-  mount.matches('div:empty')&&getComputedStyle(mount).display==='none'&&
-  label.matches('div')&&!label.childElementCount&&label.textContent.trim()==='Advertisement'&&
-  !getComputedStyle(label).backgroundImage?.includes('url(')&&
-  !Array.from(slot.childNodes).some(n=>n.nodeType===3&&n.textContent.trim());
+ if(label&&(!label.matches('div')||label.childElementCount||label.textContent.trim()!=='Advertisement'||
+    getComputedStyle(label).backgroundImage?.includes('url(')))return;
+ if(Array.from(slot.childNodes).some(n=>n.nodeType===3&&n.textContent.trim()))return;
+ for(const [parent,children] of mounts){
+  if(!slot.matches(parent))continue;
+  for(const child of children){
+   if(!mount.matches(child))continue;
+   if(label&&mount.matches('div:empty')&&getComputedStyle(mount).display==='none')return {labeled:true};
+   if(restore&&yahooSite&&placementRules.sites['yahoo.com']?.includes(parent+':has(> '+child+')')){
+    const media=adCreative(mount);
+    if(media)return {labeled:true,media};
+   }
+  }
+ }
 }
 // Only a bundled, exact-host rule can replace an occupied post.
 function redditPlacement(slot){
@@ -640,9 +700,11 @@ function placement(slot){
  }
  if(!siblingLabel&&slot.parentElement?.closest(baseSelector))return {reason:'Nested marker'};
  if(slot.closest(protectedArea)||slot.querySelector(content))return {reason:'Protected page content'};
+ let railMedia;
  if(siblingLabel){
   const mount=slot.previousElementSibling;
-  if(!mount.matches('div:empty')||getComputedStyle(mount).backgroundImage?.includes('url(')||
+  if(restore&&yahooSite&&active.has(yahooRail)&&slot.matches(yahooRail))railMedia=adCreative(mount);
+  if((!mount.matches('div:empty')&&!railMedia)||getComputedStyle(mount).backgroundImage?.includes('url(')||
      slot.textContent.trim()!=='Advertisement'||Array.from(slot.children).some(el=>el!==slots.get(slot)?.host))
    return {reason:'Ad mount or label contains content'};
  }
@@ -654,15 +716,22 @@ function placement(slot){
    return {reason:'Hidden or unsuitable reserved space'};
   const own=slots.get(slot)?.host;
   if(getComputedStyle(slot).backgroundImage?.includes('url('))return {reason:'Reserved space contains content'};
-  if(siblingLabel||labeledPlaceholder(slot,own))return {anchor:slot,fit:true,labeled:true};
-  // Leave occupied slots alone, including ads or links added after initial placement.
-  if(slot.textContent.trim()||
+  if(siblingLabel)return {anchor:slot,fit:true,labeled:true,media:railMedia};
+  const placeholder=labeledPlaceholder(slot,own);
+  if(placeholder)return {anchor:slot,fit:true,...placeholder};
+  if(restore){
+   const media=verifiedMedia(slot,own);
+   if(media)return {anchor:slot,fit:true,media};
+  }
+  // Unknown media and mixed content always take priority.
+  if(slot.textContent.trim()||slot.querySelector('iframe,img,canvas,svg,audio')||
      Array.from(slot.children).some(el=>el!==own&&!el.matches('script,style,noscript')&&
       getComputedStyle(el).display!=='none'&&el.getClientRects().length)){
    return {reason:'Reserved space contains content'};
   }
   return {anchor:slot,fit:true};
  }
+ if(railMedia)return {reason:'Hidden ad label'};
  if(slot.textContent.trim()||slot.querySelector('img,iframe,canvas,svg,audio'))return {reason:'Occupied marker'};
  if(!restore)return {reason:'Collapsed \u00b7 skipped in Fill mode'};
  let anchor=slot;
@@ -702,6 +771,7 @@ function placement(slot){
  return {reason:'No visible wrapper at least 220px wide'};
 }
 function detach(slot,item){
+ syncCreative(item,null);
  trackReading(item.host,null);
  item.host.remove();
  if(item.display&&slot.style.display==='none'&&slot.style.getPropertyPriority('display')==='important'){
@@ -750,7 +820,7 @@ function scanSlots(){
  for(const slot of markers)if(!watched.has(slot)){sizes?.observe(slot);watched.add(slot)}
  const planned=new Map(),anchors=new Set();
  for(const slot of markers){
-  const {anchor,depth,reason,fit=false,labeled=false,sponsored=false}=placement(slot);
+  const {anchor,depth,reason,fit=false,labeled=false,sponsored=false,media}=placement(slot);
   if(reason||anchors.has(anchor)){report.push(reason||'Shared wrapper');continue}
   if(cfg.limit>0&&planned.size>=cfg.limit){report.push('Page limit reached');continue}
   startSources();
@@ -758,8 +828,8 @@ function scanSlots(){
   if(!slots.has(slot)&&cards.every(c=>c.deck)&&shufflePool.length&&!samePage(shufflePool[0].deck,progress())){
    report.push('Waiting for the next shuffle page');continue;
   }
-  anchors.add(anchor);planned.set(slot,{anchor,fit,labeled,sponsored});
-  report.push(sponsored?sponsoredDetail(sponsored):fit?'Fitted to reserved space':depth?'Restored outside '+depth+' wrapper(s)':'Restored beside marker');
+  anchors.add(anchor);planned.set(slot,{anchor,fit,labeled,sponsored,media});
+  report.push(media?'Verified ad replacement':sponsored?sponsoredDetail(sponsored):fit?'Fitted to reserved space':depth?'Restored outside '+depth+' wrapper(s)':'Restored beside marker');
  }
  for(const [slot,item] of slots){
   const plan=planned.get(slot);
@@ -767,8 +837,12 @@ function scanSlots(){
     (item.display&&(slot.style.display!=='none'||slot.style.getPropertyPriority('display')!=='important')));
   if(!plan||moved||!item.host.isConnected||item.anchor!==plan.anchor||item.fit!==plan.fit||item.labeled!==plan.labeled)detach(slot,item);
  }
- for(const [slot,{anchor,fit,labeled,sponsored}] of planned){
-  if(slots.has(slot))continue;
+ for(const [slot,{anchor,fit,labeled,sponsored,media}] of planned){
+  if(slots.has(slot)){
+   const item=slots.get(slot);
+   syncCreative(item,item.host.hidden?null:media);
+   continue;
+  }
   const host=document.createElement('div');
   let position,display;
   if(sponsored){
@@ -796,7 +870,9 @@ function scanSlots(){
    slot.before(host);
    if(display)slot.style.setProperty('display','none','important');
   }
-  slots.set(slot,{...card,anchor,fit,labeled,position,sponsored,display});
+  const item={...card,anchor,fit,labeled,position,sponsored,display};
+  slots.set(slot,item);
+  if(!host.hidden)syncCreative(item,media);
  }
 }
 // The picker runs only on request. Never collect page text, URLs or form values.
@@ -1242,7 +1318,7 @@ function openMenu(draft){
    reset.id='reset-placement';reset.onclick=()=>setMode('default');
   }
   node('p',mode,paused?'Off. Your ad blocker stays in control.':restore?
-   'Restore can add space beside hidden ad slots and replace verified Reddit ads.':
+   'Restore can add space beside hidden slots and replace verified ads, including sponsored Reddit posts.':
    'Fill uses existing space and skips hidden slots and sponsored posts.');
   if(onBreak()){
    const end=GM_getValue(breakKey,0);
@@ -1358,7 +1434,10 @@ const observer=new MutationObserver(records=>{
  if(timer)return;
  for(const r of records){
   const el=r.target.nodeType===1?r.target:r.target.parentElement;
-  if(adjacent&&el?.nextElementSibling&&(watched.has(el.nextElementSibling)||el.nextElementSibling.matches(adjacent)))return schedule();
+  if(adjacent&&el){
+   const rail=el.closest('div[id^="sda-LREC3-iframe_"]')||el;
+   if(rail.nextElementSibling?.matches(adjacent))return schedule();
+  }
   if(el&&(watched.has(el)||el.closest(selector)||(watched.size&&r.type==='attributes'&&el.querySelector(selector))))return schedule();
   if(r.removedNodes.length&&watched.size)return schedule();
   for(const child of r.addedNodes)if(child.nodeType===1&&(child.matches(selector)||child.querySelector(selector)))return schedule();
