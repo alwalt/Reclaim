@@ -8,7 +8,7 @@ Reclaim uses a small subset of EasyList cosmetic filter syntax to find potential
 | [websites.txt](websites.txt) | `example.org##div[data-promo-space]` | Add a candidate on example.org and its subdomains. |
 | [exceptions.txt](exceptions.txt) | `news.example.org#@#div.ad-slot` | Cancel that exact selector on news.example.org and its subdomains. |
 
-Exceptions win regardless of order. A different selector may still match the same element. Choose **This site → Off** in Tampermonkey to disable all placements locally.
+Exceptions win regardless of order. A different selector may still match the same element. Choose **This site → Off** in Reclaim to disable all placements locally.
 
 ## Supported syntax
 
@@ -53,12 +53,12 @@ Restore mode also supports a single image or frame in the Yahoo homepage feed pl
 
 ## Optional EasyList markers
 
-The server accepts only a single ad-like class or ID on a generic or single-domain rule. It discards tokens with matching cosmetic exceptions, even when the exception is site-specific. The browser revalidates tokens, checks page classes and IDs locally, and activates at most 128 additional matched selectors per page. Imported rules cannot replace occupied posts. ReclaimList and personal exceptions remain in control.
+The extension’s background worker accepts only a single ad-like class or ID on a generic or single-domain rule. It discards tokens with matching cosmetic exceptions, even when the exception is site-specific. The browser revalidates tokens, checks page classes and IDs locally, and activates at most 128 additional matched selectors per page. Imported rules cannot replace occupied posts. ReclaimList and personal exceptions remain in control.
 
 ## Distribution
 
-[My rules](../README.md#personal-rules) lets you test selectors locally before contributing. Personal rules use the same selector syntax. They are stored by Tampermonkey and are never merged into community lists automatically.
+Use **My rules** to try selectors before contributing. Personal rules stay in the current browser profile and use the same syntax as community rules.
 
-The installer validates all three files and embeds them in the generated userscript. Rule edits reach browsers after the server is rebuilt and Tampermonkey updates the script. There is no separate list download. The root VERSION file sets the userscript version for each release.
+The extension build validates all three lists and embeds the rules in `content.js`. Update the extension to get new built-in rules. Optional EasyList updates run independently.
 
 See [Contributing](../CONTRIBUTING.md) for tests and reporting instructions.

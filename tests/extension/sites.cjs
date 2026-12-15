@@ -1,8 +1,13 @@
 const {JSDOM, VirtualConsole}=require('jsdom');
 const assert=require('node:assert/strict'),fs=require('fs');
-const source=require('./fixture.cjs').script;
-const html=fs.readFileSync('demo/index.html','utf8');
-const settings={'reading-cards-v1':{sources:{local:true},lines:'First\nSecond',weatherMode:'off',unit:'F',place:''}};
+const firefox=process.argv[2]==='firefox';
+const dist=firefox?'dist/Reclaim-Firefox/':'dist/Reclaim/';
+const file=name=>fs.readFileSync(dist+name,'utf8');
+const source=file('content.js'),manifest=JSON.parse(file('manifest.json'));
+const origin=firefox?'moz-extension://example':'chrome-extension://example';
+const settings={'reading-cards-v1':{}};
+const settle=()=>new Promise(resolve=>setImmediate(resolve));
+async function run(w,code){await w.eval(code);await settle()}
 function setup(markup,url='https://example.org/sample'){
  const w=new JSDOM(markup,{url,runScripts:'outside-only',virtualConsole:new VirtualConsole()}).window;
  const d=w.document,roots=[],menus={},requests=[];
@@ -11,14 +16,18 @@ function setup(markup,url='https://example.org/sample'){
  w.HTMLElement.prototype.getBoundingClientRect=function(){return this.closest('[hidden]')?{width:0,height:0}:{width:600,height:175}};
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true};
  w.HTMLDialogElement.prototype.close=function(){this.open=false;this.onclose()};
- w.GM_getValue=(k,v)=>settings[k]??v;w.GM_setValue=(k,v)=>settings[k]=v;
- w.GM_registerMenuCommand=(k,fn)=>menus[k]=fn;
- w.GM_xmlhttpRequest=req=>{
-  requests.push(req);
-  req.onload({status:200,responseText:JSON.stringify({day:'2026-12-13',policy:{weather:false},
-   cards:['First','Second'].map(body=>({kind:'history',body,title:'History',by:'Example'}))})});
- };
- return {w,d,roots,menus,requests};
+ const runtime={id:'reclaim',getURL:path=>origin+'/'+path,getManifest:()=>manifest,
+  onMessage:{addListener(fn){menus.Reclaim=()=>fn({type:'open'},runtime,()=>{})}},
+  async sendMessage(message){
+   if(message.type==='markers')return {value:settings['reclaim-easylist-v1']?.list};
+   if(message.type!=='feed')throw Error('Unexpected message '+message.type);
+   requests.push(message);
+   return {value:{rows:['First','Second'].map(body=>({kind:'history',body,title:'History',by:'Example'}))}};
+  }};
+ const storage={local:{get:async()=>structuredClone(settings),set:async data=>Object.assign(settings,structuredClone(data))},
+  onChanged:{addListener(){}}};
+ w[firefox?'browser':'chrome']={runtime,storage};
+ return {w,d,roots,menus,requests,runtime,storage};
 }
 function choose(menu,value,id='site-placement'){
  const select=menu.querySelector('#'+id);select.value=value;select.onchange();
@@ -34,7 +43,7 @@ async function redditFeed(){
  const normal=ad.replaceAll('shreddit-ad-post','shreddit-post');
  const p=setup(feed(normal+ad+ad.replace('promoted-label','other')+ad.replace('promotedlink','other')),url);
  const {d,w}=p,original=d.querySelector('shreddit-ad-post'),parent=original.parentElement;
- w.eval(source);
+ await run(w,source);
  assert.equal(d.querySelectorAll(card).length,1);
  assert.equal(original.style.display,'none');
  assert(original.previousElementSibling.matches(card));
@@ -71,7 +80,7 @@ async function redditFeed(){
  assert.equal(original.style.display,'block');
  assert(!d.querySelector(card));
  assert(original.querySelector('button'));
- w.close();
+ await settle();w.close();
  delete settings['pause:www.reddit.com'];
  delete settings[modeKey];
  const hidden=ad.replace('display:block','display:none');
@@ -79,7 +88,7 @@ async function redditFeed(){
  const saved=settings['reading-cards-v1'];
  settings['reading-cards-v1']={...saved};
  delete settings['reading-cards-v1'].placement;
- fresh.w.eval(source);
+ await run(fresh.w,source);
  assert(fresh.d.querySelector(card));
  fresh.w.dispatchEvent(new fresh.w.PageTransitionEvent('pageshow',{persisted:true}));
  assert.equal(fresh.d.querySelectorAll(card).length,1);
@@ -92,19 +101,19 @@ async function redditFeed(){
   if(name==='keydown')shortcut=callback;
   return listen(name,callback,...opts);
  };
- hot.w.eval(source);
+ await run(hot.w,source);
  const key={isTrusted:true,code:'KeyY',ctrlKey:true,shiftKey:true,preventDefault(){},composedPath:()=>[hot.d.querySelector('input')]};
  shortcut(key);assert(!hot.roots.some(r=>r.querySelector('dialog')));
  shortcut({...key,composedPath:()=>[hot.d.body]});
  assert(hot.roots.some(r=>r.querySelector('dialog[open]')));
- hot.w.close();
- fresh.w.close();
+ await settle();hot.w.close();
+ await settle();fresh.w.close();
  settings['reading-cards-v1']=saved;
  assert.equal(saved.placement,'fill');
  const blocked=setup(feed(hidden.repeat(4)),url);
  const posts=[...blocked.d.querySelectorAll('shreddit-ad-post')];
  const before=posts.map(post=>post.outerHTML);
- blocked.w.eval(source);
+ await run(blocked.w,source);
  assert(!blocked.d.querySelector(card));
  assert.equal(blocked.requests.length,0);
  blocked.menus.Reclaim();
@@ -112,7 +121,7 @@ async function redditFeed(){
  const press=label=>Array.from(controls.querySelectorAll('button')).find(b=>b.textContent===label).click();
  press('This site');
  assert(controls.textContent.includes('Hidden sponsored post'));
- choose(controls,'restore');
+ choose(controls,'restore');await settle();
  assert.equal(blocked.d.querySelectorAll(card).length,4);
  assert(controls.textContent.includes('Restored sponsored placement'));
  assert(posts.every(post=>post.previousElementSibling.matches(card)));
@@ -133,11 +142,11 @@ async function redditFeed(){
  choose(controls,'off');
  assert(!blocked.d.querySelector(card));
  assert.deepEqual(posts.map(post=>post.outerHTML),before);
- blocked.w.close();
+ await settle();blocked.w.close();
  delete settings['pause:www.reddit.com'];
  settings[modeKey]='restore';
  const css=setup('<style>shreddit-ad-post{display:none!important}</style>'+feed(ad.replace('style="display:block!important"','')),url);
- css.w.eval(source);
+ await run(css.w,source);
  assert(css.d.querySelector(card));
  const hiddenByCSS=css.d.querySelector('shreddit-ad-post');
  assert(!hiddenByCSS.hasAttribute('style'));
@@ -145,53 +154,35 @@ async function redditFeed(){
  hiddenByCSS.classList.add('visible');await tick();
  assert.equal(css.d.querySelectorAll(card).length,1);
  assert.equal(hiddenByCSS.style.display,'none');
- css.w.close();
+ await settle();css.w.close();
  for(const narrow of [true,false]){
   const small=setup(feed(narrow?hidden:ad),url);
   small.d.querySelector(narrow?'shreddit-feed':'shreddit-ad-post').getBoundingClientRect=()=>({width:150,height:100});
-  small.w.eval(source);
+  await run(small.w,source);
   assert(!small.d.querySelector(card));
-  small.w.close();
+  await settle();small.w.close();
  }
  delete settings['reclaim-placement:www.reddit.com'];
  console.log('PASS Reddit four hidden ads, strict/restore, hidden feed, narrow placements, CSS blocking, removal and pause');
  for(const [markup,origin,rule] of [[feed(ad),'https://example.net/',''],[ad,url,''],[feed(ad),url,'www.reddit.com#@#shreddit-ad-post'],[feed(normal),url,'www.reddit.com##shreddit-post']]){
   const test=setup(markup,origin);
-  test.w.GM_getValue=(key,fallback)=>key==='reclaim-personal-rules-v1'?rule:fallback;
-  test.w.eval(source);
+  test.storage.local.get=async()=>({'reclaim-personal-rules-v1':rule});
+  await run(test.w,source);
   assert(!test.d.querySelector(card));
-  test.w.close();
+  await settle();test.w.close();
  }
  const empty=setup(feed(ad),url);
- empty.w.GM_getValue=(key,fallback)=>fallback;
- empty.w.GM_xmlhttpRequest=()=>{};
- empty.w.eval(source);
+ empty.storage.local.get=async()=>({});
+ empty.runtime.sendMessage=async()=>({value:{rows:[]}});
+ await run(empty.w,source);
  assert(!empty.d.querySelector(card));
  assert.equal(empty.d.querySelector('shreddit-ad-post').style.display,'block');
- empty.w.close();
+ await settle();empty.w.close();
  console.log('PASS Reddit scope, image and video, scrolling, removal, verification, pause, exceptions and no cards');
 }
 (async()=>{
- const sample=setup(html);
- sample.w.eval(sample.d.querySelector('script').textContent);
- assert.equal(sample.d.querySelectorAll('[data-fit]').length,3);
- assert.equal(sample.roots[0].querySelector('header span').textContent,'READWISE');
- assert.equal(sample.roots[0].querySelector('button').textContent,'Next →');
- sample.roots[0].querySelector('button').click();
- assert.equal(sample.roots.at(-1).querySelector('header button').textContent,'Next →');
- assert(sample.roots.at(-1).querySelector('.hours'));
- sample.d.querySelector('#empty').click();assert.equal(sample.d.querySelectorAll('[data-fit]').length,0);
- sample.d.querySelector('#kind').selectedIndex=2;
- sample.d.querySelector('#cards').click();
- const word=sample.roots.at(-3).querySelector('article');
- assert.equal(word.querySelector('h2').textContent,'Meander');
- assert(!word.querySelector('h2').hidden);
- assert.match(word.querySelector('p').textContent,/^To follow/);
- sample.d.querySelector('#kind').selectedIndex=3;
- sample.d.querySelector('#cards').click();assert.equal(sample.roots.at(-3).querySelector('header span').textContent,'ON THIS DAY');
- sample.w.close();
  const p=setup('<main><div class="ad-slot">Keep this</div><form><div data-ad-slot></div></form><div contenteditable><div class="ad-container"></div></div></main>');
- p.w.eval(source);assert.equal(p.requests.length,0);assert.equal(p.roots.length,0);
+ await run(p.w,source);assert.equal(p.requests.length,0);assert.equal(p.roots.length,0);
  const late=p.d.createElement('div');late.id='div-gpt-ad-42';p.d.body.append(late);
  await new Promise(r=>setTimeout(r,400));assert.equal(p.requests.length,1);assert(late.querySelector('[data-fit]'));
  late.append('Real content');await new Promise(r=>setTimeout(r,400));assert.equal(late.children.length,0);
@@ -208,13 +199,13 @@ async function redditFeed(){
  choose(menu,'restore');
  assert.equal(settings['reclaim-placement:example.org'],'default');
  choose(menu,'off');assert.equal(menu.querySelector('#site-placement').value,'off');click('Close');
- assert.deepEqual(Object.keys(p.menus),['Reclaim']);p.w.close();
- const paused=setup('<div class="ad-slot"></div>');paused.w.eval(source);
+ assert.deepEqual(Object.keys(p.menus),['Reclaim']);await settle();p.w.close();
+ const paused=setup('<div class="ad-slot"></div>');await run(paused.w,source);
  assert.equal(paused.requests.length,0);assert.equal(paused.roots.length,0);assert.deepEqual(Object.keys(paused.menus),['Reclaim']);
  paused.menus.Reclaim();
  const controls=paused.roots[0].querySelector('dialog');
  assert.equal(controls.querySelector('#site-placement').value,'off');
- controls.querySelector('#reset-placement').click();assert(paused.d.querySelector('[data-fit]'));
+ controls.querySelector('#reset-placement').click();await settle();assert(paused.d.querySelector('[data-fit]'));
  choose(controls,'manual','pause-duration');assert(!paused.d.querySelector('[data-fit]'));
  Array.from(controls.querySelectorAll('button')).find(b=>b.textContent==='Resume all sites').click();
  assert(paused.d.querySelector('[data-fit]'));
@@ -231,36 +222,36 @@ async function redditFeed(){
  controls.querySelector('#follow-browser').click();assert(!paused.d.querySelector('[data-fit]'));
  assert(controls.querySelector('#follow-browser').hidden);
  choose(controls,'fill','default-placement');
- assert(paused.d.querySelector('[data-fit]'));paused.w.close();
- const other=setup(fs.readFileSync('server/preview.html','utf8'),'http://127.0.0.1:8080/preview');
- other.w.eval(source);assert.equal(other.d.querySelectorAll('[data-fit]').length,3);
+ assert(paused.d.querySelector('[data-fit]'));await settle();paused.w.close();
+ const other=setup(file('preview.html'),origin+'/preview.html');
+ await run(other.w,source);assert.equal(other.d.querySelectorAll('[data-fit]').length,3);
  assert.match(other.d.querySelector('#reclaim-preview-status').textContent,/3 of 3/);
- other.w.close();
- const off=setup(fs.readFileSync('server/preview.html','utf8'),'http://127.0.0.1:8080/preview');
- settings['reclaim-placement:127.0.0.1']='off';
- off.w.eval(source);
+ await settle();other.w.close();
+ const off=setup(file('preview.html'),origin+'/preview.html');
+ settings['reclaim-placement:example']='off';
+ await run(off.w,source);
  assert.match(off.d.querySelector('#reclaim-preview-status').textContent,/Placement is off/);
- delete settings['reclaim-placement:127.0.0.1'];
- off.w.close();
+ delete settings['reclaim-placement:example'];
+ await settle();off.w.close();
  await redditFeed();
  const communityURL='https://news.sample.org/story';
  const community=setup('<main><div class="ad-rail"></div><div class="ad-promo"><img></div><div class="ad-denied"></div><div class="ad-ignored"></div><div class="not-an-advert"></div></main>',communityURL);
  const cacheKey='reclaim-easylist-v1';
- settings[cacheKey]={time:Date.now(),origin:source.match(/const originalFeed='([^']+)'/)[1],
+ settings[cacheKey]={
   list:{version:'1234567890abcdef',groups:{'':['.ad-rail','.ad-promo','.ad-denied','.not-an-advert','.ad-x,body'],
    'sample.org':['#ad-late'],'other.org':['.ad-ignored']}}};
  settings['reclaim-personal-rules-v1']='sample.org#@#.ad-denied';
- community.w.eval(source);
+ await run(community.w,source);
  assert.equal(community.d.querySelectorAll('[data-fit]').length,1);
  assert(community.d.querySelector('.ad-rail [data-fit]'));
- assert(!community.requests.some(req=>req.url.includes('sample.org')));
+ assert(!JSON.stringify(community.requests).includes('sample.org'));
  community.d.querySelector('main').insertAdjacentHTML('beforeend','<div id="ad-late"></div>');
  await new Promise(r=>setTimeout(r,400));
  assert(community.d.querySelector('#ad-late [data-fit]'));
  community.d.querySelector('.ad-rail').append('content');
  await new Promise(r=>setTimeout(r,400));
  assert(!community.d.querySelector('.ad-rail [data-fit]'));
- community.w.close();
+ await settle();community.w.close();
  delete settings[cacheKey];delete settings['reclaim-personal-rules-v1'];
  console.log('PASS local EasyList matching, exceptions, late insertion, occupied and unsafe elements');
  const nytMarkup='<div class="ad top-wrapper css-rfqw0c" style="min-height:250px"><div id="top" class="place-ad" data-position="top" data-size-key="top" data-lazy-load="true" data-lazy-load-offset=""></div></div>';
@@ -268,7 +259,7 @@ async function redditFeed(){
  const nyt=setup(nytMarkup,nytURL);
  const topSlot=nyt.d.querySelector('#top');
  topSlot.getBoundingClientRect=()=>({width:1440,height:90});
- nyt.w.eval(source);
+ await run(nyt.w,source);
  assert(topSlot.querySelector('[data-fit]'));
  const creative=nyt.d.createElement('iframe');
  creative.getClientRects=()=>[{width:728,height:90}];
@@ -276,12 +267,12 @@ async function redditFeed(){
  await new Promise(r=>setTimeout(r,400));
  assert(!topSlot.querySelector('[data-fit]'));
  assert(creative.isConnected);
- nyt.w.close();
+ await settle();nyt.w.close();
  for(const [markup,url] of [[nytMarkup,'https://example.net/'],[nytMarkup.replace('data-position="top"','data-position="rail"'),nytURL],['<header>'+nytMarkup+'</header>',nytURL]]){
   const skipped=setup(markup,url);
-  skipped.w.eval(source);
+  await run(skipped.w,source);
   assert(!skipped.d.querySelector('[data-fit]'));
-  skipped.w.close();
+  await settle();skipped.w.close();
  }
  console.log('PASS NYTimes top slot, late ad, domain, position and header restrictions');
  // In Fill mode, late ads must still reclaim the space.
@@ -293,7 +284,7 @@ async function redditFeed(){
  const yahoo=setup(banner+banner.replace('Advertisement','Top stories')+
   banner.replace('Advertisement','<img src="creative.png">Advertisement')+
   banner.replace('top_center-frontpage_1024','news')+'<div hidden>'+banner+'</div>','https://www.yahoo.com/');
- yahoo.w.eval(source);
+ await run(yahoo.w,source);
  const slot=yahoo.d.querySelector('.ad-container');
  assert(slot.querySelector('[data-fit]'));
  assert.equal(yahoo.d.querySelectorAll('[data-fit]').length,1);
@@ -303,7 +294,7 @@ async function redditFeed(){
  slot.firstElementChild.replaceChildren();
  await new Promise(r=>setTimeout(r,400));
  assert(slot.querySelector('[data-fit]'));
- yahoo.w.close();
+ await settle();yahoo.w.close();
  const railMarkup=`<div class="cls-ad-rail ad-container"><div>
   <div class="mb-3 flex" id="sda-LREC3-iframe_1024"></div>
   <div class="flex size-full" style="height:600px;width:300px">Advertisement</div></div>
@@ -311,7 +302,7 @@ async function redditFeed(){
  const rail=setup(railMarkup+'<div class="sidebar-ad"></div><div class="ad-slot">Story</div><a href="/private">Account</a>','https://www.yahoo.com/?secret=private');
  const mount=rail.d.getElementById('sda-LREC3-iframe_1024'),label=mount.nextElementSibling;
  label.getBoundingClientRect=()=>({left:2,top:3,width:300,height:600});
- rail.w.eval(source);
+ await run(rail.w,source);
  assert(label.querySelector('[data-fit]'));assert.equal(rail.d.querySelectorAll('.ad-container [data-fit]').length,1);
  rail.menus.Reclaim();
  const buttons=(root,title)=>Array.from(root.querySelectorAll('button')).find(b=>b.textContent===title);
@@ -338,15 +329,15 @@ async function redditFeed(){
  rail.d.dispatchEvent(new rail.w.KeyboardEvent('keydown',{key:'Escape'}));
  assert(!inspector.host.isConnected);assert.equal(rail.requests.length,requests);
  mount.append(rail.d.createElement('iframe'));await new Promise(r=>setTimeout(r,400));
- assert(!label.querySelector('[data-fit]'));assert(mount.querySelector('iframe'));rail.w.close();
- const otherRail=setup(railMarkup,'https://elsewhere.org/');otherRail.w.eval(source);
- assert(!otherRail.d.querySelector('[data-fit]'));otherRail.w.close();
+ assert(!label.querySelector('[data-fit]'));assert(mount.querySelector('iframe'));await settle();rail.w.close();
+ const otherRail=setup(railMarkup,'https://elsewhere.org/');await run(otherRail.w,source);
+ assert(!otherRail.d.querySelector('[data-fit]'));await settle();otherRail.w.close();
  console.log('PASS rail placement, picker, rule copying, private URL omission, Escape and late ads');
  const tile='<div class="yahoo-nebula-ad-placeholder-image rounded-lg bg-tertiary"></div>';
  const feed=setup(tile+tile+tile,'https://www.yahoo.com/');
  const tiles=feed.d.querySelectorAll('.yahoo-nebula-ad-placeholder-image');
  tiles[2].getBoundingClientRect=()=>({width:130,height:110});
- feed.w.eval(source);
+ await run(feed.w,source);
  assert.equal(feed.d.querySelectorAll('[data-fit]').length,2);
  assert(!tiles[2].querySelector('[data-fit]'));
  const image=feed.d.createElement('img');
@@ -355,18 +346,18 @@ async function redditFeed(){
  await new Promise(r=>setTimeout(r,400));
  assert.equal(feed.d.querySelectorAll('[data-fit]').length,0);
  assert(image.isConnected);assert.equal(tiles[1].textContent,'Story headline');
- feed.w.close();
+ await settle();feed.w.close();
  delete settings['reclaim-placement:www.yahoo.com'];
  const finance=setup(tile,'https://finance.yahoo.com/');
- finance.w.eval(source);assert(!finance.d.querySelector('[data-fit]'));finance.w.close();
+ await run(finance.w,source);assert(!finance.d.querySelector('[data-fit]'));await settle();finance.w.close();
  console.log('PASS Yahoo feed image placeholders, narrow slots, late content and domain scope');
  const elsewhere=setup(banner,'https://notyahoo.com/');
- elsewhere.w.eval(source);assert(!elsewhere.d.querySelector('[data-fit]'));elsewhere.w.close();
+ await run(elsewhere.w,source);assert(!elsewhere.d.querySelector('[data-fit]'));await settle();elsewhere.w.close();
  // Try and save a suggestion while keeping GitHub reports user-initiated.
  const personal='reclaim-personal-rules-v1';
  const demo='<div class="sidebar-ad"></div><div class="sidebar-ad"><button>Account</button></div><div class="ad-banner"></div>';
  const local=setup(demo,'https://www.example.net/private?secret=never');
- local.w.eval(source);
+ await run(local.w,source);
  const sidebar=local.d.querySelector('.sidebar-ad');
  const openPicker=()=>{
   local.menus.Reclaim();
@@ -396,9 +387,9 @@ async function redditFeed(){
  buttons(secondPick,'Save rule').click();
  assert.equal(settings[personal],'www.example.net##div.sidebar-ad');assert(sidebar.querySelector('[data-fit]'));
  buttons(secondPick,'Close').click();
- local.w.close();
+ await settle();local.w.close();
  const fresh=setup(demo,'https://www.example.net/');
- fresh.w.eval(source);assert(fresh.d.querySelector('.sidebar-ad [data-fit]'));
+ await run(fresh.w,source);assert(fresh.d.querySelector('.sidebar-ad [data-fit]'));
  const manage=()=>{
   fresh.menus.Reclaim();
   const dialog=fresh.roots.find(r=>r.querySelector('dialog')?.open);
@@ -441,7 +432,7 @@ async function redditFeed(){
  const clearing=manage(),empty=clearing.querySelector('textarea');
  empty.value='';empty.oninput();buttons(clearing,'Save rules').click();
  assert.equal(settings[personal],'');assert(!fresh.d.querySelector('.sidebar-ad [data-fit]'));
- assert(fresh.d.querySelector('.ad-banner [data-fit]'));fresh.w.close();
+ assert(fresh.d.querySelector('.ad-banner [data-fit]'));await settle();fresh.w.close();
  console.log('PASS local drafts, protected content, trial, undo, persistence, toggle, import/export, exceptions, deletion and report privacy');
  // Exercise custom contributions without shipping test domains to users.
  const custom=source.replace(/const placementRules=(.+);/,(_,json)=>{
@@ -452,18 +443,18 @@ async function redditFeed(){
   return 'const placementRules='+JSON.stringify(list)+';';
  });
  const disabled=setup(banner,'https://disabled.yahoo.com/');
- disabled.w.eval(custom);assert(!disabled.d.querySelector('[data-fit]'));disabled.w.close();
+ await run(disabled.w,custom);assert(!disabled.d.querySelector('[data-fit]'));await settle();disabled.w.close();
  const markup='<div class="ad-slot"></div><div id="new"></div><div class="ad-banner"></div>';
  const news=setup(markup,'https://m.news.example.net/');
- news.w.eval(custom);
+ await run(news.w,custom);
  assert(!news.d.querySelector('.ad-slot [data-fit]'));
  assert(news.d.querySelector('.ad-banner [data-fit]'));
  news.d.querySelector('#new').setAttribute('data-promo-space','');
  await new Promise(r=>setTimeout(r,400));
- assert(news.d.querySelector('#new [data-fit]'));news.w.close();
+ assert(news.d.querySelector('#new [data-fit]'));await settle();news.w.close();
  const sibling=setup(markup,'https://sports.example.net/');
- sibling.w.eval(custom);assert(sibling.d.querySelector('.ad-slot [data-fit]'));sibling.w.close();
+ await run(sibling.w,custom);assert(sibling.d.querySelector('.ad-slot [data-fit]'));await settle();sibling.w.close();
  console.log('PASS domain rules, inherited exceptions and new marker attributes');
  console.log('PASS Yahoo placeholder, hidden variants, late iframe, refill and domain isolation');
- console.log('PASS sample controls, dynamic placement, protected areas, per-host pause, no unnecessary requests, live fixture');
+ console.log('PASS extension preview, dynamic placement, protected areas, per-host pause, no unnecessary requests, live fixture');
 })().catch(e=>{console.error(e);process.exit(1)});

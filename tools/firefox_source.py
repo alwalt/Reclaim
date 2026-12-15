@@ -10,9 +10,9 @@ from tools.build_extension import root, version
 
 # Only build inputs belong here. Never include local profiles or submission notes.
 INPUTS = (
-    "LICENSE", "PRIVACY.md", "THIRD_PARTY_NOTICES.md", "configure.py",
-    "tools/__init__.py", "tools/build_extension.py", "server/preview.html",
-    "browser/Reclaim.user.js.template", "rules/generic.txt", "rules/websites.txt",
+    "LICENSE", "PRIVACY.md", "THIRD_PARTY_NOTICES.md", "tools/placement_rules.py",
+    "tools/__init__.py", "tools/build_extension.py", "extension/preview.html",
+    "rules/generic.txt", "rules/websites.txt",
     "rules/exceptions.txt", "extension/manifest.json", "extension/client.js",
     "extension/options.html", "extension/options.css", "extension/options.js",
     "extension/worker.js", "extension/sources.js",
@@ -38,13 +38,13 @@ python -m tools.build_extension --browser firefox
 Compare dist/Reclaim-Firefox/ to the unpacked add-on. The ZIP is
 dist/{binary.name}. Compression can differ between platforms.
 
-tools/build_extension.py combines extension/client.js with the marked shared
-blocks of browser/Reclaim.user.js.template and the rules validated by configure.py.
-It adapts extension/manifest.json for Firefox, generates icons with Pillow,
-renders PRIVACY.md and uses the static example in server/preview.html.
+tools/build_extension.py inserts the validated placement lists and selector
+patterns into extension/client.js to produce content.js. tools/placement_rules.py
+validates the lists. The build adapts extension/manifest.json for Firefox,
+generates icons with Pillow and renders PRIVACY.md as the offline privacy page.
 No accounts, tokens or running services are required.
 """
-    pins = "".join(f"{name}=={installed(name)}\n" for name in ("Pillow", "PyYAML"))
+    pins = f"Pillow=={installed('Pillow')}\n"
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
         candidate = Path(tmp) / output.name
         files = {name: (root / name).read_bytes() for name in INPUTS}

@@ -1,6 +1,6 @@
 # Reclaim for Chrome and Firefox · standalone alpha
 
-This edition runs in one browser profile. It uses the existing Reclaim placement rules and card renderer. It needs no Proxmox container, dashboard login, local DNS entry or Tampermonkey script.
+Each browser profile keeps its own content library, rules and display settings.
 
 ## Firefox desktop
 
@@ -15,20 +15,20 @@ Firefox removes temporary add-ons when it restarts. Use a test profile and treat
 
 ## Chrome
 
-1. Use a separate Chrome profile, or turn off just **Reclaim** in Tampermonkey for this test. Leave your ad blocker enabled.
+1. Choose a Chrome profile for testing. Leave your ad blocker enabled.
 2. Unzip the Chrome build into a permanent folder. If building from source, use `dist/Reclaim` directly.
 3. Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`.
 4. Open the preview from the options page. The three sample spaces should fill with starter vocabulary cards, even offline.
 5. Choose sources and save. Grant access to the providers you want. For Readwise, use your [personal access token](https://readwise.io/access_token) in the extension options. For weather, search for a city, choose a result and set the units.
 6. Reload existing website tabs. Pin Reclaim and click it on a page to inspect placement, pause the site or edit rules. **Library** opens the options page. You can also try Ctrl + Shift + Y on a webpage.
 
-For updates, replace the build in the same folder, click **Reload** on the extension and refresh open tabs. To return to the server edition, disable the extension, re-enable the Reclaim userscript and refresh your tabs.
+For updates, replace the build in the same folder, click **Reload** on the extension and refresh open tabs.
 
 ## What stays local
 
 See the [privacy policy](../PRIVACY.md) for details about provider requests and optional reports.
 
-- Each browser profile has its own library, placement settings and shuffle progress. This alpha does not import server settings, sync across devices or offer named server profiles.
+- Settings and highlights stay in the current browser profile. Reclaim does not sync them across devices.
 - The extension can run on HTTP and HTTPS pages to find placements. Highlights can appear on sites you visit. Use site controls to exclude sensitive sites. Keep private content out of the library if it should never appear on a webpage.
 - The worker stores your Readwise token and highlights in extension IndexedDB without extra encryption. The token goes only to Readwise. **Disconnect** deletes the local token and imported library. Never put a token in the source or ZIP.
 - Starter cards work offline. New profiles download EasyList from easylist.to on first use and daily thereafter. The extension requests access to that host at installation. Saved choices take priority. To stop downloads and matching, clear **Add EasyList rules** in **Placement rules** and save. Existing cached rules may remain on disk. Enabled sources contact their providers directly. City searches send the search text to Open-Meteo. Forecasts use the selected coordinates. EasyList supplies a limited set of placement rules, matched locally.
@@ -41,11 +41,16 @@ From the repository root with Python 3.12 and Node 22, in a virtual environment,
 
 ```sh
 python3 -m pip install -r extension/requirements.txt
+python3 -m unittest discover -s tests/python
 python3 -m tools.build_extension
 npm install --no-save --no-package-lock jsdom@20.0.3 fake-indexeddb@6.2.4
 node tests/extension/standalone.cjs
+node tests/extension/sites.cjs
+node tests/extension/shuffle.cjs
 python3 -m tools.build_extension --browser firefox
 node tests/extension/standalone.cjs firefox
+node tests/extension/sites.cjs firefox
+node tests/extension/shuffle.cjs firefox
 npx --yes --ignore-scripts --package web-ext@10.10.0 web-ext lint -s dist/Reclaim-Firefox --warnings-as-errors
 ```
 

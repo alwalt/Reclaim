@@ -43,7 +43,7 @@ async function client(){
  assert.match(roots[0].textContent,/WORD OF THE DAY/);
  onMessage.run({type:'open'},events,()=>{});
  const dialog=roots.find(r=>r.querySelector('dialog')).querySelector('dialog');
- assert(dialog.open);assert(!dialog.textContent.includes('Tampermonkey'));
+ assert(dialog.open);assert(dialog.textContent.includes('Library'));
  Array.from(dialog.querySelectorAll("nav button")).find(b=>b.textContent==="This site").click();
  const mode=dialog.querySelector('#site-placement');
  mode.value='off';mode.onchange();assert.equal(d.querySelectorAll('[data-fit]').length,0);

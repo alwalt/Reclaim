@@ -43,7 +43,7 @@ backups/
 
 /Weather.html
 
-# Private deployment and generated bundles
+# Private configuration and generated bundles
 config.yaml
 config.yaml.*
 config.yaml~
@@ -53,7 +53,6 @@ deployment.json
 deployment.json.*
 deployment.json~
 /dist/
-/Reclaim.user.js
 
-# Personal deployment helpers
+# Private local files
 /local/

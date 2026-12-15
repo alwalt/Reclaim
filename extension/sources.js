@@ -83,7 +83,7 @@ export async function forecast({name,lat,lon,unit}){
  new Intl.DateTimeFormat('en',{timeZone:r.timezone});
  const fetched=Math.floor(now()/1000);
  return {current:r.current,hours:rows(r.hourly).filter(h=>h.time<=r.current.time+21600&&h.time>r.current.time-3600),
-  days:rows(r.daily),location:name,timezone:r.timezone,air:air?.current,as_of:fetched,feeds:{forecast:{fetched}},unit,wind_unit:us?'mph':'km/h'};
+  days:rows(r.daily),location:name,timezone:r.timezone,air:air?.current,as_of:fetched,unit,wind_unit:us?'mph':'km/h'};
 }
 export function parseList(raw){
  if(raw.length>12000000||!raw.startsWith('[Adblock Plus')||!raw.slice(0,1000).includes('! Title: EasyList'))throw Error('Unknown list');

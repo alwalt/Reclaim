@@ -2,7 +2,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-import configure
+from tools import placement_rules
+from tools.build_extension import client
 
 
 class ReclaimList(unittest.TestCase):
@@ -18,7 +19,7 @@ class ReclaimList(unittest.TestCase):
         (self.root / (name + ".txt")).write_text("! comment\n\n" + rule + "\n")
 
     def test_lists(self):
-        data = configure.placement_rules(self.root)
+        data = placement_rules.placement_rules(self.root)
         self.assertEqual(data["generic"], ["div.ad-slot"])
         self.assertEqual(data["sites"]["example.org"], ['div[data-ad="top"]'])
         self.assertEqual(data["exceptions"]["news.example.org"], ["div.ad-slot"])
@@ -36,23 +37,23 @@ class ReclaimList(unittest.TestCase):
             for rule in rules:
                 with self.subTest(rule=rule), self.assertRaisesRegex(ValueError, name + ".txt:3 "):
                     self.write(name, rule)
-                    configure.placement_rules(self.root)
+                    placement_rules.placement_rules(self.root)
             (self.root / (name + ".txt")).write_text(original)
 
     def test_sponsored_scope(self):
         self.write("websites", "www.reddit.com##shreddit-ad-post")
-        self.assertEqual(configure.placement_rules(self.root)["sites"]["www.reddit.com"], ["shreddit-ad-post"])
+        self.assertEqual(placement_rules.placement_rules(self.root)["sites"]["www.reddit.com"], ["shreddit-ad-post"])
         for rule in ("example.com##shreddit-ad-post", "www.reddit.com##shreddit-post", "reddit.com##shreddit-ad-post"):
             self.write("websites", rule)
             with self.assertRaises(ValueError):
-                configure.placement_rules(self.root)
+                placement_rules.placement_rules(self.root)
 
     def test_duplicate(self):
         self.write("generic", "##.ad\n##.ad")
         with self.assertRaisesRegex(ValueError, "generic.txt:4 Duplicate"):
-            configure.placement_rules(self.root)
+            placement_rules.placement_rules(self.root)
 
     def test_bundle(self):
-        script = configure.userscript(configure.load(configure.EXAMPLE))
+        script = client()
         self.assertIn("top_center-frontpage_", script)
-        self.assertNotIn("@@PLACEMENT_RULES@@", script)
+        self.assertNotIn("// @placement-rules", script)

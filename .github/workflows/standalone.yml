@@ -35,6 +35,8 @@ jobs:
       - run: npm install --ignore-scripts --no-save --no-package-lock jsdom@20.0.3 fake-indexeddb@6.2.4
       - run: python -m tools.build_extension --browser ${{ matrix.browser }}
       - run: node tests/extension/standalone.cjs ${{ matrix.browser }}
+      - run: node tests/extension/sites.cjs ${{ matrix.browser }}
+      - run: node tests/extension/shuffle.cjs ${{ matrix.browser }}
       - if: matrix.browser == 'firefox'
         run: npx --yes --ignore-scripts --package web-ext@10.10.0 web-ext lint -s dist/Reclaim-Firefox --warnings-as-errors
       - name: Rebuild Firefox from reviewer sources

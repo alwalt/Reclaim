@@ -1,1 +1,1 @@
-"""Optional Reclaim command-line and preview tools."""
+"""Build and verify the Reclaim browser extensions."""

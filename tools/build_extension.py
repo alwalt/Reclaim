@@ -8,31 +8,26 @@ import re
 import zipfile
 import shutil
 from PIL import Image, ImageDraw
-import configure
+from tools.placement_rules import _DOMAIN, _SELECTOR, placement_rules
 
-root = configure.ROOT
+root = Path(__file__).resolve().parents[1]
 src = root/"extension"
 manifest = json.loads((src/"manifest.json").read_text())
 version = manifest["version"]
 
 
 def client():
-    template = (root/"browser/Reclaim.user.js.template").read_text()
-    blocks = dict(re.findall(r'^// @shared (\w+)\n(.*?)^// @end \1$', template, re.M | re.S))
-    text = (src/"client.js").read_text()
-    text = re.sub(r'^// @include (\w+)$', lambda m: blocks.pop(m[1]), text, flags=re.M)
-    assert not blocks
-    data = dict(VERSION=version, RULE_DOMAIN=json.dumps(configure._DOMAIN.pattern),
-                RULE_SELECTOR=json.dumps(configure._SELECTOR.pattern),
-                PLACEMENT_RULES=json.dumps(configure.placement_rules(root/"rules"),separators=(",",":")))
-    text = re.sub(r"@@([A-Z_]+)@@", lambda m:data[m[1]],text)
-    text = text.replace("GM_getValue","readPref").replace("GM_setValue","writePref")
-    text = text.replace("location.origin===feedOrigin&&location.pathname==='/preview'", "isPreview")
-    text = text.replace("location.pathname!=='/preview'||location.origin!==feedOrigin","!isPreview")
-    text = text.replace("Open Server → Test connection.","Open Library to check your sources.")
-    text = text.replace("Check your profile and choose Preview → Sync now.","Open Library and choose Refresh now.")
-    assert "GM_" not in text and "@@" not in text and "Tampermonkey" not in text
-    return text
+    code = (src / "client.js").read_text()
+    marker = "// @placement-rules"
+    if code.count(marker) != 1:
+        raise ValueError("Expected one placement rules insertion point")
+    rules = json.dumps(placement_rules(root / "rules"), separators=(",", ":"))
+    declarations = [
+        f"const placementRules={rules};",
+        f"const domainPattern=new RegExp({json.dumps('^' + _DOMAIN.pattern + '$')});",
+        f"const simplePattern=new RegExp({json.dumps('^' + _SELECTOR.pattern + '$')});",
+    ]
+    return code.replace(marker, "\n".join(declarations))
 
 
 def icon(size, out):
@@ -65,7 +60,7 @@ def build(browser="chrome"):
     notices = ("LICENSE", "THIRD_PARTY_NOTICES.md")
     out.mkdir(parents=True,exist_ok=True)
     (out/"manifest.json").write_text(json.dumps(target, indent=2)+"\n")
-    for name in ["worker.js","sources.js","options.html","options.js","options.css"]:
+    for name in ["worker.js","sources.js","options.html","options.js","options.css","preview.html"]:
         shutil.copyfile(src/name,out/name)
     for notice in notices:
         shutil.copyfile(root/notice, out/notice)
@@ -82,10 +77,6 @@ def build(browser="chrome"):
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
         '<link href="options.css" rel="stylesheet"><main class="wrap">' + "".join(blocks) + '</main></html>')
     (out/"content.js").write_text(client())
-    sample=(root/"server/preview.html").read_text().split("<footer>")[0]
-    (out/"preview.html").write_text(sample.replace("Missing cards? Check that Reclaim is enabled and uses this feed address.","Opening your library…")+
-        '<footer>Use Ctrl + Shift + Y for display preferences. <a href="options.html">Open library</a></footer>'
-        '</article></main><script src="content.js"></script></body></html>')
     for size in manifest["icons"]:
         icon(int(size), out)
     archive=out.parent/f"Reclaim-{browser.title()}-{version}.zip"
