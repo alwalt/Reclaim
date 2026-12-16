@@ -1,4 +1,4 @@
-import {day,historyCards,wikiCards,vocabulary,easylist,siteMarkers,forecast,authorize,dailyReview,exportPage,mergeBooks,shuffle,cities} from './sources.js';
+import {day,historyCards,wikiCards,vocabulary,easylist,siteMarkers,forecast,authorize,finishReview,dailyReview,exportPage,mergeBooks,shuffle,cities} from './sources.js';
 const ext=globalThis.browser??globalThis.chrome;
 
 const hour=3600000, providers={history:historyCards,wikipedia:wikiCards,word:vocabulary,easylist};
@@ -63,7 +63,7 @@ function selectionFor(b){
  const set=new Set(b.review?.ids||[]),daily=ids.filter(id=>set.has(id));
  const rest=ids.filter(id=>!set.has(id));
  const first=mode==='first'&&daily.length&&rest.length;
- const review=mode==='only'||(first&&!b.review.done);
+ const review=mode==='only'||(first&&!b.review.done&&!b.review.completed);
  return {ids:review?daily:first?rest:ids,count:mode==='only'?daily.length:ids.length,
   daily:daily.length,priority:!!(first&&review)};
 }
@@ -71,6 +71,45 @@ function newDeck(books,cycle=0,ids=selectionFor(books).ids){
  books.order=shuffle(ids);
  books.library=crypto.randomUUID().replaceAll('-','').slice(0,16);
  books.page=0;books.cycle=cycle;books.seen=[];
+}
+function reviewProgress(b){
+ const r=b.review;
+ if(!r?.ids.length||!['only','first'].includes(b.reviewMode))return null;
+ const viewed=new Set(b.viewed);
+ const total=r.ids.length,count=r.ids.filter(id=>viewed.has(id)).length;
+ return {count,total,completed:!!r.completed,ready:count===total&&!r.completed,
+  active:b.reviewMode==='only'||(!r.done&&!r.completed)};
+}
+function updateReview(b,review){
+ const old=b.review,same=old?.id===review.id;
+ if(!same)b.viewed=[];
+ b.review={...review,day:day(),done:same&&!!old.done};
+ if(!same||!!old.completed!==!!review.completed||JSON.stringify(old.ids)!==JSON.stringify(review.ids))newDeck(b);
+}
+async function completeReview(id){
+ const b=await read(),token=await db('token'),key=statusKey('readwise'),status=await db(key)||{};
+ if(!token||!(await settings()).readwise||!reviewProgress(b)?.ready||id!==b.review.id)
+  throw Error('Review changed');
+ if(status.limitUntil>Date.now())throw Error('Rate limited');
+ try{
+  // The completion endpoint targets the latest review. Recheck immediately before writing.
+  const current=await dailyReview(token);
+  updateReview(b,current);
+  if(current.id===id&&reviewProgress(b)?.ready){
+   await finishReview(token,id);
+   updateReview(b,{...current,completed:true});
+  }
+  await storeLibrary(b);await notify();
+  return current.id===id&&b.review.completed;
+ }catch(e){
+  if(e.message==='HTTP 429'){
+   const retry=e.retryAt||Date.now()+60000;
+   await db(key,{...status,error:e.message,limitUntil:retry,retry,reviewRetry:true});
+   await ext.alarms.create('continue-import',{when:retry});
+   await notify();
+  }
+  throw e;
+ }
 }
 async function importHighlights(){
  const token=await db('token');
@@ -113,9 +152,8 @@ async function refresh(k,config,manual){
    if(reviewDue){
     status.reviewRetry=true;
     const review=await dailyReview(await db('token'));
-    const b=await read(),old=b.review;
-    b.review={...review,day:day(),done:old?.id===review.id&&!!old.done};
-    if(old?.id!==review.id||JSON.stringify(old?.ids)!==JSON.stringify(review.ids))newDeck(b);
+    const b=await read();
+    updateReview(b,review);
     await storeLibrary(b);
     status.reviewRetry=false;
     await notify();
@@ -165,7 +203,7 @@ async function summary(){
  const books=[...titles].sort((a,b)=>a[1].localeCompare(b[1]));
  return {config,status,connected:Boolean(await db('token')),selection:{
   books,tags:[...tags].sort(),filters:filters(b.filters),count:selected.count,
-  mode:b.reviewMode||'library',daily:selected.daily,reviewDay:b.review?.day,reviewSize:b.review?.ids.length
+  reviewId:b.review?.id,progress:reviewProgress(b),mode:b.reviewMode||'library',daily:selected.daily,reviewDay:b.review?.day,reviewSize:b.review?.ids.length
  }};
 
 }
@@ -180,7 +218,7 @@ async function feed(){
    const batch=books.order.slice(page*20,page*20+20).map(id=>books.cards.get(id)).filter(Boolean);
    if(batch.length){
     rows.push(...batch.map(({body,title,by,kind})=>({body,title,by,kind})));
-    deck={page,cycle,library:revision,total:books.order.length,seen};
+    deck={page,cycle,library:revision,total:books.order.length,seen,review:reviewProgress(books)};
    }
   }
  }
@@ -203,6 +241,9 @@ async function record({library:rev,index,page,cycle}){
  const b=await library();
  if(!b.library||rev!==b.library||page!==b.page||cycle!==b.cycle||!Number.isInteger(index)||
     index<0||index>=Math.min(20,b.order.length-20*page)||b.seen.includes(index))return false;
+ const id=b.order[page*20+index];
+ const reviewing=reviewProgress(b)?.active&&b.review.ids.includes(id)&&!b.viewed?.includes(id);
+ if(reviewing)(b.viewed??=[]).push(id);
  b.seen.push(index);
  const end=b.seen.length>=Math.min(20,b.order.length-20*page);
  if(end){
@@ -214,8 +255,8 @@ async function record({library:rev,index,page,cycle}){
  }
  // Checkpoint a few indexes per view. Only a reshuffle rewrites the whole deck.
  if(b.library!==rev)await storeLibrary(b);
- else await db('progress',{library:rev,page:b.page,cycle:b.cycle,seen:b.seen});
- if(end)await notify();
+ else await db('progress',{library:rev,page:b.page,cycle:b.cycle,seen:b.seen,viewed:b.viewed});
+ if(end||reviewing)await notify();
  return true;
 }
 async function handle(m,sender){
@@ -228,6 +269,15 @@ async function handle(m,sender){
  }
  if(m.type==='options'){await ext.runtime.openOptionsPage();return true}
  if(sender.url!==ext.runtime.getURL('options.html'))throw Error('Options only');
+ if(m.type==='completeReview'){
+  let message;
+  try{
+   message=await completeReview(m.reviewId)?'Daily Review complete in Readwise.':'The review changed. Check the latest selection.';
+  }catch{
+   message='Completion unconfirmed. Refresh before trying again.';
+  }
+  return {...await summary(),message};
+ }
  if(m.type==='status')return summary();
  if(m.type==='cities')return cities(m.name);
  if(m.type==='sync')await sync(true);

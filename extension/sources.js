@@ -7,7 +7,7 @@ const clean = value => String(value ?? '').replace(/\s+/g,' ').trim();
 const wiki = (title,host='wikipedia') => 'https://en.'+host+'.org/wiki/'+encodeURIComponent(title.replaceAll(' ','_'));
 const credit = ' contributors · Adapted';
 
-export async function request(url, headers={}, type='json'){
+export async function request(url, headers={}, type='json',method='GET'){
  // Check consent again for scheduled downloads and after a permission is revoked.
  if(globalThis.browser?.runtime.getURL('').startsWith('moz-extension:')){
   const host=new URL(url).hostname;
@@ -17,7 +17,7 @@ export async function request(url, headers={}, type='json'){
    if(!granted.data_collection?.includes(type))throw Error('Permission required');
   }
  }
- const r=await fetch(url,{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',
+ const r=await fetch(url,{method,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',
    cache:'no-store',headers,signal:AbortSignal.timeout(20000)});
  if(!r.ok){
   const error=Error('HTTP '+r.status);
@@ -135,12 +135,16 @@ export async function easylist(){return parseList(await request('https://easylis
 
 const readwise='https://readwise.io/api/v2/';
 export const authorize=token=>request(readwise+'auth/',{Authorization:'Token '+token},'auth');
+export async function finishReview(token,id){
+ const result=await request(readwise+'review/complete/',{Authorization:'Token '+token},'json','POST');
+ if(String(result?.review_id)!==id||result?.review_completed!==true)throw Error('Unconfirmed completion');
+}
 export async function dailyReview(token){
  try{
   const data=await request(readwise+'review/',{Authorization:'Token '+token});
   if(data?.review_id==null||!Array.isArray(data.highlights))throw Error('Invalid review');
   const ids=data.highlights.filter(h=>h?.id!=null).map(h=>String(h.id));
-  return {id:String(data.review_id),ids:[...new Set(ids)]};
+  return {id:String(data.review_id),completed:data.review_completed===true,ids:[...new Set(ids)]};
  }catch(e){
   if(e.message==='HTTP 404')return {id:null,ids:[]};
   throw e;

@@ -435,7 +435,47 @@ async function test(){
  await mode('only');assert.equal((await ask('feed')).rows.length,0);
  assert.match(field('reviewInfo').textContent,/No review available/);
  await mode('library');assert.equal((await ask('feed')).deck.total,20);
- assert.equal(reviews,3);global.fetch=original;
+ assert.equal(reviews,3);
+ let reviewId=92,completed=false,writes=0;
+ global.fetch=async(url,opts)=>{
+  if(url.endsWith('/review/complete/')){
+   writes++;assert.equal(opts.method,'POST');assert.equal(opts.headers.Authorization,'Token fake-example');
+   return Response.json({review_id:reviewId,review_completed:true});
+  }
+  if(url.endsWith('/review/'))return Response.json({review_id:reviewId,review_completed:completed,highlights:[{id:10},{id:11}]});
+  return original(url,opts);
+ };
+ await mode('first');await ask('sync');
+ const finishBatch=async()=>{
+  const {deck}=await ask('feed');
+  assert.equal(deck.total,2);assert.equal(deck.review.count,0);
+  await ask('seen',{...deck,index:0});
+  assert.equal((await ask('feed')).deck.review.count,1);
+  assert(!(await ask('status')).selection.progress.ready);
+  await ask('seen',{...deck,index:1});
+  assert((await ask('feed')).deck.review.ready);
+ };
+ await finishBatch();assert.equal(writes,0);
+ await import('../../'+path+'worker.js?completedTest');
+ assert((await ask('status')).selection.progress.ready);
+ assert((await send({type:'completeReview',reviewId:'92'},'https://example.org/')).error);
+ reviewId++;
+ assert.match((await ask('completeReview',{reviewId:'92'})).message,/changed/);
+ assert.equal(writes,0);
+ await finishBatch();completed=true;
+ await ask('completeReview',{reviewId:'93'});assert.equal(writes,0);
+ assert.equal((await ask('feed')).deck.total,18);
+ reviewId++;completed=false;await ask('sync');await finishBatch();
+ field('refresh').click();await ready();
+ assert(!field('finishReview').hidden);
+ field('finishReview').click();await ready();
+ assert.match(field('reviewResult').textContent,/complete in Readwise/);
+ assert(field('finishReview').hidden);assert.equal(writes,1);
+ await ask('completeReview',{reviewId:'94'});assert.equal(writes,1);
+ reviewId++;completed=true;await ask('sync');
+ assert.equal((await ask('feed')).deck.total,18);
+ await mode('library');global.fetch=original;
+ console.log('PASS manual completion, fresh review checks, external completion, duplicates and restart');
  console.log('PASS opt-in review, filters, local progress, restart, priority, no duplicates and missing review');
  let limited=0;
  const clock=Date.now,start=clock();

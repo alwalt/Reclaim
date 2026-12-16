@@ -398,6 +398,9 @@ function attach(slot,host,getCards=()=>cards,preview=null){
  node('style',root,':host([data-fit]) .forecast{height:100%;overflow:auto} .forecast{max-height:370px;overflow:auto}');
  const holder=node('div',root);holder.className='forecast';
  const box=node('article',root),header=node('header',box),title=node('span',header),next=node('button',header,'Next \u2192'),word=node('h2',box),text=node('p',box),by=node('footer',box);
+ const finish=node('button',box,'Finish Daily Review in Library →');
+ finish.hidden=true;finish.style.cssText='font-weight:600;text-decoration:underline;margin-top:6px';
+ finish.onclick=()=>call('options');
  const custom=node('style',root);
  let index=preview?0:serial++ + offset,shown;
  function draw(){
@@ -435,6 +438,12 @@ function attach(slot,host,getCards=()=>cards,preview=null){
   word.hidden=!card.word;word.textContent=card.word||'';
   const style=prefs.appearance;
   title.textContent=style?.uppercase===false?({highlight:'Readwise',wikipedia:'Wikipedia',history:'On this day',word:'Word of the day'}[card.kind]||card.label):card.label;
+  const review=card.deck?.review;
+  if(review?.active){
+   const label=style?.uppercase===false?'Daily Review':'DAILY REVIEW';
+   title.textContent=label+' · '+(review.completed?'Complete':review.count+' of '+review.total+' viewed');
+  }
+  finish.hidden=!slot||isPreview||!review?.ready;
   title.hidden=style?.showLabel===false;header.hidden=title.hidden&&!multiple;
   text.textContent=card.body;by.textContent='';next.hidden=!multiple;
   if(card.source){const a=node('a',by,'Weather by Open-Meteo');a.href='https://open-meteo.com/';a.target='_blank';a.rel='noreferrer noopener'}

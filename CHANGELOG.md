@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.2 (unreleased)
+
+- Track Daily Review progress across tabs and restarts. Once all highlights have been viewed, you can mark the review complete from the Library. Daily Review first skips completed reviews after a refresh.
+
 ## 1.3.1 (unreleased)
 
 - Choose the entire library, Daily Review only or Daily Review first. Reclaim caches the latest review selection on this device and never marks it complete in Readwise.

@@ -79,9 +79,17 @@ function describeReview(){
   !selection.reviewSize?'No review available.':
   !selection.daily?'No imported highlights match this review and your filters.':
   selection.daily+' matching highlights from the latest review.';
- info.textContent=status+note+' Viewing cards leaves review completion to you in Readwise.';
+ const p=selection.progress;
+ const visible=mode===selection.mode&&mode!=='library';
+ $('finishReview').hidden=!(visible&&p?.ready&&$('readwise').checked);
+ $('reviewResult').textContent='';
+ const detail=p?.completed?'Completed in Readwise.':
+  p?p.count+' of '+p.total+' viewed.'+(selection.daily<p.total&&!p.ready?' Filters or missing imports hide some highlights. Clear filters or refresh.':''):'';
+ info.textContent=visible&&p?detail+' '+(p.ready?'Only the button below marks this review complete in Readwise.':status+note):status+note;
 }
 $('reviewMode').onchange=describeReview;
+$('readwise').addEventListener('change',describeReview);
+$('finishReview').onclick=()=>run('completeReview',{reviewId:selection.reviewId},['readwise']);
 function render({config,status,connected,selection:data}){
  const f=dirty&&selection&&connected?currentFilters():data.filters;
  selection=data;showFilters(f);
@@ -131,6 +139,7 @@ async function run(type,payload={},permissions=[]){
    if(type==='save')dirty=false;
    if(type==='disconnect'||type==='connect')$('readwise').checked=reply.value.config.readwise;
    render(reply.value);
+   if(type==='completeReview')$('reviewResult').textContent=reply.value.message;
   }
   $('saved').textContent=dirty?'Unsaved changes':'Saved on this device';
  }catch(error){
