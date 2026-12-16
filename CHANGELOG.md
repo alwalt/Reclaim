@@ -1,52 +1,12 @@
 # Changelog
 
-## 1.3.9 (unreleased)
+## 1.3.10
 
-- Complete a Daily Review directly from a card after confirmation. The Library button remains available.
-
-## 1.3.8 (unreleased)
-
-- Recover missing review text from individual Readwise highlights and keep cached quotes through blank export entries. Open the original review if text remains unavailable.
-
-## 1.3.7 (unreleased)
-
-- Recover missing Daily Review highlights from the review itself while keeping existing progress. Review-only cards stay out of the full library and respect filters.
-
-## 1.3.6 (unreleased)
-
-- Prioritize unseen Daily Review highlights after reshuffling or changing filters. Show when filters or missing imports prevent completion. Mark viewed counts the final available highlight locally.
-
-## 1.3.5 (unreleased)
-
-- Use Previous and Next to revisit cards without advancing Readwise progress. Each placement remembers up to ten previous cards in memory.
-
-## 1.3.4 (unreleased)
-
-- Daily Review waits for Next and takes the first placement ahead of other sources. Reopen incomplete reviews once on upgrade because earlier versions could count cards automatically.
-
-## 1.3.3 (unreleased)
-
-- Editorial cards use transparent backgrounds by default. Transparency now covers headers, body text and source credits, including weather. Automatic colors follow the nearest solid page background.
-
-## 1.3.2 (unreleased)
-
-- Track Daily Review progress across tabs and restarts. Once all highlights have been viewed, you can mark the review complete from the Library. Daily Review first skips completed reviews after a refresh.
-
-## 1.3.1 (unreleased)
-
-- Choose the entire library, Daily Review only or Daily Review first. Reclaim caches the latest review selection on this device and never marks it complete in Readwise.
-
-## 1.3.0 (unreleased)
-
-- Filter Readwise highlights by favorite, book or article, and included or excluded tags. Existing libraries refresh once to fill in missing metadata.
-- Respect Readwise rate limits across manual and scheduled refreshes and browser restarts. See when you can retry in the Library.
-
-## 1.2.0 (unreleased)
-
-- Choose from six local fonts independently for the header, body and footer.
-- Customize the source label, Next button, text alignment, Readwise title and author, footer divider and background transparency.
-- Preview reading and weather cards in Editorial, Midnight, Sepia, Forest, Minimal or Terminal.
-- Choose separate light and dark colors, check contrast, adjust typography and spacing, and save named presets in this browser.
+- See a star on favorite highlights and open the original highlight in Readwise. Both footer controls are optional.
+- Filter highlights by favorites, book or tags. Choose Daily Review alone or before the shuffled library. Confirm completion from a card or the Library.
+- Revisit the last ten cards with Previous. Daily Review advances manually and preserves progress across restarts.
+- Customize light and dark colors, fonts and spacing with live previews and saved themes. Editorial is transparent by default.
+- Recover missing review quotes and respect Readwise retry times while cached cards stay available.
 
 ## 1.1.0
 

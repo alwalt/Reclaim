@@ -25,7 +25,7 @@ function normalizeStyle(value){
   result[name]=Number.isInteger(number)&&number>=min&&number<=max?number:start;
  }
  for(const key of ['bold','italic','transparent','divider'])result[key]=value?.[key]===true;
- for(const key of ['uppercase','showLabel','showTitle','showAuthor'])result[key]=value?.[key]!==false;
+ for(const key of ['uppercase','showLabel','showTitle','showAuthor','showFavorite','showReadwiseLink'])result[key]=value?.[key]!==false;
  result.align=['left','center','right'].includes(value?.align)?value.align:'left';
  result.button=['plain','outline','pill'].includes(value?.button)?value.button:'plain';
  result.weight=[400,600,700].includes(value?.weight)?value.weight:600;
@@ -171,6 +171,8 @@ function appearanceEditor(page,selectOption,save,back){
  check(emphasis,'bold','Bold');check(emphasis,'italic','Italic');
  const credits=row(foot);
  check(credits,'showTitle','Readwise book title');check(credits,'showAuthor','Readwise author');
+ const extras=row(foot);
+ check(extras,'showFavorite','Favorite star');check(extras,'showReadwiseLink','Open in Readwise');
  check(foot,'divider','Show divider');
  node('small',foot,'Source credits and license links stay visible.');
  swatches(edges,[['line','Border']]);

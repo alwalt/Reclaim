@@ -373,17 +373,30 @@ async function test(){
  const ready=()=>wait(()=>!field('save').disabled);
  panel.w.eval(file('options.js'));await ready();
  const beforeFilters=calls;
+ const highlights=await ask('feed');
+ assert(highlights.rows.some(r=>!r.favorite));
  field('favorites').click();field('book').value='2';
  field('include').value='book-2';field('include').onchange();
  field('exclude').value='other';field('exclude').onchange();
  field('save').click();await ready();
  assert.equal(calls,beforeFilters);
+ const favoritePage=dom('<main><div data-ad-slot></div></main>','https://example.org/reading');
+ await favoritePage.w.eval(file('content.js'));
+ await wait(()=>favoritePage.d.querySelector('[data-fit]'));
+ const footer=favoritePage.roots.find(r=>r.host.hasAttribute('data-fit')).querySelector('footer');
+ assert.equal(footer.querySelector('[aria-label="Readwise favorite"]').textContent,'★');
+ const originalLink=footer.querySelector('a');
+ assert.equal(originalLink.href,'https://readwise.io/open/10');
+ assert.equal(originalLink.target,'_blank');assert.equal(originalLink.rel,'noopener noreferrer');
+ assert.equal(calls,beforeFilters);favoritePage.w.close();
  for(const action of ['feed','shuffle']){
   if(action==='shuffle')await ask(action);
   const filtered=await ask('feed');
   assert.equal(filtered.deck.total,1);
   assert.deepEqual(filtered.rows.map(c=>c.body),['Sample 10']);
   assert(!('tags' in filtered.rows[0]));
+  assert.equal(filtered.rows[0].favorite,true);
+  assert.equal(filtered.rows[0].highlightId,'10');
   assert(await ask('seen',{...filtered.deck,index:0}));
  }
  await import('../../'+path+'worker.js?filtered');
@@ -545,7 +558,7 @@ async function test(){
  await import('../../'+path+'worker.js?reviewText');
  const fallback=await ask('feed');
  assert.equal(fallback.deck.review.count,5);assert.equal(fallback.deck.review.missing,0);
- assert.deepEqual(fallback.rows,[{kind:'highlight',body:'Review 9999',title:'Book',by:'Writer'}]);
+ assert.deepEqual(fallback.rows,[{kind:'highlight',body:'Review 9999',title:'Book',by:'Writer',highlightId:'9999',favorite:false}]);
  assert.equal((await ask('status')).status.readwise.count,20);
  field('exclude').value='other';field('exclude').onchange();field('save').click();await ready();
  assert.equal((await ask('status')).selection.progress.filtered,1);
@@ -592,7 +605,7 @@ async function test(){
  const sixth=await ask('feed');
  assert.equal(details,2);assert.equal(sixth.deck.review.count,5);
  assert.equal(sixth.deck.review.remaining,1);
- assert.deepEqual(sixth.rows,[{kind:'highlight',body:'Sixth quote',by:'',title:''}]);
+ assert.deepEqual(sixth.rows,[{kind:'highlight',body:'Sixth quote',by:'',title:'',highlightId:'9998',favorite:false}]);
  assert(await ask('seen',{...sixth.deck,index:0}));
  assert((await ask('status')).selection.progress.ready);assert.equal(writes,1);
  console.log('PASS ID lookup recovers sixth quote across blank exports and restarts without duplicate requests');

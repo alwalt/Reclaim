@@ -201,7 +201,7 @@ function mix(){
   const group=(cache?.rows||[]).filter(c=>c.kind===kind).map((c,index)=>({
    ...(kind==='highlight'&&cache.deck?{deck:cache.deck,index}:{}),
    kind,label:labels[kind],body:c.body,
-   ...(kind==='highlight'?{book:c.title,author:c.by}:{}),
+   ...(kind==='highlight'?{book:c.title,author:c.by,highlightId:c.highlightId,favorite:c.favorite===true}:{}),
    word:kind==='word'?c.title:'',
    by:kind==='word'?c.by:[c.title,c.by].filter(Boolean).join(' \u00b7 '),
    url:kind==='highlight'?null:c.url,license:c.license_url
@@ -476,7 +476,7 @@ function attach(slot,host,getCards=()=>cards,preview=null){
   }
   if(slot&&!browsing&&card){
    const last=trail.at(-1);
-   if(last&&last.kind===card.kind&&last.body===card.body&&last.by===card.by&&last.word===card.word)
+   if(last&&last.kind===card.kind&&last.highlightId===card.highlightId&&last.body===card.body&&last.by===card.by&&last.word===card.word)
     trail[trail.length-1]=card;
    else{
     trail.push(card);
@@ -517,14 +517,30 @@ function attach(slot,host,getCards=()=>cards,preview=null){
   next.title=pending?'Count this highlight once in your Daily Review':'Next card';
   if(card.source){const a=node('a',by,'Weather by Open-Meteo');a.href='https://open-meteo.com/';a.target='_blank';a.rel='noreferrer noopener'}
   else {
-  by.textContent=card.kind==='highlight'?
-   [style?.showTitle===false?'':card.book,style?.showAuthor===false?'':card.author].filter(Boolean).join(' · '):card.by;
+  if(card.kind==='highlight'){
+   const citation=[style?.showTitle===false?'':card.book,style?.showAuthor===false?'':card.author].filter(Boolean).join(' · ');
+   const favorite=card.favorite&&style?.showFavorite!==false;
+   if(citation||favorite){
+    const source=node('span',by);
+    if(favorite){
+     const star=node('span',source,'★');
+     star.title='Readwise favorite';star.setAttribute('role','img');star.setAttribute('aria-label',star.title);
+     if(citation)source.append(' ');
+    }
+    source.append(citation);
+   }
+   if(style?.showReadwiseLink!==false&&typeof card.highlightId==='string'&&/^[1-9][0-9]*$/.test(card.highlightId)){
+    const link=node('a',by,'Open in Readwise ↗');
+    link.href='https://readwise.io/open/'+card.highlightId;
+    link.target='_blank';link.rel='noopener noreferrer';link.style.marginLeft='auto';
+   }
+  }else by.textContent=card.by;
   if(typeof card.url==='string'&&/^https:\/\/en\.(wikipedia|wiktionary)\.org\/wiki\//.test(card.url)){
    const link=node('a',by,'Source');link.href=card.url;link.target='_blank';link.rel='noopener noreferrer';
    const license=node('a',by,'CC BY-SA 4.0');license.href='https://creativecommons.org/licenses/by-sa/4.0/';license.target='_blank';license.rel='noopener noreferrer';
   }
  }
- by.classList.toggle('credits',!!by.querySelector('a'));
+ by.classList.toggle('credits',card.kind!=='highlight'&&!!by.querySelector('a'));
  by.hidden=!by.textContent;
  }
  function advance(manual=true){

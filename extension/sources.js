@@ -152,7 +152,7 @@ export async function dailyReview(token,books=null){
    // Retain only the fields used to draw the card. Never store the review payload.
    if(books?.cards.has(id))continue;
    const title=clean(h.title).slice(0,512),by=clean(h.author).slice(0,512);
-   if(text)fallback.set(id,{kind:'highlight',body:text.slice(0,12000),title,by});
+   if(text)fallback.set(id,{kind:'highlight',body:text.slice(0,12000),title,by,favorite:h.is_favorite===true});
    else if(previous?.fallback?.has(id))fallback.set(id,previous.fallback.get(id));
    else if(books&&!data.review_completed&&/^[0-9]+$/.test(id))missing.set(id,{title,by});
   }
@@ -171,7 +171,7 @@ export async function dailyReview(token,books=null){
    }
    if(String(item?.id)!==id||item.is_deleted||item.is_discard||typeof item.text!=='string')continue;
    const body=clean(item.text).slice(0,12000);
-   if(body)fallback.set(id,{kind:'highlight',body,...source});
+   if(body)fallback.set(id,{kind:'highlight',body,...source,favorite:item.is_favorite===true});
   }
   return {id:String(data.review_id),completed:data.review_completed===true,ids:[...ids],fallback};
  }catch(e){
@@ -206,8 +206,8 @@ export function mergeBooks(cards,books,review=null){
    if(!body){
     // A blank export row must not erase a readable quote from this review.
     if(review?.fallback&&review.ids.includes(id)&&cards.has(id)){
-     const {kind,body,title,by}=cards.get(id);
-     review.fallback.set(id,{kind,body,title,by});
+     const {kind,body,title,by,favorite}=cards.get(id);
+     review.fallback.set(id,{kind,body,title,by,favorite});
     }
     cards.delete(id);continue;
    }

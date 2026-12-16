@@ -245,10 +245,16 @@ async function feed(){
   const books=await library();
   if(books.order.length){
    const {page,cycle,library:revision,seen}=books;
-   const batch=books.order.slice(page*20,page*20+20).map(id=>books.cards.get(id)||
-    (books.reviewMode!=='library'&&allowFallback(filters(books.filters))?books.review?.fallback?.get(id):null)).filter(Boolean);
+   const batch=[];
+   for(const id of books.order.slice(page*20,page*20+20)){
+    const card=books.cards.get(id)||
+     (books.reviewMode!=='library'&&allowFallback(filters(books.filters))?books.review?.fallback?.get(id):null);
+    if(!card)continue;
+    const {body,title,by,kind}=card;
+    batch.push({body,title,by,kind,highlightId:id,favorite:card.favorite===true});
+   }
    if(batch.length){
-    rows.push(...batch.map(({body,title,by,kind})=>({body,title,by,kind})));
+    rows.push(...batch);
     deck={page,cycle,library:revision,total:books.order.length,seen,review:reviewProgress(books)};
    }
   }
