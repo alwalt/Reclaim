@@ -636,7 +636,13 @@ async function appearanceTests(){
  a.change('color-accent','#f2f2f2');
  assert.equal(a.dialog.querySelector('.sample output').textContent,'');
  a.change('style-size','115');a.change('style-padding','22');a.change('style-leading','150');
+ for(const [key,name] of [['palatino','Palatino'],['times','"Times New Roman"'],['verdana','Verdana']]){
+  a.change('typeface',key);assert(a.preview().includes('p{font-family:'+name));
+ }
  a.change('typeface','sans');
+ a.change('style-headerFont','verdana');a.change('style-footerFont','palatino');
+ assert(a.preview().includes('header{font-family:Verdana'));
+ assert(a.preview().includes('footer{font-family:Palatino'));
  a.click('Dark');a.change('color-paper','#101820');
  assert(a.preview().includes('#101820'));
  a.click('Light');assert.equal(a.field('color-paper').value,'#325432');
@@ -657,6 +663,7 @@ async function appearanceTests(){
  a.click('Weather');
  const weather=a.roots.findLast(r=>r.querySelector('section.compact'));
  assert(weather.querySelector('style').textContent.includes('--paper:#325432'));
+ assert(weather.querySelector('style').textContent.includes('header{font-family:Verdana'));
  assert(weather.querySelector('footer.credits a'));assert(!weather.querySelector('header').hidden);
  assert.equal(a.live(),'');
  a.field('preset-name').value='My greens';a.click('Save preset');
@@ -674,6 +681,7 @@ async function appearanceTests(){
  assert(!root.querySelector('footer').hidden);assert(root.querySelector('header').hidden);
  wiki.w.close();
  const b=await open();
+ assert.equal(b.field('style-headerFont').value,'verdana');assert.equal(b.field('style-footerFont').value,'palatino');
  assert.equal(b.field('style-showTitle').checked,false);assert.equal(b.field('style-button').value,'pill');
  assert.equal(b.field('preset').selectedOptions[0].textContent,'My greens');
  assert(b.live().includes('#325432'));

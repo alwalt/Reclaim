@@ -1,5 +1,10 @@
 // Shared by live cards and the appearance editor. Only validated values reach CSS.
-const fonts={serif:'Georgia, serif',sans:'system-ui, sans-serif',mono:'ui-monospace, monospace'};
+const fonts={
+ serif:'Georgia, serif',palatino:'Palatino, "Palatino Linotype", "Book Antiqua", serif',
+ times:'"Times New Roman", Times, serif',sans:'system-ui, sans-serif',
+ verdana:'Verdana, Geneva, sans-serif',mono:'ui-monospace, monospace'
+};
+const fontOptions=[['serif','Georgia'],['palatino','Palatino'],['times','Times'],['sans','System sans'],['verdana','Verdana'],['mono','Monospace']];
 const palette=(paper,ink,accent,line)=>({paper,ink,accent,line});
 const themes={
  Editorial:{light:palette('#f6f4ed','#193a35','#38675b','#cad5ce'),dark:palette('#1d2b29','#fffaf1','#afd7c6','#cad5ce')},
@@ -10,7 +15,11 @@ const themes={
  Terminal:{light:palette('#edf8ed','#102d1c','#146031','#8eb99a'),dark:palette('#08140d','#dbffe2','#76ed94','#256541'),font:'mono'}
 };
 function normalizeStyle(value){
- const result={font:Object.hasOwn(fonts,value?.font)?value.font:'serif'};
+ const result={};
+ for(const key of ['font','headerFont','footerFont']){
+  const name=value?.[key];
+  result[key]=typeof name==='string'&&Object.hasOwn(fonts,name)?name:(key==='font'?'serif':'sans');
+ }
  for(const [name,min,max,start] of [['size',80,130,100],['leading',110,180,135],['padding',4,24,14],['headerSize',10,18,11],['footerSize',10,18,11],['border',0,4,1]]){
   const number=value?.[name];
   result[name]=Number.isInteger(number)&&number>=min&&number<=max?number:start;
@@ -49,9 +58,9 @@ function cardStyle(value,mode,forecast=false){
   return css;
  }
  const sections='article,section{border-block-width:'+style.border+'px}'+
-  'header{font-size:'+style.headerSize+'px;font-weight:'+style.weight+';text-transform:none;flex-wrap:wrap}'+
+  'header{font-family:'+fonts[style.headerFont]+';font-size:'+style.headerSize+'px;font-weight:'+style.weight+';text-transform:none;flex-wrap:wrap}'+
   'header span{text-transform:'+(style.uppercase?'uppercase':'none')+';white-space:normal;overflow-wrap:anywhere}'+
-  'header button{margin-left:auto;white-space:nowrap}footer{font-size:'+style.footerSize+'px}'+
+  'header button{margin-left:auto;white-space:nowrap}footer{font-family:'+fonts[style.footerFont]+';font-size:'+style.footerSize+'px}'+
   'header[hidden],footer[hidden],header span[hidden],header button[hidden]{display:none}'+
   'p,h2,.sky,.now strong{text-align:'+style.align+';font-style:'+(style.italic?'italic':'normal')+';font-weight:'+(style.bold?'700':'normal')+'}'+
   (style.bold?'':'h2{font-weight:700}')+
@@ -103,7 +112,7 @@ function appearanceEditor(page,selectOption,save,back){
  const warning=node('output',preview);warning.setAttribute('role','status');
  const controls=node('div',page);controls.className='pair';
  const presets=selectOption('Theme','preset',[],'',controls);
- const font=selectOption('Typeface','typeface',[['serif','Serif'],['sans','Sans serif'],['mono','Monospace']],'serif',controls);
+ const font=selectOption('Body font','typeface',fontOptions,'serif',controls);
  node('small',page,'Light and Dark edit separate colors. Display controls which palette appears on websites.');
  function group(label,expanded=false){
   const details=node('details',page);details.open=expanded;
@@ -144,6 +153,7 @@ function appearanceEditor(page,selectOption,save,back){
   node('button',parent,'Use card colors').onclick=()=>{
    delete draft[mode][id+'Ink'];delete draft[mode][id+'Paper'];changed();
   };
+  option(parent,id+'Font',id==='header'?'Header font':'Footer font',fontOptions);
   slider(parent,id+'Size','Text size',10,18,1,'px');
  }
  const heading=row(head);

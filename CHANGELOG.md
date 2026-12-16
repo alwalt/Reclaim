@@ -2,6 +2,7 @@
 
 ## 1.2.0 (unreleased)
 
+- Choose from six local fonts independently for the header, body and footer.
 - Customize the source label, Next button, text alignment, Readwise title and author, footer divider and background transparency.
 - Preview reading and weather cards in Editorial, Midnight, Sepia, Forest, Minimal or Terminal.
 - Choose separate light and dark colors, check contrast, adjust typography and spacing, and save named presets in this browser.
