@@ -15,7 +15,7 @@ const storage={local:{get:async keys=>structuredClone(Object.fromEntries(keys.fi
 let consent=['authenticationInfo','locationInfo'];
 const extension=global[api]={permissions:{getAll:async()=>({data_collection:consent})},runtime:events,storage,alarms:{onAlarm:event(),get:async()=>null,create:async()=>{}},action:{onClicked:event()}};
 function send(m,url=page){
- return new Promise(resolve=>events.onMessage.run(m,{url,id:events.id},r=>resolve(structuredClone(r))));
+ return new Promise(resolve=>events.onMessage.run(m,{url,id:events.id,tab:{id:1},frameId:0},r=>resolve(structuredClone(r))));
 }
 async function ask(type,data={},url){
  const r=await send({type,...data},url);assert(!r.error,r.error);return r.value;
@@ -596,6 +596,36 @@ async function test(){
  assert(await ask('seen',{...sixth.deck,index:0}));
  assert((await ask('status')).selection.progress.ready);assert.equal(writes,1);
  console.log('PASS ID lookup recovers sixth quote across blank exports and restarts without duplicate requests');
+ const readyDeck=(await ask('feed')).deck;
+ const url='https://example.org/review';
+ assert.equal(await ask('finishFromCard',{library:'stale'},url),false);
+ assert((await send({type:'finishFromCard',library:readyDeck.library},origin+'/preview.html')).error);
+ const view=dom('<div data-ad-slot></div>',url);
+ let prompts=0,confirm=false;
+ view.w.confirm=message=>{assert.match(message,/Readwise account/);prompts++;return confirm};
+ await view.w.eval(file('content.js'));
+ await wait(()=>view.d.querySelector('[data-fit]'));
+ const root=view.roots.find(r=>r.host.hasAttribute('data-fit'));
+ const button=Array.from(root.querySelectorAll('button')).find(b=>b.textContent.includes('Complete Daily Review'));
+ assert(button&&!button.hidden);
+ button.click();assert.equal(prompts,0); // synthetic DOM clicks cannot prompt
+ const click=()=>button.onclick({isTrusted:true});
+ await click();assert.equal(prompts,1);assert.equal(writes,1);assert(!button.hidden);
+ confirm=true;
+ const beforeFinish=global.fetch;
+ global.fetch=async(url,opts)=>{
+  if(url.endsWith('/review/complete/')){
+   assert.equal(opts.method,'POST');writes++;
+   return Response.json({review_id:reviewId,review_completed:true});
+  }
+  return beforeFinish(url,opts);
+ };
+ await Promise.all([click(),click()]);
+ assert.equal(prompts,2);assert.equal(writes,2);
+ assert(button.hidden);assert.match(root.querySelector('[role=status]').textContent,/complete in Readwise/);
+ assert.equal(await ask('finishFromCard',{library:readyDeck.library},url),false);
+ assert.equal(writes,2);assert.equal(view.errors.length,0);view.w.close();
+ console.log('PASS on-card confirmation, cancellation, stale cards, synthetic clicks and duplicate prevention');
  await mode('library');global.fetch=original;
  console.log('PASS manual completion, fresh review checks, external completion, duplicates and restart');
  console.log('PASS opt-in review, filters, local progress, restart, priority, no duplicates and missing review');

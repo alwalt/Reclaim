@@ -291,7 +291,7 @@ async function record({library:rev,index,page,cycle}){
  return true;
 }
 async function handle(m,sender){
- // Tokens and provider calls are available only from the packaged options page.
+ // Only the packaged Library can read account settings or change credentials.
  if(m.type==='feed')return feed();
  if(m.type==='seen')return record(m);
  if(m.type==='markers'){
@@ -299,6 +299,13 @@ async function handle(m,sender){
   return siteMarkers(await db('easylist'),new URL(sender.url||'about:blank').hostname);
  }
  if(m.type==='options'){await ext.runtime.openOptionsPage();return true}
+ // The card supplies only its opaque deck revision. Resolve the review ID here.
+ if(m.type==='finishFromCard'){
+  if(!Number.isInteger(sender.tab?.id)||sender.frameId!==0||!/^https?:\/\//.test(sender.url))throw Error('Invalid sender');
+  const b=await library();
+  if(!m.library||m.library!==b.library||!reviewProgress(b)?.ready)return false;
+  return completeReview(b.review.id);
+ }
  if(sender.url!==ext.runtime.getURL('options.html'))throw Error('Options only');
  if(m.type==='completeReview'){
   let message;

@@ -411,9 +411,25 @@ function attach(slot,host,getCards=()=>cards,preview=null){
  const box=node('article',root),header=node('header',box),title=node('span',header),next=node('button',header,'Next \u2192'),word=node('h2',box),text=node('p',box),by=node('footer',box);
  const previous=node('button',header,'← Previous');
  header.insertBefore(previous,next);
- const finish=node('button',box,'Finish Daily Review in Library →');
+ const finish=node('button',box,'✓ Complete Daily Review');
  finish.hidden=true;finish.style.cssText='font-weight:600;text-decoration:underline;margin-top:6px';
- finish.onclick=()=>call('options');
+ const result=node('span',box);result.setAttribute('role','status');
+ result.style.cssText='display:block;font:13px/1.4 system-ui';
+ finish.onclick=async event=>{
+  const deck=shown?.deck;
+  if(!event.isTrusted||finish.disabled||finish.hidden||!host.isConnected||back||!slot||isPreview||!deck?.review?.ready)return;
+  if(!window.confirm('Reclaim: Mark this Daily Review complete in your Readwise account?'))return;
+  finish.disabled=true;
+  result.textContent='Checking Readwise…';
+  try{
+   const completed=await call('finishFromCard',{library:deck.library});
+   result.textContent=completed?'✓ Daily Review complete in Readwise.':'The review changed. Check your latest cards.';
+   finish.hidden=true;
+   await syncFeed();
+  }catch{
+   result.textContent='Completion unconfirmed. Check Readwise before retrying.';
+  }finally{finish.disabled=false}
+ };
  const custom=node('style',root);
  // Keep snapshots only for this placement. Never rewind the shared shuffle cursor.
  const trail=[];
@@ -512,6 +528,8 @@ function attach(slot,host,getCards=()=>cards,preview=null){
  by.hidden=!by.textContent;
  }
  function advance(manual=true){
+  if(finish.disabled)return;
+  if(result.textContent)result.textContent='';
   if(back){
    if(manual){back--;draw(true)}
    return;

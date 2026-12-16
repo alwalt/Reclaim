@@ -90,7 +90,7 @@ function describeReview(){
   p?p.count+' of '+p.total+' viewed.'+
    (p.filtered?' '+p.filtered+' filtered out. Clear filters and save.':'')+
    (p.missing?' '+p.missing+' unavailable. Check the original in Readwise.':''):'';
- info.textContent=visible&&p?detail+' '+(p.ready?'Only the button below marks this review complete in Readwise.':status+note):status+note;
+ info.textContent=visible&&p?detail+' '+(p.ready?'Finish here or confirm on a card to mark this review complete in Readwise.':status+note):status+note;
 }
 $('reviewMode').onchange=describeReview;
 $('readwise').addEventListener('change',describeReview);

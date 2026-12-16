@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.9 (unreleased)
+
+- Complete a Daily Review directly from a card after confirmation. The Library button remains available.
+
 ## 1.3.8 (unreleased)
 
 - Recover missing review text from individual Readwise highlights and keep cached quotes through blank export entries. Open the original review if text remains unavailable.
