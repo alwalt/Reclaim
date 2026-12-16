@@ -213,7 +213,7 @@ function mix(){
 }
 
 // WEATHER VIEW START
-function weatherView(target,data,layout='editorial',advance=null,theme='auto'){
+function weatherView(target,data,layout='editorial',advance=null,theme='auto',appearance=null){
  const root=target.attachShadow({mode:'closed'});
  const el=(tag,into,text='',cls='')=>{const e=document.createElement(tag);e.textContent=text;e.className=cls;into.append(e);return e};
  const clock=(t,opts={hour:'numeric',minute:'2-digit'})=>Number.isFinite(t)?new Date(t*1000).toLocaleString('en-US',{timeZone:data.timezone||'UTC',...opts}):'\u2014';
@@ -253,7 +253,8 @@ function weatherView(target,data,layout='editorial',advance=null,theme='auto'){
  @media(prefers-color-scheme:dark){section{--ink:#f6f2e7;--soft:#b8c6be;--line:#52645e;--accent:#ecad8b;--paper:#17221f}}
  `;
  const section=el('section',root,'',layout==='compact'?'compact':'');
- if(theme==='light'||theme==='dark'){
+ if(appearance)style.textContent+=cardStyle(appearance,theme,true);
+ else if(theme==='light'||theme==='dark'){
   const colors=theme==='dark'?['#f6f2e7','#b8c6be','#52645e','#ecad8b','#17221f']:['#1f302b','#52645e','#c9d1c9','#9c4c2c','#fcfaf4'];
   ['ink','soft','line','accent','paper'].forEach((k,i)=>section.style.setProperty('--'+k,colors[i]));
  }
@@ -370,7 +371,7 @@ function trackReading(host,card){
  if(!card?.deck||!visibility)return;
  reading.set(host,{card,visible:false});visibility.observe(host);
 }
-function attach(slot,host,getCards=()=>cards){
+function attach(slot,host,getCards=()=>cards,preview=null){
  const root=host.attachShadow({mode:'closed'});
  node('style',root,`
  :host{all:initial;display:block;container-type:inline-size;position:relative}
@@ -394,11 +395,15 @@ function attach(slot,host,getCards=()=>cards){
  node('style',root,':host([data-fit]) .forecast{height:100%;overflow:auto} .forecast{max-height:370px;overflow:auto}');
  const holder=node('div',root);holder.className='forecast';
  const box=node('article',root),header=node('header',box),title=node('span',header),next=node('button',header,'Next \u2192'),word=node('h2',box),text=node('p',box),by=node('footer',box);
- let index=serial++ + offset,shown;
+ const custom=node('style',root);
+ let index=preview?0:serial++ + offset,shown;
  function draw(){
   const cards=getCards();
   const multiple=cards.some(item=>item!==cards[0])||!!cards[0]?.deck;
-  const dark=cfg.theme==='dark',fixed=dark||cfg.theme==='light';
+  const prefs=preview?preview():cfg;
+  const dark=prefs.theme==='dark',fixed=!prefs.appearance&&(dark||prefs.theme==='light');
+  const css=cardStyle(prefs.appearance,prefs.theme);
+  if(custom.textContent!==css)custom.textContent=css;
   box.style.background=fixed?(dark?'#1d2b29':'#f6f4ed'):'';
   box.style.color=fixed?(dark?'#fffaf1':'#193a35'):'';
   header.style.color=by.style.color=fixed?(dark?'#afd7c6':'#38675b'):'';
@@ -421,7 +426,7 @@ function attach(slot,host,getCards=()=>cards){
   if(card.forecast){
    const view=node('div',holder);
    const short=host.hasAttribute('data-fit')&&host.clientHeight<170;
-   weatherView(view,card.forecast,short?'compact':cfg.layout,multiple?advance:null,cfg.theme);
+   weatherView(view,card.forecast,short?'compact':prefs.layout,multiple?advance:null,prefs.theme,prefs.appearance);
    return;
   }
   word.hidden=!card.word;word.textContent=card.word||'';
@@ -1140,6 +1145,23 @@ function openMenu(draft){
  nav{margin:8px 0 16px;border-bottom:1px solid #ccd8d0}nav button{margin:0 0 9px;padding:7px 10px}
  button:hover{border-color:#20584a}button:disabled{cursor:not-allowed;opacity:.48;background:#eee;border-color:#ccc}small{font:12px system-ui;color:#52645e}
  [hidden]{display:none!important}details{margin:10px 0}summary{cursor:pointer}
+ .studio .top button[aria-pressed=true]{background:#20584a;color:white;border-color:#20584a}
+ .studio .top button{margin:0 3px 0 0;padding:6px 10px}
+ .studio .sample{background:#faf9f5;position:sticky;top:-1px;z-index:1;padding:10px 0 4px}
+ .studio .sample .top{margin-bottom:10px}
+ .studio .pair,.studio .swatches,.studio .ranges,.studio .names{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+ .studio .swatches{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .studio .ranges{grid-template-columns:repeat(3,minmax(0,1fr));margin:4px 0}
+ .studio .pair label{grid-row:1}.studio select,.studio input{width:100%;margin:4px 0 0}
+ .studio label{font-size:13px}.studio label span{color:#52645e;font-weight:400}
+ .studio input[type=color]{height:38px;padding:2px;cursor:pointer}
+ .studio input[type=range]{accent-color:#20584a;padding:0}
+ .studio .names{grid-template-columns:1fr auto auto;align-items:end}
+ .studio .names label{grid-column:1/-1}.studio .names button{margin:0}
+ .studio output:empty{display:none}
+ @media(max-width:480px){dialog{padding:14px}.studio .swatches,.studio .names{grid-template-columns:1fr 1fr}
+ .studio .names input{grid-column:1/-1;margin-bottom:8px}.studio .ranges{grid-template-columns:1fr}}
+ @media(max-height:600px){.studio .sample{position:static}}
  output{display:block;margin:8px 0;color:#764210}input{width:100%}p{margin:8px 0}`);
  const dialog=node('dialog',root);menuDialog=dialog;dialog.setAttribute('aria-label','Reclaim');
  dialog.onclose=()=>{host.remove();if(menuDialog===dialog){menuDialog=null;updateMenu=null;restartReading()}};
@@ -1169,6 +1191,7 @@ function openMenu(draft){
  support.href='https://buymeacoffee.com/alwalt';
  support.target='_blank';support.rel='noopener noreferrer';
  function select(page){
+  studio.hidden=page!==studio;
   for(const item of panels){
    item.page.hidden=item.page!==page;
    item.tab.setAttribute('aria-pressed',String(item.page===page));
@@ -1208,6 +1231,16 @@ function openMenu(draft){
  }
  const layout=selectOption('Weather layout','weather-layout',[['editorial','Editorial'],['compact','Compact']],cfg.layout||'editorial');
  const theme=selectOption('Card theme','theme',[['auto','Match system'],['light','Light'],['dark','Dark']],cfg.theme||'auto');
+ const customize=node('button',display,'Customize cards');
+ customize.style.display='block';
+ const studio=node('section',dialog);studio.className='studio';studio.hidden=true;
+ studio.setAttribute('aria-label','Card appearance');
+ dialog.insertBefore(studio,support.parentElement);
+ let prepare;
+ customize.onclick=()=>{
+  prepare??=appearanceEditor(studio,selectOption,saveDisplay,()=>select(display));
+  prepare();select(studio);
+ };
  const limit=selectOption('Maximum cards per page','limit',[[0,'Unlimited'],...[1,2,3,4,5,6,8,10,15,20].map(n=>[n,String(n)])],cfg.limit||0);
  const cycle=selectOption('Automatic cycling','cycle',[[0,'Off'],[30,'30 seconds'],[60,'1 minute'],[120,'2 minutes']],cfg.cycle||0);
  node('p',display,'Cycling pauses in hidden tabs, while you hover or focus a card, and while this menu is open.');

@@ -23,6 +23,7 @@ def client():
         raise ValueError("Expected one placement rules insertion point")
     rules = json.dumps(placement_rules(root / "rules"), separators=(",", ":"))
     declarations = [
+        (src / "appearance.js").read_text(),
         (src / "cosmetic.js").read_text().replace("export function cosmeticTarget", "function cosmeticTarget"),
         f"const placementRules={rules};",
         f"const domainPattern=new RegExp({json.dumps('^' + _DOMAIN.pattern + '$')});",

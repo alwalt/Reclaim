@@ -237,6 +237,7 @@ async function redditFeed(){
  await advancedMarkers();
  await occupiedMarkers();
  await sessionStats();
+ await appearanceTests();
  const communityURL='https://news.sample.org/story';
  const community=setup('<main><div class="ad-rail"></div><div class="ad-promo"><img></div><div class="ad-denied"></div><div class="ad-ignored"></div><div class="xyz123"></div></main>',communityURL);
  const cacheKey='reclaim-easylist-v1';
@@ -607,4 +608,56 @@ async function sessionStats(){
  w.close();
  delete settings[cache];delete settings[mode];
  console.log('PASS session counters, skip deduplication, card loss, scrolling, recycled slots and pause');
+}
+
+async function appearanceTests(){
+ const old=settings['reading-cards-v1'];
+ settings['reading-cards-v1']={theme:'light',cycle:0,placement:'restore'};
+ const open=async()=>{
+  const p=setup('<div class="ad-slot"></div>','https://themes.example.org/');
+  await run(p.w,source);p.menus.Reclaim();
+  const dialog=p.roots.find(r=>r.querySelector('dialog')).querySelector('dialog');
+  const click=text=>Array.from(dialog.querySelectorAll('button')).find(b=>b.textContent===text).click();
+  click('Display');click('Customize cards');
+  const field=id=>dialog.querySelector('#'+id);
+  const change=(id,value)=>{const input=field(id);input.value=value;(input.oninput||input.onchange)()};
+  const css=host=>Array.from(p.roots.find(r=>r.host===host).querySelectorAll('style')).at(-1).textContent;
+  return {...p,click,field,change,preview:()=>css(field('appearance-sample')),live:()=>css(p.d.querySelector('[data-fit]')),dialog};
+ };
+ const a=await open();
+ assert.equal(a.field('preset').value,'Editorial');
+ for(const preset of ['Midnight','Sepia','Forest','Minimal','Terminal']){
+  a.change('preset',preset);assert(a.preview().includes(a.field('color-paper').value));
+ }
+ assert(a.preview().includes('monospace'));
+ a.change('color-paper','#325432');a.change('color-ink','#325432');
+ assert.match(a.dialog.querySelector('.sample output').textContent,/Low contrast/);
+ a.change('color-ink','#ffffff');
+ a.change('color-accent','#f2f2f2');
+ assert.equal(a.dialog.querySelector('.sample output').textContent,'');
+ a.change('style-size','115');a.change('style-padding','22');a.change('style-leading','150');
+ a.change('typeface','sans');
+ a.click('Dark');a.change('color-paper','#101820');
+ assert(a.preview().includes('#101820'));
+ a.click('Light');assert.equal(a.field('color-paper').value,'#325432');
+ a.click('Weather');
+ const weather=a.roots.findLast(r=>r.querySelector('section.compact'));
+ assert(weather.querySelector('style').textContent.includes('--paper:#325432'));
+ assert.equal(a.live(),'');
+ a.field('preset-name').value='My greens';a.click('Save preset');
+ a.click('Apply appearance');
+ assert(a.live().includes('#325432'));assert(a.live().includes('line-height:1.5'));
+ assert(a.live().includes('padding:22px'));assert(a.live().includes('1.15'));
+ assert.equal(settings['reading-cards-v1'].placement,'restore');
+ a.w.close();
+ const b=await open();
+ assert.equal(b.field('preset').selectedOptions[0].textContent,'My greens');
+ assert(b.live().includes('#325432'));
+ b.change('preset','Forest');b.click('← Display');assert(b.live().includes('#325432'));
+ b.click('Customize cards');b.click('Reset appearance');b.click('Apply appearance');
+ assert.equal(b.live(),'');assert.equal(settings['reading-cards-v1'].savedThemes.length,1);
+ b.click('Customize cards');b.change('preset','saved-0');b.click('Delete preset');
+ assert.equal(settings['reading-cards-v1'].savedThemes.length,0);
+ b.w.close();settings['reading-cards-v1']=old;
+ console.log('PASS presets, preview, contrast, palettes, weather, typography, persistence, cancellation and reset');
 }

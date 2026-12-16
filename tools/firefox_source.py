@@ -15,7 +15,7 @@ INPUTS = (
     "rules/generic.txt", "rules/websites.txt",
     "rules/exceptions.txt", "extension/manifest.json", "extension/client.js",
     "extension/options.html", "extension/options.css", "extension/options.js",
-    "extension/worker.js", "extension/sources.js", "extension/cosmetic.js",
+    "extension/worker.js", "extension/sources.js", "extension/cosmetic.js", "extension/appearance.js",
 )
 
 
@@ -38,7 +38,7 @@ python -m tools.build_extension --browser firefox
 Compare dist/Reclaim-Firefox/ to the unpacked add-on. The ZIP is
 dist/{binary.name}. Compression can differ between platforms.
 
-tools/build_extension.py inserts the shared cosmetic selector validator, validated placement lists and selector
+tools/build_extension.py inserts the appearance editor, shared cosmetic selector validator, validated placement lists and selector
 patterns into extension/client.js to produce content.js. tools/placement_rules.py
 validates the lists. The build adapts extension/manifest.json for Firefox,
 generates icons with Pillow and renders PRIVACY.md as the offline privacy page.

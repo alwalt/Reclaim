@@ -21,6 +21,10 @@ Reclaim turns ad spaces into reading breaks. See your Readwise highlights, a wor
 2. Choose your sources in **Library**. Connect Readwise for highlights or choose a city for weather. Each browser profile keeps its own settings and library.
 3. Reload open tabs and pin Reclaim to your toolbar for quick access to site controls.
 
+## Customize cards
+
+Open **Display → Customize cards**. Start with a theme and preview a reading or weather card. Edit light and dark colors separately, then select **Apply appearance**. Use **Save preset** to keep a named copy in this browser. **Reset appearance** restores Editorial when you apply it and keeps your presets.
+
 ## Your library
 
 Choose which sources appear and how often you see them. The Firefox preview below uses sample data.

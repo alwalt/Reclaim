@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0 (unreleased)
+
+- Preview reading and weather cards in Editorial, Midnight, Sepia, Forest, Minimal or Terminal.
+- Choose separate light and dark colors, check contrast, adjust typography and spacing, and save named presets in this browser.
+
 ## 1.1.0
 
 - Added temporary placement counts, skip reasons and recent events under This site → Session statistics. Reload the page to reset them.
