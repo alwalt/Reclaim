@@ -744,11 +744,75 @@ function previewStatus(){
   report[0]||'Open This site to check placement.';
  if(note.textContent!==status)note.textContent=status;
 }
+// Counts observed DOM matches, not network requests or ad impressions.
+// Only current matches retain nodes. Keep a bounded, text-free event history.
+const session={active:new Map(),seen:0,placed:0,skips:0,removed:0,lost:0,missing:0,
+ reasons:new Map(),events:[],revision:0};
+function note(record,message){
+ session.revision++;
+ session.events.unshift(Math.floor(performance.now()/1000)+'s · #'+record.id+' · '+message);
+ if(session.events.length>8)session.events.pop();
+}
+function recordSession(markers,skipped){
+ for(const [slot,record] of session.active){
+  if(markers.has(slot))continue;
+  session.active.delete(slot);
+  if(slot.isConnected){session.lost++;note(record,'No longer matches')}
+  else{session.removed++;note(record,'Marker left page')}
+ }
+ for(const slot of markers){
+  let record=session.active.get(slot);
+  if(!record){
+   record={id:++session.seen};
+   session.active.set(slot,record);
+   note(record,'Detected');
+  }
+  const item=slots.get(slot);
+  const placed=item?.host.isConnected&&!item.host.hidden;
+  const status=placed?'Placed':item?.host.hidden?'Card hidden by Reclaim':skipped.get(slot)||'Could not insert card';
+  // The first scan starts the async feed. A pending load isn't a skip.
+  if(status==='No cards configured'&&(startupPending||loadingFeed))continue;
+  if(record.status===status)continue;
+  record.status=status;
+  if(placed){
+   if(!record.placed){record.placed=true;session.placed++}
+   note(record,'Card placed');
+  }else{
+   session.skips++;
+   session.reasons.set(status,(session.reasons.get(status)||0)+1);
+   note(record,status);
+  }
+ }
+}
+function sessionPanel(parent,open){
+ const section=node('details',parent);
+ section.id='session-stats';section.open=open;
+ node('summary',section,'Session statistics');
+ node('small',section,'This tab since load. Counts page elements, not ad requests. Reload to reset.');
+ const grid=node('div',section);
+ grid.style.cssText='display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:10px 0;font-variant-numeric:tabular-nums';
+ for(const [label,value] of [
+  ['Markers detected',session.seen],['Markers given a card',session.placed],
+  ['Skip events',session.skips],['Markers removed from page',session.removed],
+  ['Markers that stopped matching',session.lost],['Cards removed while marker remained',session.missing]
+ ]){
+  node('span',grid,label);node('strong',grid,String(value));
+ }
+ node('small',section,'A returning marker counts again. A skipped marker can receive a card later.');
+ if(session.skips){
+  node('p',section,'Skip reasons').style.fontWeight='600';
+  for(const [reason,count] of session.reasons)node('div',section,count+' × '+reason);
+ }
+ if(session.events.length){
+  node('p',section,'Recent events · newest first').style.fontWeight='600';
+  for(const entry of session.events)node('div',section,entry);
+ }
+}
 function scan(){
  if(paused){previewStatus();return}
- const previous=slots.size;
+ const previous=slots.size,revision=session.revision;
  scanSlots();
- if(previous!==slots.size)updateMenu?.();
+ if(previous!==slots.size||revision!==session.revision)updateMenu?.();
  if(startupPending){startupPending=false;syncFeed()}
  previewStatus();
 }
@@ -758,28 +822,39 @@ function scanSlots(){
  for(const {host} of slots.values())markers.delete(host);
  for(const slot of watched)if(!markers.has(slot)){sizes?.unobserve(slot);watched.delete(slot)}
  for(const slot of markers)if(!watched.has(slot)){sizes?.observe(slot);watched.add(slot)}
- const planned=new Map(),anchors=new Set();
+ const planned=new Map(),anchors=new Set(),skipped=new Map();
+ function skip(slot,reason){
+  report.push(reason);
+  // Collapse changing dimensions and arbitrary element names into fixed categories.
+  skipped.set(slot,reason.startsWith('Stopped at ')?'Container boundary':
+   reason.startsWith('Visible content in ')?'Visible content in wrapper':reason);
+ }
  for(const slot of markers){
   // A skipped intermediate marker must not allow a second nested card.
   if(discovered.size){
    let ancestor=slot.parentElement;
    while(ancestor&&!planned.has(ancestor))ancestor=ancestor.parentElement;
-   if(ancestor)continue;
+   if(ancestor){skip(slot,'Nested marker');continue}
   }
-  if(yahooSite&&planned.get(slot.parentElement?.closest(yahooStream+','+yahooStack))?.sponsored)continue;
+  if(yahooSite&&planned.get(slot.parentElement?.closest(yahooStream+','+yahooStack))?.sponsored){skip(slot,'Nested marker');continue}
   const {anchor,depth,reason,fit=false,labeled=false,sponsored=false,media}=placement(slot);
-  if(reason||anchors.has(anchor)){report.push(reason||'Shared wrapper');continue}
-  if(cfg.limit>0&&planned.size>=cfg.limit){report.push('Page limit reached');continue}
+  if(reason||anchors.has(anchor)){skip(slot,reason||'Shared wrapper');continue}
+  if(cfg.limit>0&&planned.size>=cfg.limit){skip(slot,'Page limit reached');continue}
   startSources();
-  if(!cards.length){report.push('No cards configured');continue}
+  if(!cards.length){skip(slot,'No cards configured');continue}
   if(!slots.has(slot)&&cards.every(c=>c.deck)&&shufflePool.length&&!samePage(shufflePool[0].deck,progress())){
-   report.push('Waiting for the next shuffle page');continue;
+   skip(slot,'Waiting for the next shuffle page');continue;
   }
   anchors.add(anchor);planned.set(slot,{anchor,fit,labeled,sponsored,media});
   report.push(media?'Verified ad replacement':sponsored?sponsoredDetail(sponsored):fit?'Fitted to reserved space':depth?'Restored outside '+depth+' wrapper(s)':'Restored beside marker');
  }
  for(const [slot,item] of slots){
   const plan=planned.get(slot);
+  const record=session.active.get(slot);
+  if(record&&markers.has(slot)&&!item.host.isConnected){
+   session.missing++;note(record,'Card removed, marker remained');
+   record.status=null;
+  }
   const moved=item.sponsored&&(item.host.nextElementSibling!==slot||plan?.sponsored!==item.sponsored||
     (item.display&&(slot.style.display!=='none'||slot.style.getPropertyPriority('display')!=='important')));
   if(!plan||moved||!item.host.isConnected||item.anchor!==plan.anchor||item.fit!==plan.fit||item.labeled!==plan.labeled)detach(slot,item);
@@ -823,6 +898,7 @@ function scanSlots(){
   slots.set(slot,item);
   if(!host.hidden)syncCreative(item,media);
  }
+ recordSession(markers,skipped);
 }
 // The picker runs only on request. Never collect page text, URLs or form values.
 // A trial changes only the current tab. It never writes to extension storage.
@@ -1167,6 +1243,7 @@ function openMenu(draft){
   error.textContent='Exclusions saved.';
  };
  function renderSite(){
+  const expanded=!!sitePage.querySelector('#session-stats')?.open;
   sitePage.replaceChildren();
   const mode=node('section',sitePage);
   mode.style.cssText='margin:12px 0;padding:14px;background:#eff5f1;border-radius:10px';
@@ -1193,7 +1270,7 @@ function openMenu(draft){
     writePref(breakKey,end);applyMode();renderSite();
    };
   }
-  if(paused)return;
+  if(paused){sessionPanel(sitePage,expanded);return}
   if(community.size)node('p',mode,'EasyList · '+Array.from(discovered).filter(rule=>document.querySelector(rule)).length+' matching ad selectors');
   node('button',mode,'Inspect placement').onclick=()=>{dialog.close();startInspector()};
   const details=node('details',sitePage);
@@ -1201,6 +1278,7 @@ function openMenu(draft){
   const breakdown=new Map();
   for(const line of report)breakdown.set(line,(breakdown.get(line)||0)+1);
   for(const [line,count] of breakdown)node('div',details,count+' \xd7 '+line);
+  sessionPanel(sitePage,expanded);
   const visible=[...slots.values()].filter(({host})=>host.getBoundingClientRect().height>0&&host.checkVisibility?.({visibilityProperty:true,opacityProperty:true})!==false);
   visible.forEach(({host},i)=>{
    node('button',sitePage,'Show card '+(i+1)).onclick=()=>{dialog.close();host.scrollIntoView({block:'center'})};
@@ -1254,7 +1332,7 @@ function pauseSite(){
  clearInterval(cycleTimer);clearTimeout(timer);timer=0;
  observer.disconnect();sizes?.disconnect();
  for(const [slot,item] of slots)detach(slot,item);
- watched.clear();report=[];previewStatus();
+ session.active.clear();watched.clear();report=[];previewStatus();
 }
 let timer;
 function schedule(){if(!timer)timer=setTimeout(()=>{timer=0;scan()},250)}

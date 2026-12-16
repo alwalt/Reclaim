@@ -2,6 +2,7 @@
 
 ## 1.1.0
 
+- Added temporary placement counts, skip reasons and recent events under This site → Session statistics. Reload the page to reset them.
 - Removed the ad-keyword requirement for EasyList. Added attribute selectors, nested elements and limited support for `:has()`, `:not()` and `:is()`. Exceptions now apply on the domains they name.
 - Restore mode can replace populated EasyList matches across sites, including X. It restores the original element when the match ends or Reclaim is paused.
 

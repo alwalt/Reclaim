@@ -236,6 +236,7 @@ async function redditFeed(){
  await redditFeed();
  await advancedMarkers();
  await occupiedMarkers();
+ await sessionStats();
  const communityURL='https://news.sample.org/story';
  const community=setup('<main><div class="ad-rail"></div><div class="ad-promo"><img></div><div class="ad-denied"></div><div class="ad-ignored"></div><div class="xyz123"></div></main>',communityURL);
  const cacheKey='reclaim-easylist-v1';
@@ -565,4 +566,45 @@ async function occupiedMarkers(){
  w.close();
  delete settings[cache];delete settings[mode];
  console.log('PASS EasyList populated ads, overlap, nesting, protected areas, size, late loads and restoration');
+}
+
+async function sessionStats(){
+ const cache='reclaim-easylist-v1',mode='reclaim-placement:x.com';
+ settings[mode]='restore';
+ settings[cache]={list:{version:'1234567890abcdef',groups:{'x.com':['.paid']}}};
+ const {d,w,menus,roots}=setup('<main><div class="paid">Private ad text</div><form><div class="paid">Private input</div></form></main>','https://x.com/home');
+ const tick=()=>new Promise(resolve=>setTimeout(resolve,410));
+ const main=d.querySelector('main'),first=main.firstChild;
+ await run(w,source);
+ await tick();
+ menus.Reclaim();
+ const dialog=roots.find(r=>r.querySelector('dialog')).querySelector('dialog');
+ Array.from(dialog.querySelectorAll('button')).find(b=>b.textContent==='This site').click();
+ const stats=()=>dialog.querySelector('#session-stats');
+ const counts=()=>[...stats().querySelectorAll('strong')].map(el=>Number(el.textContent));
+ assert(!stats().open);
+ stats().open=true;
+ assert.deepEqual(counts(),[2,1,1,0,0,0]);
+ assert(stats().textContent.includes('Protected page content'));
+ assert(!stats().textContent.includes('Private'));
+ first.firstChild.textContent='Updated';
+ await tick();
+ assert.deepEqual(counts(),[2,1,1,0,0,0]);
+ first.previousElementSibling.remove();
+ await tick();
+ assert.deepEqual(counts(),[2,1,1,0,0,1]);
+ assert(first.previousElementSibling.hasAttribute('data-reclaim-sponsored'));
+ first.remove();
+ main.insertAdjacentHTML('beforeend','<div class="paid">New post</div>');
+ await tick();
+ assert(stats().open);
+ assert.deepEqual(counts(),[3,2,1,1,0,1]);
+ main.lastChild.className='regular';
+ await tick();
+ assert.deepEqual(counts(),[3,2,1,1,1,1]);
+ choose(dialog,'off');
+ assert.deepEqual(counts(),[3,2,1,1,1,1]);
+ w.close();
+ delete settings[cache];delete settings[mode];
+ console.log('PASS session counters, skip deduplication, card loss, scrolling, recycled slots and pause');
 }
