@@ -23,7 +23,7 @@ Reclaim turns ad spaces into reading breaks. See your Readwise highlights, a wor
 
 ## Customize cards
 
-Open **Display → Customize cards**. Start with a theme and preview a reading or weather card. Edit light and dark colors separately, then select **Apply appearance**. Use **Save preset** to keep a named copy in this browser. **Reset appearance** restores Editorial when you apply it and keeps your presets.
+Open **Display → Customize cards**. Editorial is transparent by default. Turn off **Transparent card background** to set separate colors for the header, body and footer. Start with a theme and preview a reading or weather card. Edit light and dark colors separately, then select **Apply appearance**. Use **Save preset** to keep a named copy in this browser. **Reset appearance** restores Editorial when you apply it and keeps your presets.
 
 Choose a font for the body, header and footer separately. Available fonts vary by device, so Reclaim uses a similar local font when needed.
 

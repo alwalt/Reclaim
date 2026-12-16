@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.3 (unreleased)
+
+- Editorial cards use transparent backgrounds by default. Transparency now covers headers, body text and source credits, including weather. Automatic colors follow the nearest solid page background.
+
 ## 1.3.2 (unreleased)
 
 - Track Daily Review progress across tabs and restarts. Once all highlights have been viewed, you can mark the review complete from the Library. Daily Review first skips completed reviews after a refresh.

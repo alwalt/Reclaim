@@ -254,10 +254,10 @@ function weatherView(target,data,layout='editorial',advance=null,theme='auto',ap
  @media(prefers-color-scheme:dark){section{--ink:#f6f2e7;--soft:#b8c6be;--line:#52645e;--accent:#ecad8b;--paper:#17221f}}
  `;
  const section=el('section',root,'',layout==='compact'?'compact':'');
- if(appearance)style.textContent+=cardStyle(appearance,theme,true);
- else if(theme==='light'||theme==='dark'){
-  const colors=theme==='dark'?['#f6f2e7','#b8c6be','#52645e','#ecad8b','#17221f']:['#1f302b','#52645e','#c9d1c9','#9c4c2c','#fcfaf4'];
-  ['ink','soft','line','accent','paper'].forEach((k,i)=>section.style.setProperty('--'+k,colors[i]));
+ style.textContent+=cardStyle(appearance,theme,true);
+ if(!appearance&&(theme==='light'||theme==='dark')){
+  const colors=theme==='dark'?['#f6f2e7','#b8c6be','#52645e','#ecad8b']:['#1f302b','#52645e','#c9d1c9','#9c4c2c'];
+  ['ink','soft','line','accent'].forEach((k,i)=>section.style.setProperty('--'+k,colors[i]));
  }
  const head=el('header',section);
  el('span',head,data.location||'Local weather').hidden=appearance?.showLabel===false;
@@ -374,6 +374,15 @@ function trackReading(host,card){
  if(!card?.deck||!visibility)return;
  reading.set(host,{card,visible:false});visibility.observe(host);
 }
+// A site's theme can differ from the browser's. Use the nearest solid backdrop.
+function backdrop(element){
+ for(let el=element;el;el=el.parentElement){
+  const color=getComputedStyle(el).backgroundColor;
+  const rgb=/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/.exec(color);
+  if(rgb)return '#'+rgb.slice(1).map(v=>Number(v).toString(16).padStart(2,'0')).join('');
+ }
+ return null;
+}
 function attach(slot,host,getCards=()=>cards,preview=null){
  const root=host.attachShadow({mode:'closed'});
  node('style',root,`
@@ -407,10 +416,14 @@ function attach(slot,host,getCards=()=>cards,preview=null){
   const cards=getCards();
   const multiple=cards.some(item=>item!==cards[0])||!!cards[0]?.deck;
   const prefs=preview?preview():cfg;
-  const dark=prefs.theme==='dark',fixed=!prefs.appearance&&(dark||prefs.theme==='light');
-  const css=cardStyle(prefs.appearance,prefs.theme);
+  let theme=prefs.theme;
+  if(slot&&theme!=='dark'&&theme!=='light'&&(!prefs.appearance||prefs.appearance.transparent)){
+   const bg=backdrop(host.parentElement||slot.parentElement);
+   if(bg)theme=contrastRatio(bg,'#ffffff')>contrastRatio(bg,'#000000')?'dark':'light';
+  }
+  const dark=theme==='dark',fixed=!prefs.appearance&&(dark||theme==='light');
+  const css=cardStyle(prefs.appearance,theme);
   if(custom.textContent!==css)custom.textContent=css;
-  box.style.background=fixed?(dark?'#1d2b29':'#f6f4ed'):'';
   box.style.color=fixed?(dark?'#fffaf1':'#193a35'):'';
   header.style.color=by.style.color=fixed?(dark?'#afd7c6':'#38675b'):'';
   let card=cards[index%cards.length];
@@ -432,7 +445,7 @@ function attach(slot,host,getCards=()=>cards,preview=null){
   if(card.forecast){
    const view=node('div',holder);
    const short=host.hasAttribute('data-fit')&&host.clientHeight<170;
-   weatherView(view,card.forecast,short?'compact':prefs.layout,multiple?advance:null,prefs.theme,prefs.appearance);
+   weatherView(view,card.forecast,short?'compact':prefs.layout,multiple?advance:null,theme,prefs.appearance);
    return;
   }
   word.hidden=!card.word;word.textContent=card.word||'';
@@ -906,7 +919,7 @@ function scanSlots(){
    }
    host.setAttribute('data-fit','');
    host.style.cssText='position:absolute;inset:0;display:block;overflow:hidden;box-sizing:border-box;margin:0;padding:0;border:0';
-   if(labeled)host.style.background='Canvas';
+   if(labeled)host.style.background=backdrop(slot)||'Canvas';
    slot.append(host);
   }else{
    host.style.cssText='display:block;max-width:728px;width:100%;margin:14px auto;clear:both;grid-column:1/-1';
@@ -1259,7 +1272,7 @@ function openMenu(draft){
   follow.hidden=!custom||excluded()||onBreak();
  }
  const layout=selectOption('Weather layout','weather-layout',[['editorial','Editorial'],['compact','Compact']],cfg.layout||'editorial');
- const theme=selectOption('Card theme','theme',[['auto','Match system'],['light','Light'],['dark','Dark']],cfg.theme||'auto');
+ const theme=selectOption('Card theme','theme',[['auto','Automatic'],['light','Light'],['dark','Dark']],cfg.theme||'auto');
  const customize=node('button',display,'Customize cards');
  customize.style.display='block';
  const studio=node('section',dialog);studio.className='studio';studio.hidden=true;

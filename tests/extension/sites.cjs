@@ -626,6 +626,8 @@ async function appearanceTests(){
  };
  const a=await open();
  assert.equal(a.field('preset').value,'Editorial');
+ assert(a.field('style-transparent').checked);
+ assert.equal(a.live(),'article{background:transparent}');
  for(const preset of ['Midnight','Sepia','Forest','Minimal','Terminal']){
   a.change('preset',preset);assert(a.preview().includes(a.field('color-paper').value));
  }
@@ -656,18 +658,27 @@ async function appearanceTests(){
  a.change('style-button','pill');a.change('style-align','center');
  for(const key of ['uppercase','bold','italic','divider','transparent'])a.field('style-'+key).click();
  assert.equal(sample.querySelector('header span').textContent,'Readwise');
- for(const css of ['background:transparent','text-align:center;font-style:italic;font-weight:700','border-radius:99px','font-size:15px','font-size:14px','border-top:1px solid','#102030','#ffffee'])assert(a.preview().includes(css),css);
+ for(const css of ['background:transparent','text-align:center;font-style:italic;font-weight:700','border-radius:99px','font-size:15px','font-size:14px','border-top:1px solid','header{color:#ffffff;background:transparent','footer{color:#110011;background:transparent'])assert(a.preview().includes(css),css);
+ assert(!a.preview().includes('footer.credits{background:'));
+ for(const id of ['paper','headerPaper','footerPaper'])assert(a.field('color-'+id).disabled);
+ a.click('Weather');
+ const clearWeather=a.roots.findLast(r=>r.querySelector('section.compact'));
+ assert(clearWeather.querySelector('style').textContent.includes('--paper:transparent'));
+ assert(!clearWeather.querySelector('style').textContent.includes('footer.credits{background:'));
+ assert(clearWeather.querySelector('footer.credits a'));
+ a.click('Reading');
  a.field('style-showLabel').click();assert(sample.querySelector('header span').hidden);
  assert(!sample.querySelector('header button').hidden);
  a.field('style-showTitle').click();assert.equal(sample.querySelector('footer').textContent,'William Shakespeare');
  a.field('style-showAuthor').click();assert(sample.querySelector('footer').hidden);
  a.field('style-transparent').click();
+ assert(a.preview().includes('#102030')&&a.preview().includes('#ffffee'));
  a.click('Weather');
  const weather=a.roots.findLast(r=>r.querySelector('section.compact'));
  assert(weather.querySelector('style').textContent.includes('--paper:#325432'));
  assert(weather.querySelector('style').textContent.includes('header{font-family:Verdana'));
  assert(weather.querySelector('footer.credits a'));assert(!weather.querySelector('header').hidden);
- assert.equal(a.live(),'');
+ assert.equal(a.live(),'article{background:transparent}');
  a.field('preset-name').value='My greens';a.click('Save preset');
  a.click('Apply appearance');
  assert(a.live().includes('#325432'));assert(a.live().includes('line-height:1.5'));
@@ -689,9 +700,22 @@ async function appearanceTests(){
  assert(b.live().includes('#325432'));
  b.change('preset','Forest');b.click('← Display');assert(b.live().includes('#325432'));
  b.click('Customize cards');b.click('Reset appearance');b.click('Apply appearance');
- assert.equal(b.live(),'');assert.equal(settings['reading-cards-v1'].savedThemes.length,1);
+ assert.equal(b.live(),'article{background:transparent}');assert.equal(settings['reading-cards-v1'].savedThemes.length,1);
  b.click('Customize cards');b.change('preset','saved-0');b.click('Delete preset');
  assert.equal(settings['reading-cards-v1'].savedThemes.length,0);
- b.w.close();settings['reading-cards-v1']=old;
+ b.w.close();
+ settings['reading-cards-v1']={theme:'auto',cycle:0,placement:'restore'};
+ for(const [bg,ink] of [['#212121','rgb(175, 215, 198)'],['#ffffff','rgb(56, 103, 91)']]){
+  const site=setup('<div style="background-color:'+bg+'"><div class="ad-slot"></div></div>');
+  const fallback=site.runtime.sendMessage;
+  site.runtime.sendMessage=async m=>m.type==='feed'?{value:{rows:[{kind:'history',body:'Event',by:'Wikipedia',url:'https://en.wikipedia.org/wiki/Event'}]}}:fallback(m);
+  await run(site.w,source);
+  const root=site.roots.find(r=>r.host.hasAttribute('data-fit'));
+  assert.equal(root.querySelector('footer').style.color,ink);
+  assert.equal(root.querySelectorAll('footer.credits a').length,2);
+  assert.equal(root.querySelector('article').style.background,'');
+  site.w.close();
+ }
+ settings['reading-cards-v1']=old;
  console.log('PASS presets, preview, contrast, palettes, weather, typography, persistence, cancellation and reset');
 }

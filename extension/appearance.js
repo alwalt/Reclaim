@@ -7,7 +7,7 @@ const fonts={
 const fontOptions=[['serif','Georgia'],['palatino','Palatino'],['times','Times'],['sans','System sans'],['verdana','Verdana'],['mono','Monospace']];
 const palette=(paper,ink,accent,line)=>({paper,ink,accent,line});
 const themes={
- Editorial:{light:palette('#f6f4ed','#193a35','#38675b','#cad5ce'),dark:palette('#1d2b29','#fffaf1','#afd7c6','#cad5ce')},
+ Editorial:{transparent:true,light:palette('#f6f4ed','#193a35','#38675b','#cad5ce'),dark:palette('#1d2b29','#fffaf1','#afd7c6','#cad5ce')},
  Midnight:{light:palette('#f1f4fa','#141e34','#344e85','#a8b7d4'),dark:palette('#0c101b','#f4f6ff','#aec9ff','#3c4c6e'),font:'sans'},
  Sepia:{light:palette('#f7edda','#402818','#885031','#cfb591'),dark:palette('#30231b','#ffedd2','#ebbd87','#78583b')},
  Forest:{light:palette('#edf4e7','#143823','#39653a','#aac0a0'),dark:palette('#102d24','#eff7dd','#abdca3','#476e57')},
@@ -39,21 +39,21 @@ function normalizeStyle(value){
  return result;
 }
 function cardStyle(value,mode,forecast=false){
- if(!value)return '';
+ if(!value)return forecast?'section{--paper:transparent}':'article{background:transparent}';
  const style=normalizeStyle(value);
  function colors(p){
   const {ink,accent,line}=p,paper=style.transparent?'transparent':p.paper;
   let css=forecast?'section{--paper:'+paper+';--ink:'+ink+';--accent:'+accent+';--soft:'+accent+';--line:'+line+';border-color:'+line+'}':
    'article{background:'+paper+';color:'+ink+';border-color:'+line+'}';
   for(const part of ['header','footer']){
-   const bg=p[part+'Paper'],color=p[part+'Ink']||accent;
+   const bg=!style.transparent&&p[part+'Paper'],color=p[part+'Ink']||accent;
    css+=part+'{color:'+color+';background:'+(bg||'transparent')+';padding:'+(bg?'5px 8px':'0')+';overflow-wrap:anywhere}';
   }
-  css+='footer{border-top:'+(style.divider?'1px solid '+line:'none')+';padding-top:'+(style.divider||p.footerPaper?'6px':'0')+'}';
-  if((style.transparent&&!p.footerPaper)||contrastRatio(p.footerPaper||p.paper,p.footerInk||accent)<4.5){
+  css+='footer{border-top:'+(style.divider?'1px solid '+line:'none')+';padding-top:'+(style.divider||(!style.transparent&&p.footerPaper)?'6px':'0')+'}';
+  if(!style.transparent&&contrastRatio(p.footerPaper||p.paper,p.footerInk||accent)<4.5){
    css+='footer.credits{background:#fcfaf4;color:#193a35;padding:6px 8px}footer.credits a{color:inherit}';
   }
-  if(style.button==='pill')css+='header button,header button:hover{background:'+(p.headerInk||accent)+';color:'+(p.headerPaper||p.paper)+';border-radius:99px;padding:4px 10px}';
+  if(style.button==='pill')css+='header button,header button:hover{background:'+(p.headerInk||accent)+';color:'+((!style.transparent&&p.headerPaper)||p.paper)+';border-radius:99px;padding:4px 10px}';
   if(style.button==='outline')css+='header button{border:1px solid currentColor;border-radius:6px;padding:3px 8px}';
   return css;
  }
@@ -116,8 +116,9 @@ function appearanceEditor(page,selectOption,save,back){
   const details=node('details',page);details.open=expanded;
   node('summary',details,label);return details;
  }
- const head=group('Header'),body=group('Body',true),foot=group('Footer'),edges=group('Borders & spacing');
  const inputs={},ranges={},checks={},choices={};
+ check(page,'transparent','Transparent card background');
+ const head=group('Header'),body=group('Body',true),foot=group('Footer'),edges=group('Borders & spacing');
  function row(parent,cls='pair'){
   const box=node('div',parent);box.className=cls;return box;
  }
@@ -160,7 +161,7 @@ function appearanceEditor(page,selectOption,save,back){
  const labels=row(head);
  check(labels,'uppercase','Uppercase');check(labels,'showLabel','Show source label');
  swatches(body,[['paper','Background'],['ink','Text'],['accent','Accent']]);
- check(body,'transparent','Transparent background');
+
  const font=selectOption('Body font','typeface',fontOptions,'serif',body);
  const textRow=row(body);
  slider(textRow,'size','Text size',80,130,5,'%');
@@ -193,7 +194,7 @@ function appearanceEditor(page,selectOption,save,back){
   for(const [id,input] of Object.entries(checks))input.checked=draft[id];
   for(const [id,input] of Object.entries(choices))input.value=draft[id];
   sample.style.background=draft.transparent?(mode==='dark'?'#202124':'#ffffff'):'';
-  inputs.paper.disabled=draft.transparent;
+  for(const key of ['paper','headerPaper','footerPaper'])inputs[key].disabled=draft.transparent;
   font.value=draft.font;
   for(const [key,{range,number,unit}] of Object.entries(ranges)){
    range.value=draft[key];number.textContent=draft[key]+unit;
@@ -203,7 +204,7 @@ function appearanceEditor(page,selectOption,save,back){
    const p=draft[side],{ink,accent}=p;
    const paper=draft.transparent?(side==='dark'?'#202124':'#ffffff'):p.paper;
    for(const part of ['header','footer']){
-    if((p[part+'Paper']||p[part+'Ink'])&&contrastRatio(p[part+'Paper']||paper,p[part+'Ink']||accent)<4.5)low.push(side+' '+part);
+    if(((!draft.transparent&&p[part+'Paper'])||p[part+'Ink'])&&contrastRatio((!draft.transparent&&p[part+'Paper'])||paper,p[part+'Ink']||accent)<4.5)low.push(side+' '+part);
    }
    if(contrastRatio(paper,ink)<4.5)low.push(side+' text');
    if(contrastRatio(paper,accent)<4.5)low.push(side+' accent');
@@ -250,7 +251,7 @@ function appearanceEditor(page,selectOption,save,back){
  };
  return ()=>{
   saved=Array.isArray(cfg.savedThemes)?cfg.savedThemes.slice():[];
-  draft=normalizeStyle(cfg.appearance);
+  draft=normalizeStyle(cfg.appearance||themes.Editorial);
   const same=style=>JSON.stringify(normalizeStyle(style))===JSON.stringify(draft);
   const index=saved.findIndex(entry=>same(entry.style));
   list(!cfg.appearance?'Editorial':index>=0?'saved-'+index:Object.keys(themes).find(key=>key!=='Editorial'&&same(themes[key]))||'custom');

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Reclaim",
-  "version": "1.3.2",
+  "version": "1.3.3",
   "description": "Replace empty ad spaces with your own highlights, daily discoveries and local forecasts. Works alongside your ad blocker.",
   "minimum_chrome_version": "120",
   "permissions": [
