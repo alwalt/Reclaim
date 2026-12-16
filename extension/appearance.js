@@ -110,9 +110,7 @@ function appearanceEditor(page,selectOption,save,back){
  switcher([['light','Light'],['dark','Dark']],v=>mode=v);
  const sample=node('div',preview);sample.id='appearance-sample';
  const warning=node('output',preview);warning.setAttribute('role','status');
- const controls=node('div',page);controls.className='pair';
- const presets=selectOption('Theme','preset',[],'',controls);
- const font=selectOption('Body font','typeface',fontOptions,'serif',controls);
+ const presets=selectOption('Theme','preset',[],'',page);
  node('small',page,'Light and Dark edit separate colors. Display controls which palette appears on websites.');
  function group(label,expanded=false){
   const details=node('details',page);details.open=expanded;
@@ -163,6 +161,7 @@ function appearanceEditor(page,selectOption,save,back){
  check(labels,'uppercase','Uppercase');check(labels,'showLabel','Show source label');
  swatches(body,[['paper','Background'],['ink','Text'],['accent','Accent']]);
  check(body,'transparent','Transparent background');
+ const font=selectOption('Body font','typeface',fontOptions,'serif',body);
  const textRow=row(body);
  slider(textRow,'size','Text size',80,130,5,'%');
  slider(textRow,'leading','Line spacing',110,180,5,'%');

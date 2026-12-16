@@ -639,6 +639,8 @@ async function appearanceTests(){
  for(const [key,name] of [['palatino','Palatino'],['times','"Times New Roman"'],['verdana','Verdana']]){
   a.change('typeface',key);assert(a.preview().includes('p{font-family:'+name));
  }
+ assert.equal(a.field('typeface').closest('details').querySelector('summary').textContent,'Body');
+ assert.equal(a.field('typeface').options.length,6);
  a.change('typeface','sans');
  a.change('style-headerFont','verdana');a.change('style-footerFont','palatino');
  assert(a.preview().includes('header{font-family:Verdana'));
