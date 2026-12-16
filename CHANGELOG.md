@@ -2,7 +2,7 @@
 
 ## 1.4.0 (unreleased)
 
-- Import multiple text decks from Anki packages and update matching cards without resetting progress.
+- Import multiple decks with text and supported diagrams from Anki packages and update matching cards without resetting progress.
 - Study in the Library or dedicate one space per page to flashcards. Set a countdown and optional answer reveal per deck.
 - Schedule reviews locally with FSRS. Choose deck order, daily review limits and retention targets, and see daily ratings and study time.
 

@@ -32,7 +32,7 @@ function summary(data){
  const enabled=data.decks.filter(d=>d.enabled);
  const due=enabled.reduce((n,d)=>n+Math.min(d.due,Math.max(0,d.limit-d.reviews)),0);
  const done=data.decks.reduce((n,d)=>n+d.reviews,0);
- $('summary').textContent=due+' ready now · '+done+' reviewed today · '+enabled.length+' decks enabled';
+ $('summary').textContent=due+' ready now · '+done+' reviewed today · '+enabled.length+(enabled.length===1?' deck enabled':' decks enabled');
  $('start').disabled=!session&&!due;
 }
 const readers=[];
@@ -111,14 +111,16 @@ $('file').onchange=async()=>{
  if(!file)return;
  input.disabled=true;area.replaceChildren();message('Reading decks…');
  try{
-  const {decks,skipped}=await read(file);
-  message('');add(area,'p',decks.length+' decks found · '+skipped+' cards skipped');
+  const {decks,skipped,reasons}=await read(file);
+  message('');add(area,'p',decks.length+(decks.length===1?' deck':' decks')+' found · '+skipped+(skipped===1?' card':' cards')+' skipped');
+  for(const [reason,count] of Object.entries(reasons))add(area,'p',count+' × '+reason);
   if(!decks.length)return;
+  const existing=await call('studyStatus');
   const rows=decks.map(deck=>{
    const select=add(add(area,'label',deck.name+' · '+deck.cards.length+' cards'),'select');
    add(select,'option','Add as new deck').value='new';
    add(select,'option','Skip').value='';
-   for(const d of state.decks.filter(d=>d.source===deck.source)){
+   for(const d of existing.decks.filter(d=>d.source===deck.source)){
     add(select,'option','Update '+d.name).value=d.id;
     select.value='';
    }
@@ -137,7 +139,7 @@ $('file').onchange=async()=>{
      render(await call('studyImport',{deck,id:select.value==='new'?null:select.value}));
      select.value='';select.disabled=true;
     }
-    area.replaceChildren();message('Imported '+chosen.length+' decks.');
+    area.replaceChildren();message('Imported '+chosen.length+(chosen.length===1?' deck.':' decks.'));
    }catch(e){message(e.message)}finally{input.disabled=save.disabled=false}
   };
  }catch(e){message(e.message)}finally{input.value='';input.disabled=false}

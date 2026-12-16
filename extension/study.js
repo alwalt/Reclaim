@@ -76,9 +76,9 @@ export function studyService(db,notify){
   const {deck,key}=row;
   if(lastDeck?.id!==deck.id)lastDeck={id:deck.id,cards:await db('cards:'+deck.id)};
   const cards=lastDeck.cards;
-  const {front,back}=cards.get(key);
+  const {front,back,frontImage,backImage}=cards.get(key);
   const schedule=choices(deck,key,now);
-  const view={token:crypto.randomUUID(),name:deck.name,front,back,seconds:deck.seconds,auto:deck.auto,
+  const view={token:crypto.randomUUID(),name:deck.name,front,back,frontImage,backImage,seconds:deck.seconds,auto:deck.auto,
    intervals:[1,2,3,4].map(r=>interval(schedule[r].card.due-now))};
   active={id:deck.id,key,date:dateKey(now),view,revision:state.revision};
   await db('studyActive',active);
@@ -129,8 +129,8 @@ export function studyService(db,notify){
   if(m.type==='studyImport'){
    const cards=new Map();
    for(const c of m.deck.cards){
-    if(!c.key||!c.front||!c.back||cards.has(c.key))throw Error('Invalid or duplicate card');
-    cards.set(c.key,{front:c.front,back:c.back});
+    if(!c.key||(!c.front&&!c.frontImage)||(!c.back&&!c.backImage)||cards.has(c.key))throw Error('Invalid or duplicate card');
+    cards.set(c.key,{front:c.front,back:c.back,frontImage:c.frontImage,backImage:c.backImage});
    }
    if(!cards.size||!m.deck.name.trim()||(m.id&&!d))throw Error('Invalid deck');
    const deck=d||{id:crypto.randomUUID(),name:m.deck.name,source:m.deck.source,enabled:true,

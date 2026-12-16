@@ -14,7 +14,7 @@ function send(type,data={},url=origin+'study.html'){
 }
 async function run(){
  const SQL=await init();
- const ctx=vm.createContext({TextDecoder,TextEncoder,Uint8Array,ArrayBuffer,console,initSqlJs:async()=>SQL});
+ const ctx=vm.createContext({TextDecoder,TextEncoder,Uint8Array,ArrayBuffer,DataView,btoa,console,initSqlJs:async()=>SQL});
  ctx.self=ctx;
  ctx.importScripts=(...files)=>files.filter(f=>!f.startsWith('sql-')).forEach(f=>vm.runInContext(fs.readFileSync(base+f,'utf8'),ctx));
  vm.runInContext(fs.readFileSync(base+'import-worker.js','utf8'),ctx);
@@ -25,6 +25,24 @@ async function run(){
   return result;
  }
  assert.ok((await parse(zipSync({}))).error);
+ const sample=new SQL.Database();
+ sample.run("CREATE TABLE col(decks TEXT,models TEXT);CREATE TABLE notes(id INT,guid TEXT,flds TEXT,mid INT);CREATE TABLE cards(id INT,nid INT,did INT,ord INT);");
+ const models={10:{flds:['Name','Code','Diagram'].map((name,ord)=>({name,ord})),
+  tmpls:[{ord:2,qfmt:'{{#Code}}Code of {{Name}}?{{/Code}}',afmt:'{{FrontSide}}<hr>{{Code}}'},
+   {ord:3,qfmt:'{{Diagram}}',afmt:'{{Name}}'}]}};
+ sample.run('INSERT INTO col VALUES(?,?)',['{}',JSON.stringify(models)]);
+ sample.run('INSERT INTO notes VALUES(1,?,?,10)',['alpha','Alpha\x1fA\x1f<img src="local.gif">']);
+ sample.run('INSERT INTO cards VALUES(1,1,1,2),(2,1,1,3)');
+ const files={'collection.anki21':sample.export(),media:new TextEncoder().encode('{"0":"local.gif"}')};
+ const missing=await parse(zipSync(files));
+ assert.equal(missing.reasons['Missing or unsupported image'],1);
+ files[0]=Buffer.from('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==','base64');
+ const custom=await parse(zipSync(files));
+ assert.equal(custom.skipped,0);
+ const [question,picture]=custom.decks[0].cards;
+ assert.equal(question.front,'Code of Alpha?');assert.equal(question.back,'A');
+ assert.equal(picture.frontImage,files[0].toString('base64'));assert.equal(picture.back,'Alpha');
+ sample.close();
  const db=new SQL.Database();
  db.run("CREATE TABLE col(decks TEXT); INSERT INTO col VALUES ('{\"1\":{\"name\":\"One\"},\"2\":{\"name\":\"Two\"}}');"+
  "CREATE TABLE notes(id INTEGER PRIMARY KEY,guid TEXT,flds TEXT);CREATE TABLE cards(id INTEGER PRIMARY KEY,nid INT,did INT,ord INT);"+
