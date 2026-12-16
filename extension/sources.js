@@ -143,8 +143,16 @@ export async function dailyReview(token){
  try{
   const data=await request(readwise+'review/',{Authorization:'Token '+token});
   if(data?.review_id==null||!Array.isArray(data.highlights))throw Error('Invalid review');
-  const ids=data.highlights.filter(h=>h?.id!=null).map(h=>String(h.id));
-  return {id:String(data.review_id),completed:data.review_completed===true,ids:[...new Set(ids)]};
+  const ids=new Set(),fallback=new Map();
+  for(const h of data.highlights){
+   if(h?.id==null||h.is_deleted||h.is_discard)continue;
+   const id=String(h.id),text=typeof h.text==='string'?clean(h.text):'';
+   ids.add(id);
+   // Retain only the fields used to draw the card. Never store the review payload.
+   if(text)fallback.set(id,{kind:'highlight',body:text.slice(0,12000),
+    title:clean(h.title).slice(0,512),by:clean(h.author).slice(0,512)});
+  }
+  return {id:String(data.review_id),completed:data.review_completed===true,ids:[...ids],fallback};
  }catch(e){
   if(e.message==='HTTP 404')return {id:null,ids:[]};
   throw e;

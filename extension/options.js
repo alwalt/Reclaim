@@ -73,11 +73,11 @@ $('clearFilters').onclick=()=>{showFilters({});changed()};
 function describeReview(){
  const mode=$('reviewMode').value,info=$('reviewInfo');
  info.hidden=mode==='library';
- const note=mode==='first'?' The library fills in when there are no matches.':'';
+ const note=mode==='first'&&!selection.daily?' Showing your shuffled library.':'';
  const status=selection.mode!==mode?'Save to apply this selection.':
   !selection.reviewDay?'Waiting for a review.':
   !selection.reviewSize?'No review available.':
-  !selection.daily?'No imported highlights match this review and your filters.':
+  !selection.daily?'No review highlights available with these settings.':
   selection.daily+' matching highlights.'+(selection.progress?.remaining?' Choose Next or Mark viewed to count a highlight.':'');
  const p=selection.progress;
  const visible=mode===selection.mode&&mode!=='library';
@@ -86,7 +86,7 @@ function describeReview(){
  const detail=p?.completed?'Completed in Readwise.':
   p?p.count+' of '+p.total+' viewed.'+
    (p.filtered?' '+p.filtered+' filtered out. Clear filters and save.':'')+
-   (p.missing?' '+p.missing+' not imported. Try Refresh now.':''):'';
+   (p.missing?' '+p.missing+' unavailable. Open the latest review in Readwise to check the original.':''):'';
  info.textContent=visible&&p?detail+' '+(p.ready?'Only the button below marks this review complete in Readwise.':status+note):status+note;
 }
 $('reviewMode').onchange=describeReview;
@@ -99,6 +99,7 @@ function render({config,status,connected,selection:data}){
  describeReview();
  $('matches').textContent=!data.count&&status.readwise.count&&data.mode!=='only'?
   'No highlights match. Clear filters and save to show your whole library.':
+  data.mode!=='library'?data.count.toLocaleString()+' highlights in the saved selection.':
   data.count.toLocaleString()+' of '+status.readwise.count.toLocaleString()+' highlights in the saved selection.';
 
  $('connect').hidden=connected;$('connected').hidden=!connected;

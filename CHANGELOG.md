@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.7 (unreleased)
+
+- Recover missing Daily Review highlights from the review itself while keeping existing progress. Review-only cards stay out of the full library and respect filters.
+
 ## 1.3.6 (unreleased)
 
 - Prioritize unseen Daily Review highlights after reshuffling or changing filters. Show when filters or missing imports prevent completion. Mark viewed counts the final available highlight locally.

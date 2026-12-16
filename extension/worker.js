@@ -59,18 +59,25 @@ function matching(books){
  for(const [id,c] of books.cards)if(matches(c,f))ids.push(id);
  return ids;
 }
+// Review responses lack reliable tag, book ID and favorite metadata.
+function allowFallback(f){
+ return !f.favorites&&!f.book&&!f.include.length&&!f.exclude.length;
+}
 function selectionFor(b){
  const ids=matching(b),mode=b.reviewMode||'library';
  if(mode==='library')return {ids,count:ids.length};
  const set=new Set(b.review?.ids||[]),daily=ids.filter(id=>set.has(id));
  const rest=ids.filter(id=>!set.has(id));
+ if(allowFallback(filters(b.filters))){
+  for(const id of set)if(!b.cards.has(id)&&b.review.fallback?.has(id))daily.push(id);
+ }
  const first=mode==='first'&&daily.length&&rest.length;
  // The shuffle cursor can reset. Acknowledged review IDs survive reshuffles and filter changes.
  const viewed=new Set(b.viewed);
  const pending=b.review?.completed?[]:daily.filter(id=>!viewed.has(id));
  const review=mode==='only'||(first&&!b.review.completed&&(!b.review.done||pending.length>0));
  const selected=pending.length?pending:review?daily:first?rest:ids;
- return {ids:selected,count:mode==='only'?daily.length:ids.length,
+ return {ids:selected,count:mode==='only'?daily.length:daily.length+rest.length,
   daily:daily.length,priority:!!(first&&review)};
 }
 function newDeck(books,cycle=0,ids=selectionFor(books).ids){
@@ -85,8 +92,10 @@ function reviewProgress(b){
  let count=0,missing=0,filtered=0;
  for(const id of r.ids){
   if(viewed.has(id))count++;
-  else if(!b.cards.has(id))missing++;
-  else if(!matches(b.cards.get(id),f))filtered++;
+  else if(b.cards.has(id)){
+   if(!matches(b.cards.get(id),f))filtered++;
+  }else if(!r.fallback?.has(id))missing++;
+  else if(!allowFallback(f))filtered++;
  }
  const remaining=total-count-missing-filtered;
  return {count,total,remaining,missing,filtered,completed:!!r.completed,ready:count===total&&!r.completed,
@@ -95,8 +104,11 @@ function reviewProgress(b){
 function updateReview(b,review){
  const old=b.review,same=old?.id===review.id;
  if(!same)b.viewed=[];
- b.review={...review,day:day(),manual:true,done:same&&!!old.done};
- if(!same||!!old.completed!==!!review.completed||JSON.stringify(old.ids)!==JSON.stringify(review.ids))newDeck(b);
+ const fallback=new Map();
+ for(const [id,card] of review.fallback||[])if(!b.cards.has(id))fallback.set(id,card);
+ const changed=JSON.stringify([...(old?.fallback?.keys()||[])])!==JSON.stringify([...fallback.keys()]);
+ b.review={...review,fallback,day:day(),manual:true,done:same&&!!old.done};
+ if(!same||changed||!!old.completed!==!!review.completed||JSON.stringify(old.ids)!==JSON.stringify(review.ids))newDeck(b);
 }
 async function completeReview(id){
  const b=await read(),token=await db('token'),key=statusKey('readwise'),status=await db(key)||{};
@@ -136,6 +148,11 @@ async function importHighlights(){
   const response=await exportPage(token,state.since,state.cursor);
   if(response.nextPageCursor&&response.nextPageCursor===state.cursor)throw Error('Repeated cursor');
   mergeBooks(state.cards,response.results);
+  if(state.review?.fallback?.size){
+   for(const book of response.results)for(const h of book.highlights||[]){
+    state.review.fallback.delete(String(h.id));
+   }
+  }
   state.cursor=response.nextPageCursor;
   const ids=new Set(selectionFor(state).ids);
   if(!state.library||state.order.length!==ids.size||state.order.some(id=>!ids.has(id)))newDeck(state,0,[...ids]);
@@ -155,7 +172,9 @@ async function refresh(k,config,manual){
    ['readwise','easylist'].includes(k)?now-(prev.at||0)>=24*hour:prev.day!==day();
  const books=k==='readwise'?await library():null;
  const migrate=books&&!books.metadata;
- const reviewDue=books&&books.reviewMode&&books.reviewMode!=='library'&&(manual||prev.reviewRetry||books.review?.day!==day());
+ const upgradeReview=books?.review&&!books.review.fallback&&reviewProgress(books)?.missing;
+ const reviewDue=books&&books.reviewMode&&books.reviewMode!=='library'&&
+  (manual||prev.reviewRetry||upgradeReview||books.review?.day!==day());
  if(k==='readwise'&&now<(prev.limitUntil||0))return false;
  if(!manual&&((!due&&!prev.partial&&!migrate&&!prev.limitUntil&&!reviewDue)||now<(prev.retry||0)))return false;
  const status={...prev,attempt:now,reviewRetry:false};
@@ -227,7 +246,8 @@ async function feed(){
   const books=await library();
   if(books.order.length){
    const {page,cycle,library:revision,seen}=books;
-   const batch=books.order.slice(page*20,page*20+20).map(id=>books.cards.get(id)).filter(Boolean);
+   const batch=books.order.slice(page*20,page*20+20).map(id=>books.cards.get(id)||
+    (books.reviewMode!=='library'&&allowFallback(filters(books.filters))?books.review?.fallback?.get(id):null)).filter(Boolean);
    if(batch.length){
     rows.push(...batch.map(({body,title,by,kind})=>({body,title,by,kind})));
     deck={page,cycle,library:revision,total:books.order.length,seen,review:reviewProgress(books)};

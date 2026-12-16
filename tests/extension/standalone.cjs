@@ -489,9 +489,10 @@ async function test(){
  reviewId++;completed=true;await ask('sync');
  assert.equal((await ask('feed')).deck.total,18);
  // Six distinct IDs across multiple placements. Replaying a stale card must never add credit.
- let ids=[10,11,12,13,14,15];
+ let ids=[10,11,12,13,14,15],reviewText=false;
  global.fetch=async(url,opts)=>url.endsWith('/review/')?
-  Response.json({review_id:reviewId,review_completed:false,highlights:ids.map(id=>({id}))}):original(url,opts);
+  Response.json({review_id:reviewId,review_completed:false,highlights:ids.map(id=>reviewText?
+   {id,text:'Review '+id,title:'Book',author:'Writer',note:'private review note'}:{id})}):original(url,opts);
  reviewId++;await mode('only');await ask('sync');
  const six=await ask('feed');
  for(let i=0;i<5;i++)assert(await ask('seen',{...six.deck,index:i}));
@@ -522,7 +523,38 @@ async function test(){
  for(let i=0;i<5;i++)assert(await ask('seen',{...five.deck,index:i}));
  const blocked=(await ask('feed')).deck.review;
  assert.equal(blocked.missing,1);assert.equal(blocked.remaining,0);assert(!blocked.ready);
- ids[5]=15;await ask('sync');
+ // Updating a previously ID-only review must recover the sixth quote without a full export.
+ const upgrade=await new Promise((resolve,reject)=>{
+  const open=indexedDB.open('reclaim-local',1);
+  open.onsuccess=()=>resolve(open.result);open.onerror=()=>reject(open.error);
+ });
+ await new Promise((resolve,reject)=>{
+  const tx=upgrade.transaction('library','readwrite'),store=tx.objectStore('library'),get=store.get('readwise');
+  get.onsuccess=()=>{const b=get.result;delete b.review.fallback;store.put(b,'readwise')};
+  tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error);
+ });
+ upgrade.close();reviewText=true;
+ const beforeRecovery=calls;
+ await import('../../'+path+'worker.js?upgradeReview');
+ await events.onInstalled.run({reason:'update'});
+ assert.equal(calls,beforeRecovery);
+ await import('../../'+path+'worker.js?reviewText');
+ const fallback=await ask('feed');
+ assert.equal(fallback.deck.review.count,5);assert.equal(fallback.deck.review.missing,0);
+ assert.deepEqual(fallback.rows,[{kind:'highlight',body:'Review 9999',title:'Book',by:'Writer'}]);
+ assert.equal((await ask('status')).status.readwise.count,20);
+ field('exclude').value='other';field('exclude').onchange();field('save').click();await ready();
+ assert.equal((await ask('status')).selection.progress.filtered,1);
+ assert(!(await ask('feed')).rows.some(c=>c.body==='Review 9999'));
+ field('clearFilters').click();await mode('first');
+ const restored=await ask('feed');
+ assert.equal(restored.rows[0].body,'Review 9999');
+ assert(await ask('seen',{...restored.deck,index:0}));
+ assert((await ask('status')).selection.progress.ready);
+ assert(!(await ask('feed')).rows.some(c=>c.body==='Review 9999'));
+ await mode('library');assert.equal((await ask('feed')).deck.total,20);
+ console.log('PASS sixth highlight recovered from review text, offline restart, filters and library isolation');
+ await mode('only');ids[5]=15;await ask('sync');
  assert.equal((await ask('feed')).deck.total,1);
  field('exclude').value='book-3';field('exclude').onchange();field('save').click();await ready();
  assert.equal((await ask('feed')).deck.review.filtered,1);

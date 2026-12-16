@@ -486,7 +486,7 @@ function attach(slot,host,getCards=()=>cards,preview=null){
   const review=card.deck?.review;
   if(review?.active){
    const label=style?.uppercase===false?'Daily Review':'DAILY REVIEW';
-   const unavailable=[review.filtered&&review.filtered+' filtered out',review.missing&&review.missing+' not imported'].filter(Boolean);
+   const unavailable=[review.filtered&&review.filtered+' filtered out',review.missing&&review.missing+' unavailable'].filter(Boolean);
    const detail=review.remaining===0&&unavailable.length?' · '+unavailable.join(' · '):'';
    const progressText=review.count+' of '+review.total+' viewed'+detail;
    title.textContent=label+' · '+(back?'Rereading':review.completed?'Complete':progressText);
