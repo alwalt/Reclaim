@@ -17,16 +17,19 @@ From the repository root with Python 3.12 and Node 22, in a virtual environment,
 
 ```sh
 python3 -m pip install -r extension/requirements.txt
+npm ci --prefix extension --ignore-scripts
 python3 -m unittest discover -s tests/python
 python3 -m tools.build_extension
 npm install --no-save --no-package-lock jsdom@20.0.3 fake-indexeddb@6.2.4
 node tests/extension/standalone.cjs
 node tests/extension/sites.cjs
 node tests/extension/shuffle.cjs
+node tests/extension/study.cjs
 python3 -m tools.build_extension --browser firefox
 node tests/extension/standalone.cjs firefox
 node tests/extension/sites.cjs firefox
 node tests/extension/shuffle.cjs firefox
+node tests/extension/study.cjs firefox
 npx --yes --ignore-scripts --package web-ext@10.10.0 web-ext lint -s dist/Reclaim-Firefox --warnings-as-errors
 ```
 

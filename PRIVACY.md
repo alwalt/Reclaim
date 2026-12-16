@@ -10,13 +10,15 @@ Reclaim’s use and transfer of user data complies with the Chrome Web Store Use
 
 **Card placement.** On sites where you allow Reclaim to run, it checks the hostname, page structure, ad labels and element dimensions to find places for cards. Reclaim stores your preferences, personal rules, card data and refresh status in your browser profile. Site preferences and rules can include hostnames.
 
+**Flashcards.** Reclaim reads Anki packages locally and stores the imported text, deck settings, schedules, daily ratings and study time in this browser profile. It uses card visibility and window focus to pause the timer. Studying on websites is optional. Delete a deck from Study to remove its saved data. Reclaim does not send your decks or grades to Anki or other services.
+
 **Previous cards.** Each placement keeps up to ten earlier cards in tab memory for rereading. Reloading the page clears them.
 
 **Reading progress.** To avoid repeating Readwise highlights, Reclaim checks how much of a card is visible and whether the tab is active and the window has focus. Daily Review cards count only when you select **Next** or **Mark viewed**. Other highlights count as seen when at least half the card stays in view for three continuous seconds or when you select **Next**. Preview cards do not count. Reclaim saves your position in the shuffle and which highlights you’ve seen in the current batch. This progress stays in your browser profile and is never sent to Readwise.
 
 **Placement inspection.** While **Inspect placement** is open, Reclaim uses your pointer position and clicks to identify the element you want to inspect and suggest a rule. It does not record a history of pointer movements or clicks. Inspection happens locally. You choose whether to save a rule or share a report.
 
-Cards display on pages you visit. Anyone viewing your screen may see highlights or weather. Pause Reclaim on sensitive sites. Replacing an ad visually does not prevent the website from loading it or contacting its providers.
+Cards display on pages you visit. Anyone viewing your screen may see highlights, flashcards or weather. Pause Reclaim on sensitive sites. Replacing an ad visually does not prevent the website from loading it or contacting its providers.
 
 Reclaim does not sync settings, cards or reading progress between browser profiles.
 

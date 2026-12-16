@@ -1,0 +1,13 @@
+#session{margin:0 auto 22px;max-width:740px}
+details{border-top:1px solid #c9d7ce;padding:16px 0;overflow-wrap:anywhere}
+summary{font-weight:650;cursor:pointer}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.controls label{display:block;margin:0;font-size:14px}
+.controls input,.controls select{margin-top:5px}
+.danger{background:transparent;color:#953f21;border-color:#cdac99}
+#preview{overflow-wrap:anywhere}
+.grid>*{min-width:0}
+#file{font-size:14px}
+#message{display:block;overflow-wrap:anywhere}
+#message:not(:empty){padding-bottom:16px}
+#summary{font-variant-numeric:tabular-nums}

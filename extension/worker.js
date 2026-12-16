@@ -10,12 +10,18 @@ const database=new Promise((resolve,reject)=>{
  req.onupgradeneeded=()=>req.result.createObjectStore('library');
  req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
 });
-async function db(key,value){
+async function db(key,value,change){
  const conn=await database;
  return new Promise((resolve,reject)=>{
   const write=value!==undefined, tx=conn.transaction('library',write?'readwrite':'readonly');
   const store=tx.objectStore('library');
   const r=write?(value===null?store.delete(key):store.put(value,key)):store.get(key);
+  if(write&&key==='study')store.delete('studyActive');
+  if(change){
+   const id='cards:'+change.id;
+   try{if(change.cards)store.put(change.cards,id);else store.delete(id)}
+   catch(error){tx.abort();reject(error);return}
+  }
   tx.oncomplete=()=>resolve(r.result);tx.onabort=()=>reject(tx.error);
  });
 }
@@ -264,7 +270,7 @@ async function feed(){
  if(!rows.length&&!weather&&!kinds.some(k=>k!=='easylist'&&config[k])){
   rows.push(...starter);
  }
- return {rows,weather,deck,policy:{mix:config.mix,weights:config.weights}};
+ return {rows,weather,deck,study:await study.available(),policy:{mix:config.mix,weights:config.weights}};
 }
 const starter=[
  ['Serendipity','Finding something valuable while looking for something else.'],
@@ -296,7 +302,10 @@ async function record({library:rev,index,page,cycle}){
  if(end||reviewing)await notify();
  return true;
 }
+import {studyService} from './study.js';
+const study=studyService(db,notify);
 async function handle(m,sender){
+ if(m.type?.startsWith('study'))return study.action(m,sender.url===ext.runtime.getURL('study.html'));
  // Only the packaged Library can read account settings or change credentials.
  if(m.type==='feed')return feed();
  if(m.type==='seen')return record(m);

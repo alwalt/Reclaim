@@ -1,0 +1,163 @@
+import {fsrs,createEmptyCard} from './fsrs.js';
+
+function dateKey(t){
+ const d=new Date(t);
+ return [d.getFullYear(),d.getMonth()+1,d.getDate()].join('-');
+}
+function bounded(n,min,max){
+ if(!Number.isInteger(n)||n<min||n>max)throw Error('Invalid deck setting');
+ return n;
+}
+function stats(deck,now){
+ const today=deck.days[dateKey(now)]||{ratings:[0,0,0,0],seconds:0};
+ let due=0,next=Infinity;
+ for(const key of deck.keys){
+  const at=deck.progress.get(key)?.due?.getTime()||0;
+  if(at<=now)due++;
+  else next=Math.min(next,at);
+ }
+ return {ratings:today.ratings,studySeconds:today.seconds,reviews:today.ratings.reduce((a,b)=>a+b,0),due,next};
+}
+function interval(ms){
+ const minutes=Math.max(1,Math.round(ms/60000));
+ return minutes<60?minutes+'m':minutes<1440?Math.round(minutes/60)+'h':Math.round(minutes/1440)+'d';
+}
+function choices(deck,key,now){
+ const engine=fsrs({request_retention:deck.retention/100,enable_fuzz:false});
+ return engine.repeat(deck.progress.get(key)||createEmptyCard(new Date(now)),new Date(now));
+}
+export function studyService(db,notify){
+ let cached,active,lastDeck;
+ const skipped=new Set();
+ async function restore(state){
+  if(active!==undefined)return;
+  const saved=await db('studyActive');
+  active=saved?.revision===state.revision?saved:null;
+ }
+ async function load(){
+  if(!cached)cached=await db('study')||{decks:[],rotation:'due',placement:false,turn:0};
+  return cached;
+ }
+ async function save(state,change){
+  state.revision=crypto.randomUUID();
+  await db('study',state,change);
+  if(change)lastDeck=null;
+  cached=state;active=null;
+  await notify().catch(()=>{});
+ }
+ function pick(state,now,omit){
+  const rows=[];
+  for(const deck of state.decks){
+   if(!deck.enabled||stats(deck,now).reviews>=deck.limit)continue;
+   let key=null,earliest=Infinity;
+   for(const id of deck.keys){
+    if(omit&&skipped.has(deck.id+':'+id))continue;
+    const due=deck.progress.get(id)?.due?.getTime()??now;
+    if(due<=now&&due<earliest){earliest=due;key=id}
+   }
+   if(key!==null)rows.push({deck,key,earliest});
+  }
+  if(!rows.length)return null;
+  if(state.rotation==='balanced')return rows[state.turn%rows.length];
+  if(state.rotation==='weighted'){
+   let n=state.turn%rows.reduce((sum,r)=>sum+r.deck.weight,0);
+   return rows.find(r=>(n-=r.deck.weight)<0);
+  }
+  // Ties rotate across decks instead of exhausting a single new deck first.
+  const first=Math.min(...rows.map(r=>r.earliest));
+  const tied=rows.filter(r=>r.earliest===first);
+  return tied[state.turn%tied.length];
+ }
+ async function current(state,now,skip){
+  if(active&&active.date===dateKey(now))return active.view;
+  if(active)skipped.clear();
+  const row=pick(state,now,skip);
+  if(!row){skipped.clear();await db('studyActive',null);return null}
+  const {deck,key}=row;
+  if(lastDeck?.id!==deck.id)lastDeck={id:deck.id,cards:await db('cards:'+deck.id)};
+  const cards=lastDeck.cards;
+  const {front,back}=cards.get(key);
+  const schedule=choices(deck,key,now);
+  const view={token:crypto.randomUUID(),name:deck.name,front,back,seconds:deck.seconds,auto:deck.auto,
+   intervals:[1,2,3,4].map(r=>interval(schedule[r].card.due-now))};
+  active={id:deck.id,key,date:dateKey(now),view,revision:state.revision};
+  await db('studyActive',active);
+  return view;
+ }
+ async function status(){
+  const s=await load(),now=Date.now();
+  return {rotation:s.rotation,placement:s.placement,decks:s.decks.map(d=>({
+   id:d.id,source:d.source,name:d.name,enabled:d.enabled,limit:d.limit,seconds:d.seconds,auto:!!d.auto,
+   retention:d.retention,weight:d.weight,count:d.keys.length,...stats(d,now)
+  }))};
+ }
+ async function action(m,manager){
+  const s=await load(),now=Date.now();
+  if(!manager&&!s.placement)throw Error('Study on websites is off.');
+  await restore(s);
+  if(m.type==='studyCard')return current(s,now,skipped.size);
+  if(m.type==='studySkip'||m.type==='studyGrade'){
+   if(!active||active.view.token!==m.token||active.date!==dateKey(now))return {stale:true};
+   const {id,key}=active;
+   const d=s.decks.find(x=>x.id===id);
+   if(m.type==='studySkip'){
+    active=null;
+    skipped.add(id+':'+key);
+    const view=await current(s,now,true);
+    await notify();
+    return {view};
+   }
+   if(![1,2,3,4].includes(m.rating))throw Error('Invalid rating');
+   const elapsed=bounded(m.elapsed,0,3600);
+   const schedule=choices(d,key,now);
+   const old=d.progress.get(key),date=dateKey(now),prev=d.days[date];
+   const daily=prev?structuredClone(prev):{ratings:[0,0,0,0],seconds:0};
+   daily.ratings[m.rating-1]++;daily.seconds+=elapsed;
+   d.progress.set(key,schedule[m.rating].card);
+   d.days[date]=daily;s.turn++;
+   try{await save(s)}catch(error){
+    if(old)d.progress.set(key,old);else d.progress.delete(key);
+    d.days[date]=prev;s.turn--;cached=null;throw error;
+   }
+   return {view:await current(s,now,skipped.size)};
+  }
+  if(!manager)throw Error('Library only');
+  if(m.type==='studyStatus')return status();
+  skipped.clear();
+  const updated=structuredClone(s);
+  const d=updated.decks.find(x=>x.id===m.id);
+  if(m.type==='studyImport'){
+   const cards=new Map();
+   for(const c of m.deck.cards){
+    if(!c.key||!c.front||!c.back||cards.has(c.key))throw Error('Invalid or duplicate card');
+    cards.set(c.key,{front:c.front,back:c.back});
+   }
+   if(!cards.size||!m.deck.name.trim()||(m.id&&!d))throw Error('Invalid deck');
+   const deck=d||{id:crypto.randomUUID(),name:m.deck.name,source:m.deck.source,enabled:true,
+    limit:20,seconds:15,retention:90,weight:1,days:{},progress:new Map()};
+   if(d&&d.source!==m.deck.source)throw Error('Deck mismatch');
+   deck.keys=[...cards.keys()];
+   for(const key of deck.progress.keys())if(!cards.has(key))deck.progress.delete(key);
+   if(!d)updated.decks.push(deck);
+   await save(updated,{id:deck.id,cards});return status();
+  }else if(m.type==='studySettings'){
+   if(!['due','balanced','weighted'].includes(m.rotation))throw Error('Invalid rotation');
+   updated.rotation=m.rotation;updated.placement=!!m.placement;
+   for(const change of m.decks){
+    const deck=updated.decks.find(x=>x.id===change.id);
+    if(!deck||!change.name.trim()||![0,5,10,15,30,60].includes(change.seconds))throw Error('Invalid deck');
+    Object.assign(deck,{name:change.name.trim().slice(0,180),enabled:!!change.enabled,
+     seconds:change.seconds,auto:!!change.auto,limit:bounded(change.limit,1,9999),
+     weight:bounded(change.weight,1,10),retention:bounded(change.retention,70,97)});
+   }
+  }else if(m.type==='studyDelete'&&d){
+   updated.decks=updated.decks.filter(x=>x!==d);
+  }else throw Error('Invalid operation');
+  await save(updated,m.type==='studyDelete'?{id:d.id}:null);
+  return status();
+ }
+ return {action,async available(){
+  const state=await load();
+  return !!(state.placement&&pick(state,Date.now()));
+ }};
+}

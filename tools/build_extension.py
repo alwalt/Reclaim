@@ -14,6 +14,15 @@ root = Path(__file__).resolve().parents[1]
 src = root/"extension"
 manifest = json.loads((src/"manifest.json").read_text())
 version = manifest["version"]
+STUDY = ("study.html", "study.css", "study-page.js", "study-card.js", "study.js", "import-worker.js")
+VENDOR = {
+    "fflate.js": "fflate/umd/index.js",
+    "fzstd.js": "fzstd/umd/index.js",
+    "sql-wasm-browser.js": "sql.js/dist/sql-wasm-browser.js",
+    "sql-wasm-browser.wasm": "sql.js/dist/sql-wasm-browser.wasm",
+    "fsrs.js": "ts-fsrs/dist/index.mjs",
+    **{f"{pkg}-LICENSE.txt": f"{pkg}/LICENSE" for pkg in ("fflate","fzstd","sql.js","ts-fsrs")},
+}
 
 
 def client():
@@ -23,6 +32,7 @@ def client():
         raise ValueError("Expected one placement rules insertion point")
     rules = json.dumps(placement_rules(root / "rules"), separators=(",", ":"))
     declarations = [
+        (src / "study-card.js").read_text(),
         (src / "appearance.js").read_text(),
         (src / "cosmetic.js").read_text().replace("export function cosmeticTarget", "function cosmeticTarget"),
         f"const placementRules={rules};",
@@ -62,7 +72,9 @@ def build(browser="chrome"):
     notices = ("LICENSE", "THIRD_PARTY_NOTICES.md")
     out.mkdir(parents=True,exist_ok=True)
     (out/"manifest.json").write_text(json.dumps(target, indent=2)+"\n")
-    for name in ["worker.js","sources.js","cosmetic.js","options.html","options.js","options.css","preview.html"]:
+    for name, path in VENDOR.items():
+        shutil.copyfile(src/"node_modules"/path,out/name)
+    for name in [*STUDY,"worker.js","sources.js","cosmetic.js","options.html","options.js","options.css","preview.html"]:
         shutil.copyfile(src/name,out/name)
     for notice in notices:
         shutil.copyfile(root/notice, out/notice)
@@ -82,7 +94,7 @@ def build(browser="chrome"):
     for size in manifest["icons"]:
         icon(int(size), out)
     archive=out.parent/f"Reclaim-{browser.title()}-{version}.zip"
-    expected={"manifest.json","worker.js","sources.js","cosmetic.js","content.js","options.html","options.js","options.css",
+    expected={*STUDY,*VENDOR,"manifest.json","worker.js","sources.js","cosmetic.js","content.js","options.html","options.js","options.css",
               "preview.html","privacy.html",*notices,*manifest["icons"].values()}
     if {p.name for p in out.iterdir()}-expected-{".DS_Store","_metadata"}:
         raise ValueError("Unexpected file in extension output directory")

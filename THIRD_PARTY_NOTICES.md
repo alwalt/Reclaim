@@ -22,6 +22,10 @@ Air quality credit goes to the Copernicus Atmosphere Monitoring Service (CAMS), 
 
 City search uses [Open-Meteo geocoding](https://open-meteo.com/en/docs/geocoding-api) based on [GeoNames](https://www.geonames.org/) data. Reclaim combines place, region and country into display labels. See [GeoNames attribution terms](https://www.geonames.org/export/).
 
+## Offline flashcards
+
+Reclaim bundles [fflate](https://github.com/101arrowz/fflate), [fzstd](https://github.com/101arrowz/fzstd), [sql.js](https://github.com/sql-js/sql.js) and [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) under the MIT license. The extension includes each project's license in a separate LICENSE.txt file prefixed by the package name. SQLite is in the public domain.
+
 ## Readwise
 
 Reclaim uses the [Readwise API](https://readwise.io/api_deets) for personal, non-commercial access to the connected user's highlights. Cards display the book title and author when supplied. Excerpts may be shortened. Rights in the original text remain with the respective rights holders. Connecting an account does not grant permission to redistribute excerpts. See the [Readwise terms of service](https://readwise.io/terms-of-service).

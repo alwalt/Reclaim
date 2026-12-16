@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reclaim · Study</title>
+<link rel="stylesheet" href="options.css"><link rel="stylesheet" href="study.css">
+<script defer src="study-card.js"></script><script defer src="study-page.js"></script>
+</head>
+<body>
+<header><div class="wrap"><div class="brand"><img src="icon48.png" width="36" height="36" alt="">Reclaim</div><a href="options.html">← Library</a></div></header>
+<main class="wrap">
+<div class="intro"><div><small>FLASHCARDS &nbsp; / &nbsp; THIS BROWSER</small>
+<h1>Study</h1><p id="summary"></p></div><button id="start" disabled>Start study session</button></div>
+<output role="status" id="message"></output><div id="session"></div>
+<div class="grid">
+<form id="settings">
+<section><h2>Your decks</h2><p>Choose which decks to study. Open a deck to adjust its settings.</p>
+<div id="decks"></div>
+<label for="rotation">Deck order</label>
+<select id="rotation"><option value="due">Due first</option><option value="balanced">Balanced</option><option value="weighted">Weighted</option></select>
+<label><input type="checkbox" id="placement">Study while browsing</label>
+<p>Use the first supported space on each enabled page for the current question. Other spaces keep your usual cards.</p>
+<button>Save changes</button></section>
+</form>
+<div>
+<section><h2>Import from Anki</h2>
+<p>Choose an .apkg file with one or more decks. Only two-field text cards are supported. Media, templates and cloze deletions are excluded.</p>
+<input id="file" type="file" accept=".apkg" aria-label="Choose Anki package">
+<div id="preview"></div>
+<p>Schedules start fresh. Cards and progress stay in this browser profile and do not sync to Anki.</p></section>
+<section><h2>How to review</h2><p>Try to recall the answer as the bar shrinks. The timer pauses when you leave. Reveal the answer and choose a rating to schedule the next review with FSRS.</p>
+<p>Skipping, revealing or running out of time leaves the schedule unchanged.</p></section>
+</div></div></main></body></html>

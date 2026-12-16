@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0 (unreleased)
+
+- Import multiple text decks from Anki packages and update matching cards without resetting progress.
+- Study in the Library or dedicate one space per page to flashcards. Set a countdown and optional answer reveal per deck.
+- Schedule reviews locally with FSRS. Choose deck order, daily review limits and retention targets, and see daily ratings and study time.
+
 ## 1.3.10
 
 - See a star on favorite highlights and open the original highlight in Readwise. Both footer controls are optional.

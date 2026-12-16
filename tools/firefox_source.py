@@ -6,10 +6,13 @@ import sys
 import tempfile
 import zipfile
 
-from tools.build_extension import root, version
+from tools.build_extension import root, version, STUDY, VENDOR
 
 # Only build inputs belong here. Never include local profiles or submission notes.
 INPUTS = (
+    "extension/package.json", "extension/package-lock.json",
+    *(f"extension/{name}" for name in STUDY),
+    *(f"extension/node_modules/{path}" for path in VENDOR.values()),
     "LICENSE", "PRIVACY.md", "THIRD_PARTY_NOTICES.md", "tools/placement_rules.py",
     "tools/__init__.py", "tools/build_extension.py", "extension/preview.html",
     "rules/generic.txt", "rules/websites.txt",
@@ -42,6 +45,7 @@ tools/build_extension.py inserts the appearance editor, shared cosmetic selector
 patterns into extension/client.js to produce content.js. tools/placement_rules.py
 validates the lists. The build adapts extension/manifest.json for Firefox,
 generates icons with Pillow and renders PRIVACY.md as the offline privacy page.
+Third-party distributions are included verbatim from npm (see extension/package-lock.json).
 No accounts, tokens or running services are required.
 """
     pins = f"Pillow=={installed('Pillow')}\n"

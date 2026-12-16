@@ -1,1 +1,1 @@
-{"type":"module","private":true}
+{"type":"module","private":true,"dependencies":{"fflate":"0.8.4","fzstd":"0.1.1","sql.js":"1.17.0","ts-fsrs":"5.2.3"}}

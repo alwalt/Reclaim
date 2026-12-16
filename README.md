@@ -15,6 +15,12 @@ Reclaim turns ad spaces into reading breaks. See your Readwise highlights, a wor
 
 [Manual installation](extension/README.md) · [GitHub releases](https://github.com/alwalt/Reclaim/releases)
 
+## Study Anki decks
+
+In the 1.4.0 preview, open **Library → Import and study Anki decks** and choose an `.apkg` file. Review the deck names and counts before importing. Start a study session or enable **Study while browsing** to use the first supported space on each page.
+
+Reclaim reads two-field text cards and starts a new schedule on this device. It ignores templates and media and skips cloze cards. Only grading an answer changes its schedule. Updating a deck keeps progress for matching cards. Progress stays in your browser and does not sync to Anki.
+
 ## Get started
 
 1. Open **Library → Preview cards** to try five vocabulary cards offline. No account is required.
