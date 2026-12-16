@@ -106,6 +106,9 @@ function updateReview(b,review){
  if(!same)b.viewed=[];
  const fallback=new Map();
  for(const [id,card] of review.fallback||[])if(!b.cards.has(id))fallback.set(id,card);
+ if(same)for(const id of review.ids){
+  if(!fallback.has(id)&&!b.cards.has(id)&&old.fallback?.has(id))fallback.set(id,old.fallback.get(id));
+ }
  const changed=JSON.stringify([...(old?.fallback?.keys()||[])])!==JSON.stringify([...fallback.keys()]);
  b.review={...review,fallback,day:day(),manual:true,done:same&&!!old.done};
  if(!same||changed||!!old.completed!==!!review.completed||JSON.stringify(old.ids)!==JSON.stringify(review.ids))newDeck(b);
@@ -147,12 +150,7 @@ async function importHighlights(){
  for(let i=0;i<4;i++){
   const response=await exportPage(token,state.since,state.cursor);
   if(response.nextPageCursor&&response.nextPageCursor===state.cursor)throw Error('Repeated cursor');
-  mergeBooks(state.cards,response.results);
-  if(state.review?.fallback?.size){
-   for(const book of response.results)for(const h of book.highlights||[]){
-    state.review.fallback.delete(String(h.id));
-   }
-  }
+  mergeBooks(state.cards,response.results,state.review);
   state.cursor=response.nextPageCursor;
   const ids=new Set(selectionFor(state).ids);
   if(!state.library||state.order.length!==ids.size||state.order.some(id=>!ids.has(id)))newDeck(state,0,[...ids]);
@@ -172,7 +170,7 @@ async function refresh(k,config,manual){
    ['readwise','easylist'].includes(k)?now-(prev.at||0)>=24*hour:prev.day!==day();
  const books=k==='readwise'?await library():null;
  const migrate=books&&!books.metadata;
- const upgradeReview=books?.review&&!books.review.fallback&&reviewProgress(books)?.missing;
+ const upgradeReview=books?.review&&(!books.review.fallback||!books.review.detailChecked)&&reviewProgress(books)?.missing;
  const reviewDue=books&&books.reviewMode&&books.reviewMode!=='library'&&
   (manual||prev.reviewRetry||upgradeReview||books.review?.day!==day());
  if(k==='readwise'&&now<(prev.limitUntil||0))return false;
@@ -182,9 +180,10 @@ async function refresh(k,config,manual){
   if(k==='readwise'){
    if(reviewDue){
     status.reviewRetry=true;
-    const review=await dailyReview(await db('token'));
+    const review=await dailyReview(await db('token'),books);
     const b=await read();
     updateReview(b,review);
+    b.review.detailChecked=true;
     await storeLibrary(b);
     status.reviewRetry=false;
     await notify();

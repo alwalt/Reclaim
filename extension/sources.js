@@ -139,18 +139,39 @@ export async function finishReview(token,id){
  const result=await request(readwise+'review/complete/',{Authorization:'Token '+token},'json','POST');
  if(String(result?.review_id)!==id||result?.review_completed!==true)throw Error('Unconfirmed completion');
 }
-export async function dailyReview(token){
+export async function dailyReview(token,books=null){
  try{
   const data=await request(readwise+'review/',{Authorization:'Token '+token});
   if(data?.review_id==null||!Array.isArray(data.highlights))throw Error('Invalid review');
-  const ids=new Set(),fallback=new Map();
+  const ids=new Set(),fallback=new Map(),missing=new Map();
+  const previous=books?.review?.id===String(data.review_id)?books.review:null;
   for(const h of data.highlights){
    if(h?.id==null||h.is_deleted||h.is_discard)continue;
    const id=String(h.id),text=typeof h.text==='string'?clean(h.text):'';
    ids.add(id);
    // Retain only the fields used to draw the card. Never store the review payload.
-   if(text)fallback.set(id,{kind:'highlight',body:text.slice(0,12000),
-    title:clean(h.title).slice(0,512),by:clean(h.author).slice(0,512)});
+   if(books?.cards.has(id))continue;
+   const title=clean(h.title).slice(0,512),by=clean(h.author).slice(0,512);
+   if(text)fallback.set(id,{kind:'highlight',body:text.slice(0,12000),title,by});
+   else if(previous?.fallback?.has(id))fallback.set(id,previous.fallback.get(id));
+   else if(books&&!data.review_completed&&/^[0-9]+$/.test(id))missing.set(id,{title,by});
+  }
+  // Bound the extra work per refresh. Completion checks never make these requests.
+  let requests=0;
+  for(const [id,source] of missing){
+   if(fallback.has(id))continue;
+   if(requests++>=3)break;
+   let item;
+   try{
+    item=await request(readwise+'highlights/'+id+'/',{Authorization:'Token '+token});
+   }catch(error){
+    // A review item may not be accessible as an individual highlight.
+    if(error.message==='HTTP 404'||error.message==='HTTP 403')continue;
+    throw error;
+   }
+   if(String(item?.id)!==id||item.is_deleted||item.is_discard||typeof item.text!=='string')continue;
+   const body=clean(item.text).slice(0,12000);
+   if(body)fallback.set(id,{kind:'highlight',body,...source});
   }
   return {id:String(data.review_id),completed:data.review_completed===true,ids:[...ids],fallback};
  }catch(e){
@@ -167,18 +188,30 @@ export async function exportPage(token,since,cursor){
  return page;
 }
 const tagNames=tags=>Array.isArray(tags)?tags.map(t=>clean(typeof t==='string'?t:t?.name)).filter(Boolean):[];
-export function mergeBooks(cards,books){
+export function mergeBooks(cards,books,review=null){
  for(const book of books){
   const bookId=String(book.user_book_id);
   if(book.is_deleted){
    for(const [id,c] of cards)if(c.bookId===bookId)cards.delete(id);
+   for(const h of book.highlights||[])review?.fallback?.delete(String(h.id));
    continue;
   }
   const bookTags=tagNames(book.book_tags);
   for(const h of book.highlights||[]){
    if(h.id==null)continue;
    const id=String(h.id),body=clean(h.text);
-   if(h.is_deleted||h.is_discard||!body){cards.delete(id);continue}
+   if(h.is_deleted||h.is_discard){
+    review?.fallback?.delete(id);cards.delete(id);continue;
+   }
+   if(!body){
+    // A blank export row must not erase a readable quote from this review.
+    if(review?.fallback&&review.ids.includes(id)&&cards.has(id)){
+     const {kind,body,title,by}=cards.get(id);
+     review.fallback.set(id,{kind,body,title,by});
+    }
+    cards.delete(id);continue;
+   }
+   review?.fallback?.delete(id);
    cards.set(id,{bookId,favorite:h.is_favorite===true,tags:[...new Set([...bookTags,...tagNames(h.tags)])],
     kind:'highlight',body:body.slice(0,12000),title:clean(book.title).slice(0,512),by:clean(book.author).slice(0,512)});
   }

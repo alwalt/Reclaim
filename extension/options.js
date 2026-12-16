@@ -81,12 +81,15 @@ function describeReview(){
   selection.daily+' matching highlights.'+(selection.progress?.remaining?' Choose Next or Mark viewed to count a highlight.':'');
  const p=selection.progress;
  const visible=mode===selection.mode&&mode!=='library';
+ const original=$('reviewOriginal');
+ original.hidden=!(visible&&p?.missing&&!p.completed&&/^[0-9]+$/.test(selection.reviewId));
+ if(!original.hidden)original.href='https://readwise.io/reviews/'+selection.reviewId;
  $('finishReview').hidden=!(visible&&p?.ready&&$('readwise').checked);
  $('reviewResult').textContent='';
  const detail=p?.completed?'Completed in Readwise.':
   p?p.count+' of '+p.total+' viewed.'+
    (p.filtered?' '+p.filtered+' filtered out. Clear filters and save.':'')+
-   (p.missing?' '+p.missing+' unavailable. Open the latest review in Readwise to check the original.':''):'';
+   (p.missing?' '+p.missing+' unavailable. Check the original in Readwise.':''):'';
  info.textContent=visible&&p?detail+' '+(p.ready?'Only the button below marks this review complete in Readwise.':status+note):status+note;
 }
 $('reviewMode').onchange=describeReview;

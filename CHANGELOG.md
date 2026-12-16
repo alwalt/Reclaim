@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.8 (unreleased)
+
+- Recover missing review text from individual Readwise highlights and keep cached quotes through blank export entries. Open the original review if text remains unavailable.
+
 ## 1.3.7 (unreleased)
 
 - Recover missing Daily Review highlights from the review itself while keeping existing progress. Review-only cards stay out of the full library and respect filters.

@@ -397,6 +397,7 @@ async function test(){
  // The review endpoint is opt-in. Use real options messages and simulated provider data.
  let reviews=0,missing=false;
  global.fetch=async(url,opts)=>{
+  if(url.endsWith('/highlights/9999/'))return new Response(null,{status:404});
   if(!url.endsWith('/review/'))return original(url,opts);
   assert.equal(opts.method||'GET','GET');assert.equal(opts.headers.Authorization,'Token fake-example');
   reviews++;
@@ -490,7 +491,7 @@ async function test(){
  assert.equal((await ask('feed')).deck.total,18);
  // Six distinct IDs across multiple placements. Replaying a stale card must never add credit.
  let ids=[10,11,12,13,14,15],reviewText=false;
- global.fetch=async(url,opts)=>url.endsWith('/review/')?
+ global.fetch=async(url,opts)=>url.endsWith('/highlights/9999/')?new Response(null,{status:404}):url.endsWith('/review/')?
   Response.json({review_id:reviewId,review_completed:false,highlights:ids.map(id=>reviewText?
    {id,text:'Review '+id,title:'Book',author:'Writer',note:'private review note'}:{id})}):original(url,opts);
  reviewId++;await mode('only');await ask('sync');
@@ -523,6 +524,9 @@ async function test(){
  for(let i=0;i<5;i++)assert(await ask('seen',{...five.deck,index:i}));
  const blocked=(await ask('feed')).deck.review;
  assert.equal(blocked.missing,1);assert.equal(blocked.remaining,0);assert(!blocked.ready);
+ field('refresh').click();await ready();
+ assert.equal(field('reviewOriginal').hidden,false);
+ assert.equal(field('reviewOriginal').href,'https://readwise.io/reviews/'+reviewId);
  // Updating a previously ID-only review must recover the sixth quote without a full export.
  const upgrade=await new Promise((resolve,reject)=>{
   const open=indexedDB.open('reclaim-local',1);
@@ -530,7 +534,7 @@ async function test(){
  });
  await new Promise((resolve,reject)=>{
   const tx=upgrade.transaction('library','readwrite'),store=tx.objectStore('library'),get=store.get('readwise');
-  get.onsuccess=()=>{const b=get.result;delete b.review.fallback;store.put(b,'readwise')};
+  get.onsuccess=()=>{const b=get.result;delete b.review.fallback;delete b.review.detailChecked;store.put(b,'readwise')};
   tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error);
  });
  upgrade.close();reviewText=true;
@@ -565,6 +569,33 @@ async function test(){
  assert(await ask('seen',{...recovered.deck,index:0}));
  assert((await ask('status')).selection.progress.ready);assert.equal(writes,1);
  console.log('PASS six-card review recovery, missing imports, filtered last card and stale placement');
+ // A sixth highlight missing in both review and export can be fetched by ID.
+ reviewId++;ids[5]=9998;reviewText=false;
+ let details=0,available=false;
+ const oldFetch=global.fetch;
+ global.fetch=async(url,opts)=>{
+  if(url.endsWith('/highlights/9998/')){
+   details++;assert.equal(opts.method,'GET');assert.equal(opts.headers.Authorization,'Token fake-example');
+   return available?Response.json({id:9998,text:'Sixth quote',note:'private'}):new Response(null,{status:404});
+  }
+  if(url.includes('/export/'))return Response.json({nextPageCursor:null,results:[{user_book_id:111,highlights:[{id:9998,text:''}]}]});
+  return oldFetch(url,opts);
+ };
+ await mode('only');await ask('sync');
+ const sparse=await ask('feed');
+ assert.equal(sparse.deck.total,5);
+ for(let i=0;i<5;i++)assert(await ask('seen',{...sparse.deck,index:i}));
+ assert.equal((await ask('status')).selection.progress.missing,1);
+ available=true;await ask('sync');
+ await import('../../'+path+'worker.js?detail');
+ await ask('sync');
+ const sixth=await ask('feed');
+ assert.equal(details,2);assert.equal(sixth.deck.review.count,5);
+ assert.equal(sixth.deck.review.remaining,1);
+ assert.deepEqual(sixth.rows,[{kind:'highlight',body:'Sixth quote',by:'',title:''}]);
+ assert(await ask('seen',{...sixth.deck,index:0}));
+ assert((await ask('status')).selection.progress.ready);assert.equal(writes,1);
+ console.log('PASS ID lookup recovers sixth quote across blank exports and restarts without duplicate requests');
  await mode('library');global.fetch=original;
  console.log('PASS manual completion, fresh review checks, external completion, duplicates and restart');
  console.log('PASS opt-in review, filters, local progress, restart, priority, no duplicates and missing review');
@@ -596,6 +627,13 @@ async function test(){
  assert.equal((await ask('feed')).rows.length,5);
  assert(!JSON.stringify(values).includes('fake-example'));
  const providers=await import('../../'+path+'sources.js');
+ const library=new Map(),review={ids:['1'],fallback:new Map()};
+ const merge=h=>providers.mergeBooks(library,[{user_book_id:4,highlights:[{id:1,...h}]}],review);
+ merge({text:'Quote'});merge({text:''});
+ assert.equal(review.fallback.get('1').body,'Quote');
+ merge({is_discard:true});assert.equal(review.fallback.size,0);
+ merge({text:'Quote'});providers.mergeBooks(library,[{user_book_id:4,is_deleted:true}],review);
+ assert.equal(review.fallback.size,0);assert.equal(library.size,0);
  assert.equal(providers.parseWord('<span id="WOTD-rss-title">test</span><div id="WOTD-rss-description"><li>A <b>test</b>.</li></div>').body,'A test.');
  const list=providers.parseList('[Adblock Plus 2.0]\n! Title: EasyList\n'+Array.from({length:60},(_,i)=>'##.ad-'+i).join('\n')+'\nexample.org#@#.ad-3\n##body\n##+js(x)');
  assert.equal(list.count,60);
