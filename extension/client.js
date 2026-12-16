@@ -439,7 +439,7 @@ function attach(slot,host,getCards=()=>cards,preview=null){
   box.style.color=fixed?(dark?'#fffaf1':'#193a35'):'';
   header.style.color=by.style.color=fixed?(dark?'#afd7c6':'#38675b'):'';
   const snapshot=trail[trail.length-1-back];
-  const browsing=back>0||(replay===true&&snapshot&&(!snapshot.deck||samePage(snapshot.deck,progress())));
+  const browsing=back>0||(replay===true&&snapshot&&!consumed(snapshot));
   let card=browsing?snapshot:cards[index%cards.length];
   // Keep the first placement on the pending review even in a weighted mix.
   // Preserve other review slots across background refreshes.
@@ -454,7 +454,8 @@ function attach(slot,host,getCards=()=>cards,preview=null){
    const available=shufflePool.filter(c=>samePage(c.deck,p)&&!p.seen.includes(c.index));
    const busy=new Set(Array.from(reading.entries()).filter(([h])=>h!==host).map(([,e])=>e.card.index));
    if(!available.includes(card)||busy.has(card.index)){
-    card=available.find(c=>!busy.has(c.index))||available[0]||cards.find(c=>!c.deck);
+    const other=cards.find(c=>!c.deck);
+    card=available.find(c=>!busy.has(c.index))||(p.review?.active&&other)||available[0]||other;
    }
   }
   if(slot&&!browsing&&card){
@@ -485,11 +486,19 @@ function attach(slot,host,getCards=()=>cards,preview=null){
   const review=card.deck?.review;
   if(review?.active){
    const label=style?.uppercase===false?'Daily Review':'DAILY REVIEW';
-   title.textContent=label+' · '+(back?'Rereading':review.completed?'Complete':review.count+' of '+review.total+' viewed');
+   const unavailable=[review.filtered&&review.filtered+' filtered out',review.missing&&review.missing+' not imported'].filter(Boolean);
+   const detail=review.remaining===0&&unavailable.length?' · '+unavailable.join(' · '):'';
+   const progressText=review.count+' of '+review.total+' viewed'+detail;
+   title.textContent=label+' · '+(back?'Rereading':review.completed?'Complete':progressText);
+   if(!back&&!review.completed&&review.remaining===1)title.textContent+=' · Last available';
+
   }
   finish.hidden=!!back||!slot||isPreview||!review?.ready;
   title.hidden=style?.showLabel===false;header.hidden=title.hidden&&!multiple&&previous.hidden;
   text.textContent=card.body;by.textContent='';next.hidden=!multiple;
+  const pending=!back&&review?.active&&!review.completed&&review.remaining>0;
+  next.textContent=pending&&review.remaining===1?'Mark viewed ✓':'Next →';
+  next.title=pending?'Count this highlight once in your Daily Review':'Next card';
   if(card.source){const a=node('a',by,'Weather by Open-Meteo');a.href='https://open-meteo.com/';a.target='_blank';a.rel='noreferrer noopener'}
   else {
   by.textContent=card.kind==='highlight'?

@@ -78,13 +78,15 @@ function describeReview(){
   !selection.reviewDay?'Waiting for a review.':
   !selection.reviewSize?'No review available.':
   !selection.daily?'No imported highlights match this review and your filters.':
-  selection.daily+' matching highlights. Choose Next to advance.';
+  selection.daily+' matching highlights.'+(selection.progress?.remaining?' Choose Next or Mark viewed to count a highlight.':'');
  const p=selection.progress;
  const visible=mode===selection.mode&&mode!=='library';
  $('finishReview').hidden=!(visible&&p?.ready&&$('readwise').checked);
  $('reviewResult').textContent='';
  const detail=p?.completed?'Completed in Readwise.':
-  p?p.count+' of '+p.total+' viewed.'+(selection.daily<p.total&&!p.ready?' Filters or missing imports hide some highlights. Clear filters or refresh.':''):'';
+  p?p.count+' of '+p.total+' viewed.'+
+   (p.filtered?' '+p.filtered+' filtered out. Clear filters and save.':'')+
+   (p.missing?' '+p.missing+' not imported. Try Refresh now.':''):'';
  info.textContent=visible&&p?detail+' '+(p.ready?'Only the button below marks this review complete in Readwise.':status+note):status+note;
 }
 $('reviewMode').onchange=describeReview;

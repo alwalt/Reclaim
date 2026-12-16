@@ -49,14 +49,14 @@ function filters(value){
  return {favorites:value?.favorites===true,book:typeof value?.book==='string'?value.book:'',
   include:tags(value?.include),exclude:tags(value?.exclude)};
 }
+function matches(c,f){
+ if((f.favorites&&!c.favorite)||(f.book&&c.bookId!==f.book))return false;
+ const tags=c.tags||[];
+ return (!f.include.length||f.include.some(t=>tags.includes(t)))&&!f.exclude.some(t=>tags.includes(t));
+}
 function matching(books){
  const f=filters(books.filters),ids=[];
- for(const [id,c] of books.cards){
-  if((f.favorites&&!c.favorite)||(f.book&&c.bookId!==f.book))continue;
-  const tags=c.tags||[];
-  if(f.include.length&&!f.include.some(t=>tags.includes(t)))continue;
-  if(!f.exclude.some(t=>tags.includes(t)))ids.push(id);
- }
+ for(const [id,c] of books.cards)if(matches(c,f))ids.push(id);
  return ids;
 }
 function selectionFor(b){
@@ -65,8 +65,12 @@ function selectionFor(b){
  const set=new Set(b.review?.ids||[]),daily=ids.filter(id=>set.has(id));
  const rest=ids.filter(id=>!set.has(id));
  const first=mode==='first'&&daily.length&&rest.length;
- const review=mode==='only'||(first&&!b.review.done&&!b.review.completed);
- return {ids:review?daily:first?rest:ids,count:mode==='only'?daily.length:ids.length,
+ // The shuffle cursor can reset. Acknowledged review IDs survive reshuffles and filter changes.
+ const viewed=new Set(b.viewed);
+ const pending=b.review?.completed?[]:daily.filter(id=>!viewed.has(id));
+ const review=mode==='only'||(first&&!b.review.completed&&(!b.review.done||pending.length>0));
+ const selected=pending.length?pending:review?daily:first?rest:ids;
+ return {ids:selected,count:mode==='only'?daily.length:ids.length,
   daily:daily.length,priority:!!(first&&review)};
 }
 function newDeck(books,cycle=0,ids=selectionFor(books).ids){
@@ -77,10 +81,16 @@ function newDeck(books,cycle=0,ids=selectionFor(books).ids){
 function reviewProgress(b){
  const r=b.review;
  if(!r?.ids.length||!['only','first'].includes(b.reviewMode))return null;
- const viewed=new Set(b.viewed);
- const total=r.ids.length,count=r.ids.filter(id=>viewed.has(id)).length;
- return {count,total,completed:!!r.completed,ready:count===total&&!r.completed,
-  active:b.reviewMode==='only'||(!r.done&&!r.completed&&r.ids.some(id=>b.order.includes(id)))};
+ const viewed=new Set(b.viewed),f=filters(b.filters),total=r.ids.length;
+ let count=0,missing=0,filtered=0;
+ for(const id of r.ids){
+  if(viewed.has(id))count++;
+  else if(!b.cards.has(id))missing++;
+  else if(!matches(b.cards.get(id),f))filtered++;
+ }
+ const remaining=total-count-missing-filtered;
+ return {count,total,remaining,missing,filtered,completed:!!r.completed,ready:count===total&&!r.completed,
+  active:b.reviewMode==='only'||(!r.completed&&r.ids.includes(b.order[0]))};
 }
 function updateReview(b,review){
  const old=b.review,same=old?.id===review.id;
@@ -349,7 +359,14 @@ ext.runtime.onInstalled.addListener(async event=>{
  if(event.reason==='update')await serial(async()=>{
   const b=await read();
   // Older builds could count an entire review from passive visibility alone.
-  if(!b.review||b.review.manual||b.review.completed)return;
+  if(!b.review||b.review.completed)return;
+  if(b.review.manual){
+   // Repair legacy queues without dropping valid progress.
+   if(reviewProgress(b)?.remaining&&b.order.some(id=>b.viewed?.includes(id))){
+    newDeck(b);await storeLibrary(b);await notify();
+   }
+   return;
+  }
   b.review.manual=true;b.review.done=false;b.viewed=[];
   if(b.reviewMode==='only'||b.reviewMode==='first')newDeck(b);
   await storeLibrary(b);await notify();

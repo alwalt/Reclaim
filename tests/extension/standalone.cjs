@@ -488,6 +488,51 @@ async function test(){
  await ask('completeReview',{reviewId:'94'});assert.equal(writes,1);
  reviewId++;completed=true;await ask('sync');
  assert.equal((await ask('feed')).deck.total,18);
+ // Six distinct IDs across multiple placements. Replaying a stale card must never add credit.
+ let ids=[10,11,12,13,14,15];
+ global.fetch=async(url,opts)=>url.endsWith('/review/')?
+  Response.json({review_id:reviewId,review_completed:false,highlights:ids.map(id=>({id}))}):original(url,opts);
+ reviewId++;await mode('only');await ask('sync');
+ const six=await ask('feed');
+ for(let i=0;i<5;i++)assert(await ask('seen',{...six.deck,index:i}));
+ assert.equal(await ask('seen',{...six.deck,index:0}),false);
+ const last=six.rows[5].body;
+ await ask('shuffle');
+ await import('../../'+path+'worker.js?fiveOfSix');
+ const one=await ask('feed');
+ assert.equal(one.deck.review.count,5);assert.equal(one.deck.review.remaining,1);
+ assert.deepEqual(one.rows.map(c=>c.body),[last]);
+ assert.equal(await ask('seen',{...six.deck,index:5}),false);
+ const multi=dom('<main>'+('<div data-ad-slot></div>'.repeat(3))+'</main>','https://example.org/review');
+ await multi.w.eval(file('content.js'));
+ const placements=()=>multi.roots.filter(r=>r.host.hasAttribute('data-fit'));
+ await wait(()=>placements().length===3);
+ for(const root of placements()){
+  assert.equal(root.querySelector('p').textContent,last);
+  assert.match(root.querySelector('header').textContent,/5 of 6 viewed/);
+  assert.match(root.querySelector('header button:last-child').textContent,/Mark viewed/);
+ }
+ placements()[0].querySelector('header button:last-child').click();
+ await wait(()=>placements().every(r=>r.querySelector('header').textContent.includes('6 of 6 viewed')));
+ assert.equal(multi.errors.length,0);multi.w.close();
+ assert((await ask('status')).selection.progress.ready);
+ // Missing and filtered highlights cannot be credited by rereading the available five.
+ reviewId++;ids[5]=9999;await ask('sync');
+ const five=await ask('feed');
+ for(let i=0;i<5;i++)assert(await ask('seen',{...five.deck,index:i}));
+ const blocked=(await ask('feed')).deck.review;
+ assert.equal(blocked.missing,1);assert.equal(blocked.remaining,0);assert(!blocked.ready);
+ ids[5]=15;await ask('sync');
+ assert.equal((await ask('feed')).deck.total,1);
+ field('exclude').value='book-3';field('exclude').onchange();field('save').click();await ready();
+ assert.equal((await ask('feed')).deck.review.filtered,1);
+ assert.match(field('reviewInfo').textContent,/1 filtered out/);
+ field('clearFilters').click();await mode('first');
+ const recovered=await ask('feed');
+ assert.deepEqual(recovered.rows.map(c=>c.body),['Sample 15']);
+ assert(await ask('seen',{...recovered.deck,index:0}));
+ assert((await ask('status')).selection.progress.ready);assert.equal(writes,1);
+ console.log('PASS six-card review recovery, missing imports, filtered last card and stale placement');
  await mode('library');global.fetch=original;
  console.log('PASS manual completion, fresh review checks, external completion, duplicates and restart');
  console.log('PASS opt-in review, filters, local progress, restart, priority, no duplicates and missing review');

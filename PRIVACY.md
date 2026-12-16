@@ -12,7 +12,7 @@ Reclaim’s use and transfer of user data complies with the Chrome Web Store Use
 
 **Previous cards.** Each placement keeps up to ten earlier cards in tab memory for rereading. Reloading the page clears them.
 
-**Reading progress.** To avoid repeating Readwise highlights, Reclaim checks how much of a card is visible and whether the tab is active and the window has focus. Daily Review cards count only when you select **Next**. Other highlights count as seen when at least half the card stays in view for three continuous seconds or when you select **Next**. Preview cards do not count. Reclaim saves your position in the shuffle and which highlights you’ve seen in the current batch. This progress stays in your browser profile and is never sent to Readwise.
+**Reading progress.** To avoid repeating Readwise highlights, Reclaim checks how much of a card is visible and whether the tab is active and the window has focus. Daily Review cards count only when you select **Next** or **Mark viewed**. Other highlights count as seen when at least half the card stays in view for three continuous seconds or when you select **Next**. Preview cards do not count. Reclaim saves your position in the shuffle and which highlights you’ve seen in the current batch. This progress stays in your browser profile and is never sent to Readwise.
 
 **Placement inspection.** While **Inspect placement** is open, Reclaim uses your pointer position and clicks to identify the element you want to inspect and suggest a rule. It does not record a history of pointer movements or clicks. Inspection happens locally. You choose whether to save a rule or share a report.
 

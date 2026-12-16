@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.6 (unreleased)
+
+- Prioritize unseen Daily Review highlights after reshuffling or changing filters. Show when filters or missing imports prevent completion. Mark viewed counts the final available highlight locally.
+
 ## 1.3.5 (unreleased)
 
 - Use Previous and Next to revisit cards without advancing Readwise progress. Each placement remembers up to ten previous cards in memory.
