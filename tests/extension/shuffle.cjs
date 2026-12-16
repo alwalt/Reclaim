@@ -8,12 +8,13 @@ const source=fs.readFileSync(folder+'content.js','utf8');
 const manifest=JSON.parse(fs.readFileSync(folder+'manifest.json','utf8'));
 const deck={page:0,cycle:0,library:'0123456789abcdef',total:21,seen:[]};
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
-async function open(){
+async function open(review=false){
  const w=new JSDOM('<main><div data-ad-slot></div></main>',{
   runScripts:'outside-only',url:'https://www.example.org/private',pretendToBeVisual:true
  }).window;
  const d=w.document,roots=[],timers=new Map(),observed=new Set();
- let now=0,id=0,observer,focused=true;
+ let now=0,id=0,observer,focused=true,rotate;
+ w.setInterval=(fn,ms)=>{if(ms===30000)rotate=fn;return ++id};
  d.hasFocus=()=>focused;
  w.HTMLElement.prototype.getBoundingClientRect=()=>({width:600,height:200,top:0,bottom:200});
  const attach=w.Element.prototype.attachShadow;
@@ -38,9 +39,14 @@ async function open(){
    }
    if(msg.type!=='feed')throw Error('Unexpected message');
    const rows=Array.from({length:deck.page?1:20},(_,i)=>({kind:'highlight',title:'Book',by:'Writer',body:'Quote '+(deck.page*20+i)}));
+   if(review){
+    rows.unshift({kind:'history',body:'History'});
+    return {value:{deck:{...structuredClone(deck),review:{active:true,count:0,total:21}},rows,
+     policy:{mix:'weighted',weights:{highlight:1,history:10}}}};
+   }
    return {value:{deck:structuredClone(deck),rows,policy:{mix:'weighted',weights:{highlight:1}}}};
   }};
- w[firefox?'browser':'chrome']={runtime,storage:{local:{get:async()=>({})},onChanged:{addListener(){}}}};
+ w[firefox?'browser':'chrome']={runtime,storage:{local:{get:async()=>review?{'reading-cards-v1':{cycle:30}}:{}},onChanged:{addListener(){}}}};
  await w.eval(source);
  await settle();
  const article=roots.find(r=>r.host.isConnected).querySelector('article');
@@ -49,6 +55,7 @@ async function open(){
   tick(ms){now+=ms;for(const [i,t] of timers)if(t.due<=now){timers.delete(i);t.fn()}},
   focus(v){focused=v;w.dispatchEvent(new w.Event(v?'focus':'blur'))},
   hidden(v){Object.defineProperty(d,'hidden',{configurable:true,value:v});d.dispatchEvent(new w.Event('visibilitychange'))},
+  rotate:()=>rotate(),label:()=>article.querySelector('header span').textContent,
   text:()=>article.querySelector('p').textContent,
   next:()=>article.querySelector('button').click(),close:()=>w.close()
  };
@@ -72,5 +79,13 @@ for(let i=1;i<=20;i++){
 assert.equal(seen.size,21);
 assert.equal(deck.cycle,1);assert.equal(deck.page,0);
 p.close();
+p=await open(true);
+assert.match(p.label(),/DAILY REVIEW/);
+const initial=p.text();
+p.ratio(1);p.tick(31000);p.rotate();await settle();
+assert.equal(p.text(),initial);assert.equal(deck.seen.length,0);
+p.next();await settle();assert.equal(deck.seen.length,1);assert.notEqual(p.text(),initial);
+p.close();
+console.log('PASS Daily Review first with a weighted feed, passive visibility, rotation and manual Next');
 console.log('PASS visibility threshold, continuous dwell, background, focus, manual Next, reload, weighted queue and reshuffle');
 })().catch(e=>{console.error(e);process.exit(1)});

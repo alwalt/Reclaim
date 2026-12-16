@@ -456,6 +456,20 @@ async function test(){
   assert((await ask('feed')).deck.review.ready);
  };
  await finishBatch();assert.equal(writes,0);
+ // An older build exhausted the review merely from being on screen.
+ await new Promise((resolve,reject)=>{
+  const open=indexedDB.open('reclaim-local',1);
+  open.onsuccess=()=>{
+   const tx=open.result.transaction('library','readwrite'),store=tx.objectStore('library'),get=store.get('readwise');
+   get.onsuccess=()=>{const b=get.result;delete b.review.manual;store.put(b,'readwise')};
+   tx.oncomplete=()=>{open.result.close();resolve()};tx.onabort=()=>reject(tx.error);
+  };
+  open.onerror=()=>reject(open.error);
+ });
+ await events.onInstalled.run({reason:'update'});
+ await finishBatch();
+ await events.onInstalled.run({reason:'update'});
+ assert.equal((await ask('feed')).deck.total,18);
  await import('../../'+path+'worker.js?completedTest');
  assert((await ask('status')).selection.progress.ready);
  assert((await send({type:'completeReview',reviewId:'92'},'https://example.org/')).error);

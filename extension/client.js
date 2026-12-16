@@ -349,7 +349,7 @@ function refresh(){const wasEmpty=!cards.length;cards=readCards();if(wasEmpty&&c
 const reading=new Map();
 function timeReading(host,entry){
  clearTimeout(entry.timer);
- if(!entry.visible||document.hidden||!document.hasFocus()||menuDialog?.open||stopInspector||consumed(entry.card))return;
+ if(entry.card.deck?.review?.active||!entry.visible||document.hidden||!document.hasFocus()||menuDialog?.open||stopInspector||consumed(entry.card))return;
  entry.timer=setTimeout(()=>{
   if(host.isConnected&&entry.visible&&!document.hidden&&document.hasFocus()&&!menuDialog?.open&&!stopInspector)
    markSeen(entry.card);
@@ -427,6 +427,13 @@ function attach(slot,host,getCards=()=>cards,preview=null){
   box.style.color=fixed?(dark?'#fffaf1':'#193a35'):'';
   header.style.color=by.style.color=fixed?(dark?'#afd7c6':'#38675b'):'';
   let card=cards[index%cards.length];
+  // Keep the first placement on the pending review even in a weighted mix.
+  // Preserve other review slots across background refreshes.
+  if(slot&&shufflePool[0]?.deck.review?.active){
+   const keep=shown?.deck?.review?.active&&samePage(shown.deck,shufflePool[0].deck);
+   if(keep)card=shufflePool[shown.index];
+   else if(!slots.size||slots.keys().next().value===slot)card=shufflePool[0];
+  }
   if(slot&&card?.deck){
    // Weighted mixes may contain several copies of a single highlight.
    const p=progress();
@@ -472,6 +479,7 @@ function attach(slot,host,getCards=()=>cards,preview=null){
  by.hidden=!by.textContent;
  }
  function advance(manual=true){
+  if(!manual&&shown?.deck?.review?.active)return;
   if(slot&&manual)markSeen(shown);
   if(slot&&shufflePool.length&&!samePage(shufflePool[0].deck,progress())){
    syncFeed();return;

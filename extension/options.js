@@ -78,7 +78,7 @@ function describeReview(){
   !selection.reviewDay?'Waiting for a review.':
   !selection.reviewSize?'No review available.':
   !selection.daily?'No imported highlights match this review and your filters.':
-  selection.daily+' matching highlights from the latest review.';
+  selection.daily+' matching highlights. Choose Next to advance.';
  const p=selection.progress;
  const visible=mode===selection.mode&&mode!=='library';
  $('finishReview').hidden=!(visible&&p?.ready&&$('readwise').checked);

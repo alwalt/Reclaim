@@ -78,12 +78,12 @@ function reviewProgress(b){
  const viewed=new Set(b.viewed);
  const total=r.ids.length,count=r.ids.filter(id=>viewed.has(id)).length;
  return {count,total,completed:!!r.completed,ready:count===total&&!r.completed,
-  active:b.reviewMode==='only'||(!r.done&&!r.completed)};
+  active:b.reviewMode==='only'||(!r.done&&!r.completed&&r.ids.some(id=>b.order.includes(id)))};
 }
 function updateReview(b,review){
  const old=b.review,same=old?.id===review.id;
  if(!same)b.viewed=[];
- b.review={...review,day:day(),done:same&&!!old.done};
+ b.review={...review,day:day(),manual:true,done:same&&!!old.done};
  if(!same||!!old.completed!==!!review.completed||JSON.stringify(old.ids)!==JSON.stringify(review.ids))newDeck(b);
 }
 async function completeReview(id){
@@ -343,7 +343,15 @@ async function schedule(){
  await serial(()=>sync());
 }
 ext.runtime.onStartup.addListener(schedule);
-ext.runtime.onInstalled.addListener(event=>{
+ext.runtime.onInstalled.addListener(async event=>{
+ if(event.reason==='update')await serial(async()=>{
+  const b=await read();
+  // Older builds could count an entire review from passive visibility alone.
+  if(!b.review||b.review.manual||b.review.completed)return;
+  b.review.manual=true;b.review.done=false;b.viewed=[];
+  if(b.reviewMode==='only'||b.reviewMode==='first')newDeck(b);
+  await storeLibrary(b);await notify();
+ });
  if(event.reason==='install')ext.runtime.openOptionsPage();
  return schedule();
 });

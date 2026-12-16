@@ -10,7 +10,7 @@ Reclaim’s use and transfer of user data complies with the Chrome Web Store Use
 
 **Card placement.** On sites where you allow Reclaim to run, it checks the hostname, page structure, ad labels and element dimensions to find places for cards. Reclaim stores your preferences, personal rules, card data and refresh status in your browser profile. Site preferences and rules can include hostnames.
 
-**Reading progress.** To avoid repeating Readwise highlights, Reclaim checks how much of a card is visible and whether the tab is active and the window has focus. It counts a highlight as seen when at least half the card stays in view for three continuous seconds or when you select **Next**. Preview cards do not count. Reclaim saves your position in the shuffle and which highlights you’ve seen in the current batch. This progress stays in your browser profile and is never sent to Readwise.
+**Reading progress.** To avoid repeating Readwise highlights, Reclaim checks how much of a card is visible and whether the tab is active and the window has focus. Daily Review cards count only when you select **Next**. Other highlights count as seen when at least half the card stays in view for three continuous seconds or when you select **Next**. Preview cards do not count. Reclaim saves your position in the shuffle and which highlights you’ve seen in the current batch. This progress stays in your browser profile and is never sent to Readwise.
 
 **Placement inspection.** While **Inspect placement** is open, Reclaim uses your pointer position and clicks to identify the element you want to inspect and suggest a rule. It does not record a history of pointer movements or clicks. Inspection happens locally. You choose whether to save a rule or share a report.
 
