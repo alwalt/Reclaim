@@ -20,7 +20,15 @@
 <div class="row"><input id="token" type="password" required autocomplete="off" spellcheck="false" placeholder="Paste your Readwise token"><button>Connect</button></div>
 <p><a href="https://readwise.io/access_token" target="_blank" rel="noreferrer">Get a token ↗</a> · Stored locally in this browser profile. Anyone with access to this profile may be able to read it.</p></form>
 <div id="connected" hidden><label><input type="checkbox" id="readwise">Show highlights</label>
-<p id="readwiseStatus"></p><button class="alt" id="shuffle">Reshuffle</button> <button class="quiet" id="disconnect">Disconnect &amp; erase</button></div>
+<p id="readwiseStatus"></p>
+<details id="filters"><summary>Filter highlights</summary>
+<label><input id="favorites" type="checkbox"> Favorites only</label>
+<label for="book">Book or article</label><select id="book"></select>
+<p>Include any selected tag. Excluded tags take priority. Book and highlight tags both count.</p>
+<label for="include">Include tags</label><select id="include"></select><div id="includeList"></div>
+<label for="exclude">Exclude tags</label><select id="exclude"></select><div id="excludeList"></div>
+<button class="alt" id="clearFilters">Clear filters</button>
+</details><p role="status" id="matches"></p><button class="alt" id="shuffle">Reshuffle</button> <button class="quiet" id="disconnect">Disconnect &amp; erase</button></div>
 </section>
 <section><h2>Daily discoveries</h2><p>Updated once a day while the browser is running. Previous cards stay available offline.</p>
 <div id="learning"></div>

@@ -19,7 +19,15 @@ export async function request(url, headers={}, type='json'){
  }
  const r=await fetch(url,{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',
    cache:'no-store',headers,signal:AbortSignal.timeout(20000)});
- if(!r.ok)throw Error('HTTP '+r.status);
+ if(!r.ok){
+  const error=Error('HTTP '+r.status);
+  if(r.status===429){
+   const value=r.headers.get('Retry-After')?.trim();
+   const until=/^[0-9]+$/.test(value)?now()+Number(value)*1000:Date.parse(value);
+   if(until>now()&&Number.isFinite(new Date(until).getTime()))error.retryAt=until;
+  }
+  throw error;
+ }
  if(type==='auth')return r.status===204;
  if(type==='text')return r.text();
  return r.json();
@@ -135,6 +143,7 @@ export async function exportPage(token,since,cursor){
  if(!Array.isArray(page.results)||!Object.hasOwn(page,'nextPageCursor'))throw Error('Invalid export');
  return page;
 }
+const tagNames=tags=>Array.isArray(tags)?tags.map(t=>clean(typeof t==='string'?t:t?.name)).filter(Boolean):[];
 export function mergeBooks(cards,books){
  for(const book of books){
   const bookId=String(book.user_book_id);
@@ -142,11 +151,13 @@ export function mergeBooks(cards,books){
    for(const [id,c] of cards)if(c.bookId===bookId)cards.delete(id);
    continue;
   }
+  const bookTags=tagNames(book.book_tags);
   for(const h of book.highlights||[]){
    if(h.id==null)continue;
    const id=String(h.id),body=clean(h.text);
    if(h.is_deleted||h.is_discard||!body){cards.delete(id);continue}
-   cards.set(id,{bookId,kind:'highlight',body:body.slice(0,12000),title:clean(book.title).slice(0,512),by:clean(book.author).slice(0,512)});
+   cards.set(id,{bookId,favorite:h.is_favorite===true,tags:[...new Set([...bookTags,...tagNames(h.tags)])],
+    kind:'highlight',body:body.slice(0,12000),title:clean(book.title).slice(0,512),by:clean(book.author).slice(0,512)});
   }
  }
  return cards;

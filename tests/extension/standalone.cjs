@@ -267,8 +267,8 @@ async function test(){
    incremental=true;
    return Response.json({results:[{user_book_id:1,is_deleted:true}],nextPageCursor:null});
   }
-  return Response.json({nextPageCursor:n===4?null:String(n+1),results:[{user_book_id:n,title:'Sample',author:'Test',
-   highlights:Array.from({length:5},(_,i)=>({id:n*5+i,text:'Sample '+(n*5+i)}))}]});
+  return Response.json({nextPageCursor:n===4?null:String(n+1),results:[{user_book_id:n,title:'Sample '+n,author:'Test',book_tags:[{name:'book-'+n}],
+   highlights:Array.from({length:5},(_,i)=>({id:n*5+i,text:'Sample '+(n*5+i),is_favorite:i<2,tags:[{name:i?'other':'first'}]}))}]});
  };
  if(firefox){
   assert(!('version_name' in manifest));
@@ -313,6 +313,28 @@ async function test(){
  await extension.alarms.onAlarm.run({name:'continue-import'});
  const next=await ask('status');assert.equal(next.status.readwise.count,25);
  assert(!JSON.stringify(next).includes('fake-example'));
+ // Simulate a 1.2 library with a recent successful sync and no filter metadata.
+ await new Promise((resolve,reject)=>{
+  const open=indexedDB.open('reclaim-local',1);
+  open.onsuccess=()=>{
+   const tx=open.result.transaction('library','readwrite'),store=tx.objectStore('library'),get=store.get('readwise');
+   get.onsuccess=()=>{
+    const b=get.result;delete b.metadata;
+    for(const c of b.cards.values()){delete c.favorite;delete c.tags}
+    store.put(b,'readwise');
+   };
+   tx.oncomplete=()=>{open.result.close();resolve()};tx.onabort=()=>reject(tx.error);
+  };
+  open.onerror=()=>reject(open.error);
+ });
+ const beforeUpdate=calls;
+ await import('../../'+path+'worker.js?upgrade');
+ await events.onInstalled.run({reason:'update'});
+ assert.equal((await ask('feed')).deck.total,25);
+ await import('../../'+path+'worker.js?resume');
+ await events.onStartup.run();await events.onStartup.run();
+ assert.equal(calls,beforeUpdate+5);assert.equal(incremental,false);
+ assert((await ask('status')).selection.tags.includes('book-4'));
  const demo=dom(file('preview.html'),origin+'/preview.html');
  await demo.w.eval(file('content.js'));
  await wait(()=>demo.d.querySelectorAll('[data-fit]').length===3);
@@ -346,7 +368,57 @@ async function test(){
  assert.equal((await ask('feed')).deck.total,25);
  offline=false;
  await ask('sync');assert(incremental);assert.equal((await ask('feed')).deck.total,20);
+ const panel=dom(file('options.html'),page);
+ const field=id=>panel.d.getElementById(id);
+ const ready=()=>wait(()=>!field('save').disabled);
+ panel.w.eval(file('options.js'));await ready();
+ const beforeFilters=calls;
+ field('favorites').click();field('book').value='2';
+ field('include').value='book-2';field('include').onchange();
+ field('exclude').value='other';field('exclude').onchange();
+ field('save').click();await ready();
+ assert.equal(calls,beforeFilters);
+ for(const action of ['feed','shuffle']){
+  if(action==='shuffle')await ask(action);
+  const filtered=await ask('feed');
+  assert.equal(filtered.deck.total,1);
+  assert.deepEqual(filtered.rows.map(c=>c.body),['Sample 10']);
+  assert(!('tags' in filtered.rows[0]));
+  assert(await ask('seen',{...filtered.deck,index:0}));
+ }
+ await import('../../'+path+'worker.js?filtered');
+ assert.equal((await ask('feed')).deck.total,1);
+ field('exclude').value='first';field('exclude').onchange();field('save').click();await ready();
+ assert.match(field('matches').textContent,/No highlights match/);
+ assert.equal((await ask('feed')).rows.length,0);
+ field('clearFilters').click();field('save').click();await ready();
+ assert.equal((await ask('feed')).deck.total,20);
+ assert.equal(panel.errors.length,0);
+ let limited=0;
+ const clock=Date.now,start=clock();
+ Date.now=()=>start;
+ global.fetch=async()=>{limited++;return new Response(null,{status:429,headers:{'Retry-After':'120'}})};
+ field('refresh').click();await ready();
+ assert.match(field('readwiseStatus').textContent,/Next attempt available/);
+ panel.w.close();
+ await import('../../'+path+'worker.js?limited');
+ await extension.runtime.onStartup.run();
+ await extension.alarms.onAlarm.run({name:'continue-import'});
+ assert.equal((await ask('sync')).status.readwise.limitUntil,start+120000);
+ assert.equal(limited,1);assert.equal((await ask('feed')).deck.total,20);
+ Date.now=()=>start+120001;
+ const deadline=new Date(start+360000).toUTCString();
+ global.fetch=async()=>new Response(null,{status:429,headers:{'Retry-After':deadline}});
+ await extension.alarms.onAlarm.run({name:'continue-import'});
+ assert.equal((await ask('status')).status.readwise.limitUntil,Date.parse(deadline));
+ Date.now=()=>start+360001;
+ global.fetch=async()=>new Response(null,{status:429});
+ assert.equal((await ask('sync')).status.readwise.limitUntil,Date.now()+15*60000);
+ Date.now=()=>start+1500000;global.fetch=original;
+ assert(!(await ask('sync')).status.readwise.error);
+ Date.now=clock;
  assert.equal((await ask('disconnect')).status.readwise.count,0);
+ console.log('PASS Readwise filters, no matches, shuffled cycles, retry timers and cached access across restart');
  assert.equal((await ask('feed')).rows.length,5);
  assert(!JSON.stringify(values).includes('fake-example'));
  const providers=await import('../../'+path+'sources.js');

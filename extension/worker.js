@@ -42,8 +42,23 @@ async function storeLibrary(value){
  await db('readwise',value);
  cache=value;
 }
-function newDeck(books,cycle=0){
- books.order=shuffle([...books.cards.keys()]);
+function filters(value){
+ const tags=list=>Array.isArray(list)?[...new Set(list.filter(t=>typeof t==='string'&&t))].sort():[];
+ return {favorites:value?.favorites===true,book:typeof value?.book==='string'?value.book:'',
+  include:tags(value?.include),exclude:tags(value?.exclude)};
+}
+function matching(books){
+ const f=filters(books.filters),ids=[];
+ for(const [id,c] of books.cards){
+  if((f.favorites&&!c.favorite)||(f.book&&c.bookId!==f.book))continue;
+  const tags=c.tags||[];
+  if(f.include.length&&!f.include.some(t=>tags.includes(t)))continue;
+  if(!f.exclude.some(t=>tags.includes(t)))ids.push(id);
+ }
+ return ids;
+}
+function newDeck(books,cycle=0,ids=matching(books)){
+ books.order=shuffle(ids);
  books.library=crypto.randomUUID().replaceAll('-','').slice(0,16);
  books.page=0;books.cycle=cycle;books.seen=[];
 }
@@ -51,15 +66,19 @@ async function importHighlights(){
  const token=await db('token');
  if(!token)throw Error('Connect Readwise first');
  const state=await read();
+ // Older libraries need a full export once. Keep cached cards usable between pages.
+ if(!state.metadata){
+  state.since=null;delete state.cursor;delete state.start;state.metadata=true;
+ }
  state.start??=stamp();
  for(let i=0;i<4;i++){
   const response=await exportPage(token,state.since,state.cursor);
   if(response.nextPageCursor&&response.nextPageCursor===state.cursor)throw Error('Repeated cursor');
   mergeBooks(state.cards,response.results);
   state.cursor=response.nextPageCursor;
+  const ids=new Set(matching(state));
+  if(!state.library||state.order.length!==ids.size||state.order.some(id=>!ids.has(id)))newDeck(state,0,[...ids]);
   if(!state.cursor){
-   const ids=[...state.cards.keys()];
-   if(!state.library||state.order.length!==ids.length||state.order.some(id=>!state.cards.has(id)))newDeck(state);
    state.since=state.start;delete state.start;
   }
   await storeLibrary(state);
@@ -73,12 +92,14 @@ async function refresh(k,config,manual){
  const now=Date.now();
  const due=k==='weather'?now-(prev.at||0)>=hour/2:
    ['readwise','easylist'].includes(k)?now-(prev.at||0)>=24*hour:prev.day!==day();
- if(!manual&&((!due&&!prev.partial)||now<(prev.retry||0)))return false;
+ const migrate=k==='readwise'&&!(await library()).metadata;
+ if(k==='readwise'&&now<(prev.limitUntil||0))return false;
+ if(!manual&&((!due&&!prev.partial&&!migrate&&!prev.limitUntil)||now<(prev.retry||0)))return false;
  const status={...prev,attempt:now};
  try{
   if(k==='readwise'){
    if(!await importHighlights()){
-    await db(statusKey(k),{...status,retry:0,partial:true,error:null});return true;
+    await db(statusKey(k),{...status,retry:0,limitUntil:0,partial:true,error:null});return true;
    }
   }else{
    const value=k==='weather'?await forecast(config.location):await providers[k]();
@@ -89,7 +110,13 @@ async function refresh(k,config,manual){
  }catch(e){
   const failures=(prev.failures||0)+1;
   const error=/^HTTP \d+$/.test(e.message)?e.message:'Refresh failed';
-  await db(statusKey(k),{...status,error,failures,retry:now+[1,5,15,30][Math.min(3,failures-1)]*60000});
+  const retry=e.retryAt||Date.now()+[1,5,15,30][Math.min(3,failures-1)]*60000;
+  const limitUntil=k==='readwise'&&error==='HTTP 429'?retry:0;
+  await db(statusKey(k),{...status,error,failures,retry,limitUntil});
+  if(limitUntil){
+   await ext.alarms.create('continue-import',{when:limitUntil});
+   return true;
+  }
  }
 }
 async function sync(manual=false,only=null){
@@ -104,7 +131,16 @@ async function summary(){
   const value=k==='readwise'?await library():await db(k);
   status[k]={...await db(statusKey(k)),count:k==='readwise'?value.cards.size:value?.count??value?.length??(value?1:0)};
  }
- return {config,status,connected:Boolean(await db('token'))};
+ const b=await library(),titles=new Map(),tags=new Set();
+ for(const c of b.cards.values()){
+  titles.set(c.bookId,[c.title,c.by].filter(Boolean).join(' · ')||'Untitled');
+  for(const tag of c.tags||[])tags.add(tag);
+ }
+ const books=[...titles].sort((a,b)=>a[1].localeCompare(b[1]));
+ return {config,status,connected:Boolean(await db('token')),selection:{
+  books,tags:[...tags].sort(),filters:filters(b.filters),count:b.order.length
+ }};
+
 }
 async function feed(){
  const config=await settings(),rows=[];
@@ -170,7 +206,16 @@ async function handle(m,sender){
  }else if(m.type==='connect'){
   const token=m.token.trim();
   if(await db('token'))throw Error('Disconnect first');
-  if(!token||!await authorize(token))throw Error('Invalid token');
+  const until=await db('authRetry');
+  if(until>Date.now())throw Error('Rate limited until '+new Date(until).toLocaleString());
+  try{
+   if(!token||!await authorize(token))throw Error('Invalid token');
+  }catch(e){
+   if(e.message!=='HTTP 429')throw e;
+   const retry=e.retryAt||Date.now()+60000;
+   await db('authRetry',retry);
+   throw Error('Rate limited until '+new Date(retry).toLocaleString());
+  }
   await db('token',token);await db('settings',{...await settings(),readwise:true});
   await sync(true,'readwise');
  }else if(m.type==='disconnect'){
@@ -189,6 +234,12 @@ async function handle(m,sender){
   if(JSON.stringify(old.location)!==JSON.stringify(config.location)){
    await db('weather',null);await db(statusKey('weather'),null);
   }
+  if(m.config.filters&&await db('token')){
+   const b=await read(),next=filters(m.config.filters);
+   if(JSON.stringify(filters(b.filters))!==JSON.stringify(next)){
+    b.filters=next;newDeck(b);await storeLibrary(b);
+   }
+  }
   await db('settings',config);await notify();await sync();
  }else throw Error('Unknown action');
  return summary();
@@ -198,6 +249,7 @@ ext.runtime.onMessage.addListener((m,sender,reply)=>{
  // A slow provider must not block a tab opening from the local cache.
  const result=['feed','markers'].includes(m.type)?handle(m,sender):serial(()=>handle(m,sender));
  result.then(value=>reply({value}),e=>reply({error:
+  m.type==='connect'&&e.message.startsWith('Rate limited until ')?e.message:
   m.type==='connect'?'Could not connect. Check your token and connection.':'Request failed. Check settings and retry.'}));
  return true;
 });

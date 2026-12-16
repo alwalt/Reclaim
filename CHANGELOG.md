@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0 (unreleased)
+
+- Filter Readwise highlights by favorite, book or article, and included or excluded tags. Existing libraries refresh once to fill in missing metadata.
+- Respect Readwise rate limits across manual and scheduled refreshes and browser restarts. See when you can retry in the Library.
+
 ## 1.2.0 (unreleased)
 
 - Choose from six local fonts independently for the header, body and footer.

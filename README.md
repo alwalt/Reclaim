@@ -31,6 +31,8 @@ Expand **Header** to style the source label and Next button. **Body** controls t
 
 ## Your library
 
+Under **Readwise → Filter highlights**, choose favorites, a book or article, or tags. A highlight can match any included tag. Exclusions always win. Save to apply your selection to Next and Reshuffle. Clear filters and save to return to the whole library.
+
 Choose which sources appear and how often you see them. The Firefox preview below uses sample data.
 
 ![Reclaim Library with Readwise highlights enabled, daily discoveries and card rotation settings](docs/screenshots/library.png)

@@ -32,3 +32,10 @@ input[type=checkbox]{margin:0;width:19px;height:19px}
 footer{position:fixed;bottom:0;width:100%;background:#fffef9;border-top:1px solid #c9d5cb;padding:14px 0}#saved{font-size:14px}
 @media(max-width:760px){.grid{display:block}.intro{display:block;margin:25px 0}h1{font-size:45px}.row,footer .wrap{flex-wrap:wrap}section{padding:20px}body{padding-bottom:150px}}
 @media(max-width:420px){form .row>input{flex-basis:100%;width:100%}form .row>button{width:100%}}
+
+#filters{border-block:1px solid #c9d5cb;padding:12px 0}
+#filters summary{font-weight:600;cursor:pointer}
+#filters label{display:block;margin:12px 0 4px}
+#filters select{max-width:100%}
+#filters button{font-size:14px;margin:8px 6px 0 0;white-space:normal;min-width:0;overflow-wrap:anywhere}
+.grid>*{min-width:0}

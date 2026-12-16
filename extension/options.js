@@ -38,13 +38,51 @@ function changed(){
  $('weights').hidden=$('mix').value!=='weighted';
 }
 for(const field of document.querySelectorAll('input:not(#token,#city),select'))field.addEventListener('change',changed);
-function render({config,status,connected}){
+let selection;
+function currentFilters(){
+ return {favorites:$('favorites').checked,book:$('book').value,
+  include:[...chosen.include],exclude:[...chosen.exclude]};
+}
+const chosen={include:new Set(),exclude:new Set()};
+function tagOptions(key){
+ const input=$(key),list=$(key+'List');
+ input.replaceChildren();list.replaceChildren();
+ el('option',input,selection.tags.length?'Choose a tag…':'No tags available').value='';
+ for(const tag of selection.tags)if(!chosen[key].has(tag))el('option',input,tag).value=tag;
+ for(const tag of chosen[key]){
+  const chip=el('button',list,tag+' ×');chip.className='alt';
+  chip.setAttribute('aria-label','Remove '+tag);
+  chip.onclick=()=>{chosen[key].delete(tag);tagOptions(key);changed()};
+ }
+ input.onchange=()=>{
+  if(input.value){chosen[key].add(input.value);tagOptions(key);changed()}
+ };
+}
+function showFilters(f){
+ $('favorites').checked=!!f.favorites;
+ const menu=$('book');menu.replaceChildren();
+ el('option',menu,'All books and articles').value='';
+ for(const [id,name] of selection.books)el('option',menu,name).value=id;
+ if(f.book&&!selection.books.some(([id])=>id===f.book))el('option',menu,'Unavailable book').value=f.book;
+ menu.value=f.book||'';
+ for(const key of ['include','exclude']){
+  chosen[key]=new Set(f[key]);tagOptions(key);
+ }
+}
+$('clearFilters').onclick=()=>{showFilters({});changed()};
+function render({config,status,connected,selection:data}){
+ const f=dirty&&selection&&connected?currentFilters():data.filters;
+ selection=data;showFilters(f);
+ $('matches').textContent=!data.count&&status.readwise.count?
+  'No highlights match. Clear filters and save to show your whole library.':
+  data.count.toLocaleString()+' of '+status.readwise.count.toLocaleString()+' highlights in the saved selection.';
+
  $('connect').hidden=connected;$('connected').hidden=!connected;
  $('count').textContent=status.readwise.count.toLocaleString()+' highlights';
  $('starter').hidden=keys.some(k=>k!=='easylist'&&config[k]);
  for(const k of keys){
   const s=status[k],time=s.at?new Date(s.at).toLocaleString():'';
-  const stale=s.error?' · '+s.error+' · Will retry':'';
+  const stale=s.limitUntil>Date.now()?' · Rate limited. Next attempt available '+new Date(s.limitUntil).toLocaleString():s.error?' · '+s.error+' · Will retry':'';
   $(k+'Status').textContent=(config[k]?(s.partial?'Import in progress':time?'Updated '+time:'Waiting for data')+
     (s.count>0&&k!=='weather'?' · '+s.count+' saved':'')+stale:'Off');
   if(!dirty)$(k).checked=config[k];
@@ -104,6 +142,7 @@ $('save').onclick=()=>{
  const config=Object.fromEntries(keys.map(k=>[k,$(k).checked]));
  if(config.weather&&!locationChoice){$('saved').textContent='Search for a city first.';return}
  config.location=locationChoice?{...locationChoice,unit:$('unit').value}:null;
+ config.filters=currentFilters();
  config.mix=$('mix').value;
  config.weights=Object.fromEntries([...document.querySelectorAll('#weights input')].map(x=>[x.id.slice(7),Number(x.value)]));
  run('save',{config},keys.filter(k=>config[k]));
