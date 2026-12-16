@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1 (unreleased)
+
+- Choose the entire library, Daily Review only or Daily Review first. Reclaim caches the latest review selection on this device and never marks it complete in Readwise.
+
 ## 1.3.0 (unreleased)
 
 - Filter Readwise highlights by favorite, book or article, and included or excluded tags. Existing libraries refresh once to fill in missing metadata.

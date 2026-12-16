@@ -1,4 +1,4 @@
-import {day,historyCards,wikiCards,vocabulary,easylist,siteMarkers,forecast,authorize,exportPage,mergeBooks,shuffle,cities} from './sources.js';
+import {day,historyCards,wikiCards,vocabulary,easylist,siteMarkers,forecast,authorize,dailyReview,exportPage,mergeBooks,shuffle,cities} from './sources.js';
 const ext=globalThis.browser??globalThis.chrome;
 
 const hour=3600000, providers={history:historyCards,wikipedia:wikiCards,word:vocabulary,easylist};
@@ -57,7 +57,17 @@ function matching(books){
  }
  return ids;
 }
-function newDeck(books,cycle=0,ids=matching(books)){
+function selectionFor(b){
+ const ids=matching(b),mode=b.reviewMode||'library';
+ if(mode==='library')return {ids,count:ids.length};
+ const set=new Set(b.review?.ids||[]),daily=ids.filter(id=>set.has(id));
+ const rest=ids.filter(id=>!set.has(id));
+ const first=mode==='first'&&daily.length&&rest.length;
+ const review=mode==='only'||(first&&!b.review.done);
+ return {ids:review?daily:first?rest:ids,count:mode==='only'?daily.length:ids.length,
+  daily:daily.length,priority:!!(first&&review)};
+}
+function newDeck(books,cycle=0,ids=selectionFor(books).ids){
  books.order=shuffle(ids);
  books.library=crypto.randomUUID().replaceAll('-','').slice(0,16);
  books.page=0;books.cycle=cycle;books.seen=[];
@@ -76,7 +86,7 @@ async function importHighlights(){
   if(response.nextPageCursor&&response.nextPageCursor===state.cursor)throw Error('Repeated cursor');
   mergeBooks(state.cards,response.results);
   state.cursor=response.nextPageCursor;
-  const ids=new Set(matching(state));
+  const ids=new Set(selectionFor(state).ids);
   if(!state.library||state.order.length!==ids.size||state.order.some(id=>!ids.has(id)))newDeck(state,0,[...ids]);
   if(!state.cursor){
    state.since=state.start;delete state.start;
@@ -92,12 +102,27 @@ async function refresh(k,config,manual){
  const now=Date.now();
  const due=k==='weather'?now-(prev.at||0)>=hour/2:
    ['readwise','easylist'].includes(k)?now-(prev.at||0)>=24*hour:prev.day!==day();
- const migrate=k==='readwise'&&!(await library()).metadata;
+ const books=k==='readwise'?await library():null;
+ const migrate=books&&!books.metadata;
+ const reviewDue=books&&books.reviewMode&&books.reviewMode!=='library'&&(manual||prev.reviewRetry||books.review?.day!==day());
  if(k==='readwise'&&now<(prev.limitUntil||0))return false;
- if(!manual&&((!due&&!prev.partial&&!migrate&&!prev.limitUntil)||now<(prev.retry||0)))return false;
- const status={...prev,attempt:now};
+ if(!manual&&((!due&&!prev.partial&&!migrate&&!prev.limitUntil&&!reviewDue)||now<(prev.retry||0)))return false;
+ const status={...prev,attempt:now,reviewRetry:false};
  try{
   if(k==='readwise'){
+   if(reviewDue){
+    status.reviewRetry=true;
+    const review=await dailyReview(await db('token'));
+    const b=await read(),old=b.review;
+    b.review={...review,day:day(),done:old?.id===review.id&&!!old.done};
+    if(old?.id!==review.id||JSON.stringify(old?.ids)!==JSON.stringify(review.ids))newDeck(b);
+    await storeLibrary(b);
+    status.reviewRetry=false;
+    await notify();
+    if(!manual&&!due&&!migrate&&!prev.partial){
+     await db(statusKey(k),{...status,failures:0,retry:0,limitUntil:0,error:null});return true;
+    }
+   }
    if(!await importHighlights()){
     await db(statusKey(k),{...status,retry:0,limitUntil:0,partial:true,error:null});return true;
    }
@@ -136,9 +161,11 @@ async function summary(){
   titles.set(c.bookId,[c.title,c.by].filter(Boolean).join(' · ')||'Untitled');
   for(const tag of c.tags||[])tags.add(tag);
  }
+ const selected=selectionFor(b);
  const books=[...titles].sort((a,b)=>a[1].localeCompare(b[1]));
  return {config,status,connected:Boolean(await db('token')),selection:{
-  books,tags:[...tags].sort(),filters:filters(b.filters),count:b.order.length
+  books,tags:[...tags].sort(),filters:filters(b.filters),count:selected.count,
+  mode:b.reviewMode||'library',daily:selected.daily,reviewDay:b.review?.day,reviewSize:b.review?.ids.length
  }};
 
 }
@@ -180,7 +207,10 @@ async function record({library:rev,index,page,cycle}){
  const end=b.seen.length>=Math.min(20,b.order.length-20*page);
  if(end){
   b.seen=[];b.page++;
-  if(b.page*20>=b.order.length)newDeck(b,b.cycle+1);
+  if(b.page*20>=b.order.length){
+   if(b.reviewMode==='first'&&selectionFor(b).priority)b.review.done=true;
+   newDeck(b,b.cycle+1);
+  }
  }
  // Checkpoint a few indexes per view. Only a reshuffle rewrites the whole deck.
  if(b.library!==rev)await storeLibrary(b);
@@ -202,7 +232,9 @@ async function handle(m,sender){
  if(m.type==='cities')return cities(m.name);
  if(m.type==='sync')await sync(true);
  else if(m.type==='shuffle'){
-  const b=await library();newDeck(b);await storeLibrary(b);await notify();
+  const b=await read();
+  if(b.review)b.review.done=false;
+  newDeck(b);await storeLibrary(b);await notify();
  }else if(m.type==='connect'){
   const token=m.token.trim();
   if(await db('token'))throw Error('Disconnect first');
@@ -236,7 +268,10 @@ async function handle(m,sender){
   }
   if(m.config.filters&&await db('token')){
    const b=await read(),next=filters(m.config.filters);
-   if(JSON.stringify(filters(b.filters))!==JSON.stringify(next)){
+   const mode=['first','only','library'].includes(m.config.reviewMode)?m.config.reviewMode:b.reviewMode||'library';
+   if(mode!==(b.reviewMode||'library')||JSON.stringify(filters(b.filters))!==JSON.stringify(next)){
+    b.reviewMode=mode;
+    if(b.review)b.review.done=false;
     b.filters=next;newDeck(b);await storeLibrary(b);
    }
   }

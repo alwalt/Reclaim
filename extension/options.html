@@ -21,6 +21,13 @@
 <p><a href="https://readwise.io/access_token" target="_blank" rel="noreferrer">Get a token ↗</a> · Stored locally in this browser profile. Anyone with access to this profile may be able to read it.</p></form>
 <div id="connected" hidden><label><input type="checkbox" id="readwise">Show highlights</label>
 <p id="readwiseStatus"></p>
+<label for="reviewMode">Readwise selection</label>
+<select id="reviewMode">
+<option value="library">Entire library</option>
+<option value="only">Daily Review only</option>
+<option value="first">Daily Review first, then shuffled library</option>
+</select>
+<p id="reviewInfo"></p>
 <details id="filters"><summary>Filter highlights</summary>
 <label><input id="favorites" type="checkbox"> Favorites only</label>
 <label for="book">Book or article</label><select id="book"></select>

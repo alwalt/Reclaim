@@ -31,6 +31,8 @@ Expand **Header** to style the source label and Next button. **Body** controls t
 
 ## Your library
 
+Under **Readwise → Readwise selection**, keep the entire library, repeat only highlights from your latest Daily Review, or show the review first and then shuffle the remaining library. Reclaim matches review IDs to imported highlights and checks once per day or when you refresh. With no matches, Daily Review only skips Readwise cards and Daily Review first uses the library. Other sources keep working. Complete the review in Readwise whenever you choose.
+
 Under **Readwise → Filter highlights**, choose favorites, a book or article, or tags. A highlight can match any included tag. Exclusions always win. Save to apply your selection to Next and Reshuffle. Clear filters and save to return to the whole library.
 
 Choose which sources appear and how often you see them. The Firefox preview below uses sample data.

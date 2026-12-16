@@ -135,6 +135,17 @@ export async function easylist(){return parseList(await request('https://easylis
 
 const readwise='https://readwise.io/api/v2/';
 export const authorize=token=>request(readwise+'auth/',{Authorization:'Token '+token},'auth');
+export async function dailyReview(token){
+ try{
+  const data=await request(readwise+'review/',{Authorization:'Token '+token});
+  if(data?.review_id==null||!Array.isArray(data.highlights))throw Error('Invalid review');
+  const ids=data.highlights.filter(h=>h?.id!=null).map(h=>String(h.id));
+  return {id:String(data.review_id),ids:[...new Set(ids)]};
+ }catch(e){
+  if(e.message==='HTTP 404')return {id:null,ids:[]};
+  throw e;
+ }
+}
 export async function exportPage(token,since,cursor){
  const p=new URLSearchParams({includeDeleted:'true'});
  if(since)p.set('updatedAfter',since);

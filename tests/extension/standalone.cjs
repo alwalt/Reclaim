@@ -394,6 +394,49 @@ async function test(){
  field('clearFilters').click();field('save').click();await ready();
  assert.equal((await ask('feed')).deck.total,20);
  assert.equal(panel.errors.length,0);
+ // The review endpoint is opt-in. Use real options messages and simulated provider data.
+ let reviews=0,missing=false;
+ global.fetch=async(url,opts)=>{
+  if(!url.endsWith('/review/'))return original(url,opts);
+  assert.equal(opts.method||'GET','GET');assert.equal(opts.headers.Authorization,'Token fake-example');
+  reviews++;
+  return missing?new Response(null,{status:404}):Response.json({review_id:91,
+   highlights:[{id:10,note:'private note'},{id:11},{id:9999},{id:10}]});
+ };
+ const mode=async value=>{
+  field('reviewMode').value=value;field('reviewMode').dispatchEvent(new panel.w.Event('change'));
+  field('save').click();await ready();
+ };
+ await mode('only');assert.equal(reviews,1);
+ const daily=await ask('feed');
+ assert.deepEqual(daily.rows.map(c=>c.body).sort(),['Sample 10','Sample 11']);
+ assert(!JSON.stringify(daily).includes('private note'));
+ assert.match(field('reviewInfo').textContent,/2 matching/);
+ field('exclude').value='other';field('exclude').onchange();field('save').click();await ready();
+ assert.equal((await ask('feed')).deck.total,1);
+ field('clearFilters').click();await mode('first');
+ const priority=await ask('feed');
+ assert.equal(priority.deck.total,2);
+ assert(await ask('seen',{...priority.deck,index:0}));
+ await import('../../'+path+'worker.js?daily');
+ await events.onStartup.run();assert.equal(reviews,1);
+ assert.deepEqual((await ask('feed')).deck.seen,[0]);
+ assert(await ask('seen',{...priority.deck,index:1}));
+ const rest=await ask('feed');
+ assert.equal(rest.deck.total,18);assert(!rest.rows.some(c=>['Sample 10','Sample 11'].includes(c.body)));
+ await ask('sync');assert.equal((await ask('feed')).deck.total,18);
+ await ask('shuffle');assert.equal((await ask('feed')).deck.total,2);
+ const online=global.fetch;
+ global.fetch=async()=>{throw Error('offline')};
+ assert((await ask('sync')).status.readwise.reviewRetry);
+ assert.equal((await ask('feed')).deck.total,2);
+ global.fetch=online;missing=true;
+ await ask('sync');assert.equal((await ask('feed')).deck.total,20);
+ await mode('only');assert.equal((await ask('feed')).rows.length,0);
+ assert.match(field('reviewInfo').textContent,/No review available/);
+ await mode('library');assert.equal((await ask('feed')).deck.total,20);
+ assert.equal(reviews,3);global.fetch=original;
+ console.log('PASS opt-in review, filters, local progress, restart, priority, no duplicates and missing review');
  let limited=0;
  const clock=Date.now,start=clock();
  Date.now=()=>start;

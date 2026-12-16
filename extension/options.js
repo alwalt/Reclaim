@@ -70,10 +70,24 @@ function showFilters(f){
  }
 }
 $('clearFilters').onclick=()=>{showFilters({});changed()};
+function describeReview(){
+ const mode=$('reviewMode').value,info=$('reviewInfo');
+ info.hidden=mode==='library';
+ const note=mode==='first'?' The library fills in when there are no matches.':'';
+ const status=selection.mode!==mode?'Save to apply this selection.':
+  !selection.reviewDay?'Waiting for a review.':
+  !selection.reviewSize?'No review available.':
+  !selection.daily?'No imported highlights match this review and your filters.':
+  selection.daily+' matching highlights from the latest review.';
+ info.textContent=status+note+' Viewing cards leaves review completion to you in Readwise.';
+}
+$('reviewMode').onchange=describeReview;
 function render({config,status,connected,selection:data}){
  const f=dirty&&selection&&connected?currentFilters():data.filters;
  selection=data;showFilters(f);
- $('matches').textContent=!data.count&&status.readwise.count?
+ if(!dirty||!connected)$('reviewMode').value=data.mode;
+ describeReview();
+ $('matches').textContent=!data.count&&status.readwise.count&&data.mode!=='only'?
   'No highlights match. Clear filters and save to show your whole library.':
   data.count.toLocaleString()+' of '+status.readwise.count.toLocaleString()+' highlights in the saved selection.';
 
@@ -142,7 +156,7 @@ $('save').onclick=()=>{
  const config=Object.fromEntries(keys.map(k=>[k,$(k).checked]));
  if(config.weather&&!locationChoice){$('saved').textContent='Search for a city first.';return}
  config.location=locationChoice?{...locationChoice,unit:$('unit').value}:null;
- config.filters=currentFilters();
+ config.filters=currentFilters();config.reviewMode=$('reviewMode').value;
  config.mix=$('mix').value;
  config.weights=Object.fromEntries([...document.querySelectorAll('#weights input')].map(x=>[x.id.slice(7),Number(x.value)]));
  run('save',{config},keys.filter(k=>config[k]));
