@@ -2,6 +2,12 @@
 
 These ideas are listed in suggested priority order. Check off an item when it ships and link the release or pull request. To suggest a change, [open an issue](https://github.com/alwalt/Reclaim/issues/new).
 
+## Card appearance
+
+- [ ] **Customize card colors.** Choose background, text, accent and border colors. Preview reading and weather cards, flag low contrast and offer a reset to the default colors.
+- [ ] **Adjust typography and spacing.** Choose a font, text size, line spacing and padding. Keep long highlights readable in narrow spaces.
+- [ ] **Save custom themes.** Name and reuse presets, with separate palettes for light and dark mode.
+
 ## Readwise
 
 ### Next
