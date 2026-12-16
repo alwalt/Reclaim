@@ -60,7 +60,7 @@ function cardStyle(value,mode,forecast=false){
  const sections='article,section{border-block-width:'+style.border+'px}'+
   'header{font-family:'+fonts[style.headerFont]+';font-size:'+style.headerSize+'px;font-weight:'+style.weight+';text-transform:none;flex-wrap:wrap}'+
   'header span{text-transform:'+(style.uppercase?'uppercase':'none')+';white-space:normal;overflow-wrap:anywhere}'+
-  'header button{margin-left:auto;white-space:nowrap}footer{font-family:'+fonts[style.footerFont]+';font-size:'+style.footerSize+'px}'+
+  'header button{white-space:nowrap}footer{font-family:'+fonts[style.footerFont]+';font-size:'+style.footerSize+'px}'+
   'header[hidden],footer[hidden],header span[hidden],header button[hidden]{display:none}'+
   'p,h2,.sky,.now strong{text-align:'+style.align+';font-style:'+(style.italic?'italic':'normal')+';font-weight:'+(style.bold?'700':'normal')+'}'+
   (style.bold?'':'h2{font-weight:700}')+
@@ -157,7 +157,7 @@ function appearanceEditor(page,selectOption,save,back){
  }
  const heading=row(head);
  option(heading,'weight','Weight',[[400,'Regular'],[600,'Semibold'],[700,'Bold']]);
- option(heading,'button','Next button',[['plain','Plain'],['outline','Outline'],['pill','Pill']]);
+ option(heading,'button','Navigation buttons',[['plain','Plain'],['outline','Outline'],['pill','Pill']]);
  const labels=row(head);
  check(labels,'uppercase','Uppercase');check(labels,'showLabel','Show source label');
  swatches(body,[['paper','Background'],['ink','Text'],['accent','Accent']]);

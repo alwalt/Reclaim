@@ -57,7 +57,9 @@ async function open(review=false){
   hidden(v){Object.defineProperty(d,'hidden',{configurable:true,value:v});d.dispatchEvent(new w.Event('visibilitychange'))},
   rotate:()=>rotate(),label:()=>article.querySelector('header span').textContent,
   text:()=>article.querySelector('p').textContent,
-  next:()=>article.querySelector('button').click(),close:()=>w.close()
+  previous:()=>article.querySelector('header button').click(),
+  canGoBack:()=>!article.querySelector('header button').hidden,
+  next:()=>article.querySelector('header button:last-child').click(),close:()=>w.close()
  };
 }
 (async()=>{
@@ -78,13 +80,28 @@ for(let i=1;i<=20;i++){
 }
 assert.equal(seen.size,21);
 assert.equal(deck.cycle,1);assert.equal(deck.page,0);
-p.close();
+p.close();p=await open();
+const trail=[p.text()];
+for(let i=0;i<12;i++){p.next();await settle();trail.push(p.text())}
+for(let i=11;i>=2;i--){assert(p.canGoBack());p.previous();assert.equal(p.text(),trail[i])}
+assert(!p.canGoBack());
+p.ratio(1);p.tick(5000);await settle();
+for(let i=3;i<=12;i++){p.next();assert.equal(p.text(),trail[i])}
+assert.equal(deck.seen.length,12);p.close();deck.seen=[];
+console.log('PASS ten-card history limit and shuffle progress while rereading');
 p=await open(true);
 assert.match(p.label(),/DAILY REVIEW/);
-const initial=p.text();
+const initial=p.text();assert(!p.canGoBack());
 p.ratio(1);p.tick(31000);p.rotate();await settle();
 assert.equal(p.text(),initial);assert.equal(deck.seen.length,0);
 p.next();await settle();assert.equal(deck.seen.length,1);assert.notEqual(p.text(),initial);
+const second=p.text();
+p.next();await settle();const third=p.text();assert.equal(deck.seen.length,2);
+p.previous();assert.equal(p.text(),second);p.previous();assert.equal(p.text(),initial);
+assert(!p.canGoBack());p.ratio(1);p.tick(31000);p.rotate();await settle();
+assert.equal(p.text(),initial);
+p.next();assert.equal(p.text(),second);p.next();assert.equal(p.text(),third);
+assert.equal(deck.seen.length,2);
 p.close();
 console.log('PASS Daily Review first with a weighted feed, passive visibility, rotation and manual Next');
 console.log('PASS visibility threshold, continuous dwell, background, focus, manual Next, reload, weighted queue and reshuffle');

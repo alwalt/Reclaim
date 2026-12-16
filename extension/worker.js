@@ -20,7 +20,9 @@ async function db(key,value){
  });
 }
 async function settings(){return {...defaults,...await db('settings')}}
-const notify=()=>ext.storage.local.set({libraryRevision:crypto.randomUUID()});
+const notify=(clearHistory=false)=>ext.storage.local.set({
+ libraryRevision:crypto.randomUUID(),...(clearHistory?{cardHistoryReset:crypto.randomUUID()}:{})
+});
 const stamp=()=>new Date(Date.now()-300000).toISOString();
 const statusKey=k=>'status:'+k;
 let tail=Promise.resolve();
@@ -303,7 +305,7 @@ async function handle(m,sender){
  }else if(m.type==='disconnect'){
   await db('settings',{...await settings(),readwise:false});
   await db('token',null);await db('readwise',null);cache=null;await db('progress',null);
-  await db(statusKey('readwise'),null);await notify();
+  await db(statusKey('readwise'),null);await notify(true);
  }else if(m.type==='save'){
   const old=await settings(),config={...old};
   for(const k of kinds)config[k]=!!m.config[k];
@@ -325,7 +327,7 @@ async function handle(m,sender){
     b.filters=next;newDeck(b);await storeLibrary(b);
    }
   }
-  await db('settings',config);await notify();await sync();
+  await db('settings',config);await notify(true);await sync();
  }else throw Error('Unknown action');
  return summary();
 }

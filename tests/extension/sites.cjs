@@ -668,7 +668,7 @@ async function appearanceTests(){
  assert(clearWeather.querySelector('footer.credits a'));
  a.click('Reading');
  a.field('style-showLabel').click();assert(sample.querySelector('header span').hidden);
- assert(!sample.querySelector('header button').hidden);
+ assert(!sample.querySelector('header button:last-child').hidden);
  a.field('style-showTitle').click();assert.equal(sample.querySelector('footer').textContent,'William Shakespeare');
  a.field('style-showAuthor').click();assert(sample.querySelector('footer').hidden);
  a.field('style-transparent').click();

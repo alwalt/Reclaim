@@ -214,7 +214,7 @@ function mix(){
 }
 
 // WEATHER VIEW START
-function weatherView(target,data,layout='editorial',advance=null,theme='auto',appearance=null){
+function weatherView(target,data,layout='editorial',advance=null,theme='auto',appearance=null,previous=null){
  const root=target.attachShadow({mode:'closed'});
  const el=(tag,into,text='',cls='')=>{const e=document.createElement(tag);e.textContent=text;e.className=cls;into.append(e);return e};
  const clock=(t,opts={hour:'numeric',minute:'2-digit'})=>Number.isFinite(t)?new Date(t*1000).toLocaleString('en-US',{timeZone:data.timezone||'UTC',...opts}):'\u2014';
@@ -230,7 +230,7 @@ function weatherView(target,data,layout='editorial',advance=null,theme='auto',ap
  border-block:1px solid currentColor;padding:12px 18px;overflow:auto;text-align:left}
  header,footer,.now,.row,nav,.metrics{display:flex;align-items:center;justify-content:space-between;gap:10px}
  header{font:600 11px/1.3 system-ui;letter-spacing:1.5px;text-transform:uppercase}
- header span{white-space:nowrap}button,a{font:inherit;color:inherit;cursor:pointer}
+ header{flex-wrap:wrap}header span{margin-right:auto;white-space:nowrap}button,a{font:inherit;color:inherit;cursor:pointer}
  button{border:0;padding:2px 0;background:none;white-space:nowrap}button:hover,a:hover{color:var(--accent)}
  nav{justify-content:flex-start;border-bottom:1px solid var(--line);gap:18px;color:var(--soft);font-size:12px}
  nav button{padding:4px 0;border-bottom:2px solid transparent}
@@ -261,7 +261,8 @@ function weatherView(target,data,layout='editorial',advance=null,theme='auto',ap
  }
  const head=el('header',section);
  el('span',head,data.location||'Local weather').hidden=appearance?.showLabel===false;
- head.hidden=appearance?.showLabel===false&&!advance;
+ head.hidden=appearance?.showLabel===false&&!advance&&!previous;
+ if(previous)el('button',head,'← Previous').onclick=previous;
  if(advance)el('button',head,'Next \u2192').onclick=advance;
  const c=data.current,day=data.days?.[0]||{},hour=data.hours?.[0]||{};
  const now=el('div',section,'','now');
@@ -389,6 +390,7 @@ function attach(slot,host,getCards=()=>cards,preview=null){
  :host{all:initial;display:block;container-type:inline-size;position:relative}
  article{box-sizing:border-box;background:#f6f4ed;color:#193a35;border-block:1px solid #cad5ce;padding:14px 20px;max-height:270px;overflow:auto;text-align:left;font:14px/1.45 system-ui}
  header,footer{font:600 11px system-ui;letter-spacing:1.3px;color:#38675b;display:flex;align-items:center;justify-content:space-between;gap:10px}
+ header{flex-wrap:wrap}header span{margin-right:auto}header button{white-space:nowrap}
  p{margin:8px 0;font:clamp(17px,3.3cqi,23px)/1.35 Georgia,serif;overflow-wrap:anywhere}
  h2{margin:7px 0 0;font:700 clamp(24px,6cqi - 2px,36px)/1.12 Georgia,serif;overflow-wrap:anywhere}
  h2:not([hidden])+p{margin:5px 0 10px;font-size:clamp(16px,2.7cqi,19px);line-height:1.4}
@@ -407,14 +409,24 @@ function attach(slot,host,getCards=()=>cards,preview=null){
  node('style',root,':host([data-fit]) .forecast{height:100%;overflow:auto} .forecast{max-height:370px;overflow:auto}');
  const holder=node('div',root);holder.className='forecast';
  const box=node('article',root),header=node('header',box),title=node('span',header),next=node('button',header,'Next \u2192'),word=node('h2',box),text=node('p',box),by=node('footer',box);
+ const previous=node('button',header,'← Previous');
+ header.insertBefore(previous,next);
  const finish=node('button',box,'Finish Daily Review in Library →');
  finish.hidden=true;finish.style.cssText='font-weight:600;text-decoration:underline;margin-top:6px';
  finish.onclick=()=>call('options');
  const custom=node('style',root);
- let index=preview?0:serial++ + offset,shown;
- function draw(){
+ // Keep snapshots only for this placement. Never rewind the shared shuffle cursor.
+ const trail=[];
+ let back=0,index=preview?0:serial++ + offset,shown;
+ function resetHistory(){trail.length=0;back=0}
+ function earlier(){
+  if(back+1>=trail.length)return;
+  back++;draw(true);
+ }
+ previous.onclick=earlier;
+ function draw(replay=false){
   const cards=getCards();
-  const multiple=cards.some(item=>item!==cards[0])||!!cards[0]?.deck;
+  const multiple=back>0||cards.some(item=>item!==cards[0])||!!cards[0]?.deck;
   const prefs=preview?preview():cfg;
   let theme=prefs.theme;
   if(slot&&theme!=='dark'&&theme!=='light'&&(!prefs.appearance||prefs.appearance.transparent)){
@@ -426,15 +438,17 @@ function attach(slot,host,getCards=()=>cards,preview=null){
   if(custom.textContent!==css)custom.textContent=css;
   box.style.color=fixed?(dark?'#fffaf1':'#193a35'):'';
   header.style.color=by.style.color=fixed?(dark?'#afd7c6':'#38675b'):'';
-  let card=cards[index%cards.length];
+  const snapshot=trail[trail.length-1-back];
+  const browsing=back>0||(replay===true&&snapshot&&(!snapshot.deck||samePage(snapshot.deck,progress())));
+  let card=browsing?snapshot:cards[index%cards.length];
   // Keep the first placement on the pending review even in a weighted mix.
   // Preserve other review slots across background refreshes.
-  if(slot&&shufflePool[0]?.deck.review?.active){
+  if(!browsing&&slot&&shufflePool[0]?.deck.review?.active){
    const keep=shown?.deck?.review?.active&&samePage(shown.deck,shufflePool[0].deck);
    if(keep)card=shufflePool[shown.index];
    else if(!slots.size||slots.keys().next().value===slot)card=shufflePool[0];
   }
-  if(slot&&card?.deck){
+  if(!browsing&&slot&&card?.deck){
    // Weighted mixes may contain several copies of a single highlight.
    const p=progress();
    const available=shufflePool.filter(c=>samePage(c.deck,p)&&!p.seen.includes(c.index));
@@ -443,8 +457,18 @@ function attach(slot,host,getCards=()=>cards,preview=null){
     card=available.find(c=>!busy.has(c.index))||available[0]||cards.find(c=>!c.deck);
    }
   }
+  if(slot&&!browsing&&card){
+   const last=trail.at(-1);
+   if(last&&last.kind===card.kind&&last.body===card.body&&last.by===card.by&&last.word===card.word)
+    trail[trail.length-1]=card;
+   else{
+    trail.push(card);
+    if(trail.length>11)trail.shift();
+   }
+  }
+  previous.hidden=back+1>=trail.length;
   shown=card;
-  if(slot)trackReading(host,card);
+  if(slot)trackReading(host,back?null:card);
   host.hidden=!card;
   holder.replaceChildren();holder.hidden=!card?.forecast;
   box.hidden=!card||!!card.forecast;
@@ -452,7 +476,7 @@ function attach(slot,host,getCards=()=>cards,preview=null){
   if(card.forecast){
    const view=node('div',holder);
    const short=host.hasAttribute('data-fit')&&host.clientHeight<170;
-   weatherView(view,card.forecast,short?'compact':prefs.layout,multiple?advance:null,theme,prefs.appearance);
+   weatherView(view,card.forecast,short?'compact':prefs.layout,multiple?advance:null,theme,prefs.appearance,previous.hidden?null:earlier);
    return;
   }
   word.hidden=!card.word;word.textContent=card.word||'';
@@ -461,10 +485,10 @@ function attach(slot,host,getCards=()=>cards,preview=null){
   const review=card.deck?.review;
   if(review?.active){
    const label=style?.uppercase===false?'Daily Review':'DAILY REVIEW';
-   title.textContent=label+' · '+(review.completed?'Complete':review.count+' of '+review.total+' viewed');
+   title.textContent=label+' · '+(back?'Rereading':review.completed?'Complete':review.count+' of '+review.total+' viewed');
   }
-  finish.hidden=!slot||isPreview||!review?.ready;
-  title.hidden=style?.showLabel===false;header.hidden=title.hidden&&!multiple;
+  finish.hidden=!!back||!slot||isPreview||!review?.ready;
+  title.hidden=style?.showLabel===false;header.hidden=title.hidden&&!multiple&&previous.hidden;
   text.textContent=card.body;by.textContent='';next.hidden=!multiple;
   if(card.source){const a=node('a',by,'Weather by Open-Meteo');a.href='https://open-meteo.com/';a.target='_blank';a.rel='noreferrer noopener'}
   else {
@@ -479,6 +503,10 @@ function attach(slot,host,getCards=()=>cards,preview=null){
  by.hidden=!by.textContent;
  }
  function advance(manual=true){
+  if(back){
+   if(manual){back--;draw(true)}
+   return;
+  }
   if(!manual&&shown?.deck?.review?.active)return;
   if(slot&&manual)markSeen(shown);
   if(slot&&shufflePool.length&&!samePage(shufflePool[0].deck,progress())){
@@ -488,7 +516,7 @@ function attach(slot,host,getCards=()=>cards,preview=null){
   for(let n=0;n<items.length&&items[index%items.length]===current;n++)index++;
   draw();
  }
- next.onclick=advance;draw();return {host,draw,advance:()=>advance(false)};
+ next.onclick=advance;draw();return {host,draw,resetHistory,advance:()=>advance(false)};
 }
 const protectedArea='[contenteditable],input,textarea,select,summary,label,[role="button"],[role="link"],[role="textbox"],[role="menu"],[role="toolbar"],nav,header,footer,aside[aria-label="Related"],figure,dialog,a,button,form,[role="dialog"],[role="navigation"]';
 const content='input,textarea,select,[contenteditable],button,a[href],h1,h2,video,form,[data-testid="article-body"]';
@@ -1456,6 +1484,10 @@ window.addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(scan,
 ext.storage.onChanged.addListener((changes,area)=>{
  if(area!=='local')return;
  for(const [id,{newValue}] of Object.entries(changes)){
+  if(id==='cardHistoryReset'){
+   for(const item of slots.values())item.resetHistory();
+   continue;
+  }
   if(id==='libraryRevision'){
    if(started&&!paused)syncFeed();
    markers().catch(()=>{});continue;

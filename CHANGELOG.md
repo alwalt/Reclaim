@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.5 (unreleased)
+
+- Use Previous and Next to revisit cards without advancing Readwise progress. Each placement remembers up to ten previous cards in memory.
+
 ## 1.3.4 (unreleased)
 
 - Daily Review waits for Next and takes the first placement ahead of other sources. Reopen incomplete reviews once on upgrade because earlier versions could count cards automatically.
