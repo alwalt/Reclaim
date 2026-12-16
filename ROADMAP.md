@@ -1,14 +1,16 @@
 # Reclaim roadmap
 
-These ideas are listed in suggested priority order. Check off an item when it ships and link the release or pull request. To suggest a change, [open an issue](https://github.com/alwalt/Reclaim/issues/new).
+These are proposed milestones. Check off an item when it ships and link the release or pull request. To suggest a change, [open an issue](https://github.com/alwalt/Reclaim/issues/new).
 
-## Card appearance
+## 1.2.0 — Card appearance
+
+- [ ] **Choose a starting theme.** Offer Editorial, Midnight, Sepia, Forest, Minimal and Terminal. Keep the original design as the default.
 
 - [ ] **Customize card colors.** Choose background, text, accent and border colors. Preview reading and weather cards, flag low contrast and offer a reset to the default colors.
 - [ ] **Adjust typography and spacing.** Choose a font, text size, line spacing and padding. Keep long highlights readable in narrow spaces.
 - [ ] **Save custom themes.** Name and reuse presets, with separate palettes for light and dark mode.
 
-## Readwise
+## 1.3.0 — Readwise
 
 ### Next
 
@@ -22,7 +24,13 @@ These ideas are listed in suggested priority order. Check off an item when it sh
 
 See the [Readwise API documentation](https://readwise.io/api_deets) for export fields, review endpoints and rate limits.
 
-## Anki
+## 1.4.0 — Anki
 
 - [ ] **Import decks from `.apkg` files.** Start with text cards. Let readers choose which decks appear alongside other cards and review offline without Anki Desktop.
 - [ ] **Track reviews locally.** Reveal the answer, then grade it to schedule the next review. Showing or skipping a card leaves its schedule unchanged. Progress stays in the browser profile and does not sync to Anki.
+
+## Future considerations
+
+- [ ] **Browser sync.** Offer optional preference sync within Chrome or Firefox. Keep tokens and reading libraries local.
+- [ ] **Settings transfer.** Export and import settings between browsers without credentials or personal content.
+- [ ] **Safari.** Evaluate macOS first, then iPhone and iPad.
