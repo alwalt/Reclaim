@@ -25,6 +25,8 @@ Reclaim turns ad spaces into reading breaks. See your Readwise highlights, a wor
 
 Open **Display → Customize cards**. Start with a theme and preview a reading or weather card. Edit light and dark colors separately, then select **Apply appearance**. Use **Save preset** to keep a named copy in this browser. **Reset appearance** restores Editorial when you apply it and keeps your presets.
 
+Expand **Header** to style the source label and Next button. **Body** controls text and alignment. **Footer** lets you hide the Readwise book title or author while keeping source credits visible. Under **Borders & spacing**, adjust the border and padding.
+
 ## Your library
 
 Choose which sources appear and how often you see them. The Firefox preview below uses sample data.

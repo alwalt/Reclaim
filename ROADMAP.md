@@ -6,6 +6,8 @@ These are proposed milestones. Check off an item when it ships and link the rele
 
 - [ ] **Choose a starting theme.** Offer Editorial, Midnight, Sepia, Forest, Minimal and Terminal. Keep the original design as the default.
 
+- [ ] **Style individual sections.** Customize the header, Next button, body and footer. Keep required credits visible and support transparent backgrounds.
+
 - [ ] **Customize card colors.** Choose background, text, accent and border colors. Preview reading and weather cards, flag low contrast and offer a reset to the default colors.
 - [ ] **Adjust typography and spacing.** Choose a font, text size, line spacing and padding. Keep long highlights readable in narrow spaces.
 - [ ] **Save custom themes.** Name and reuse presets, with separate palettes for light and dark mode.
