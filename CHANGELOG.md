@@ -2,6 +2,8 @@
 
 ## 1.4.0 (unreleased)
 
+- Open the info buttons beside Anki settings for examples of deck order, weights, retention and timers.
+
 - Pause Weather, Readwise, Discoveries or Anki from the top of its page without losing settings or study progress.
 
 - Navigate sources from the dashboard sidebar. See deck imports grouped by filename and remove individual decks.

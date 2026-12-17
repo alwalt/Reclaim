@@ -11,15 +11,60 @@ async function call(type,data={}){
 function add(parent,tag,text=''){
  const node=document.createElement(tag);node.textContent=text;parent.append(node);return node;
 }
+const explanations={
+ 'Enable Anki cards':'Pause all study sessions and website flashcards. Your decks, preferences and review history stay in this browser.',
+ 'Enabled':'Include this deck in study sessions and website cards. Turning it off keeps its cards and progress.',
+ 'Deck name':'Change the name shown in Reclaim. The original Anki package stays unchanged.',
+ 'Reviews per day':'The maximum number of answers you can grade in this deck each day. Grading a repeat counts again. Skipping does not count. The limit resets at local midnight.',
+ 'Retention (%)':'How often you aim to remember an answer when it comes up for review. A target of 90% means about 9 out of 10. Higher targets usually mean more frequent reviews.',
+ 'Answer timer':'Choose how long the countdown runs. It pauses when you leave the tab or less than half the card is visible. Running out of time never grades your answer.',
+ 'Weight (1–10)':'Only used when Deck order is Weighted. If Spanish has weight 2 and Biology has weight 1, Spanish gets two turns for every one Biology turn while both have cards ready. Equal weights give equal shares.',
+ 'Reveal when time runs out':'Show the answer automatically at zero. Leave this off to reveal it yourself. Requires an answer timer.',
+ 'Deck order':'Due first picks the oldest due card across decks. Balanced takes turns between decks. Weighted gives more turns to decks with higher weights. Only decks with cards ready and reviews left today participate.',
+ 'Study while browsing':'Use one supported ad space per page for the current question. Turn this off to study only in the Library.'
+};
+let helpId=0;
+function explain(label,name,control){
+ const row=document.createElement('div');
+ row.className='field-title';
+ label.before(row);row.append(label);
+ const button=add(row,'button','i');
+ button.type='button';button.className='info';
+ button.setAttribute('aria-label','About '+name);
+ const hint=add(row,'div',explanations[name]);
+ hint.id='study-help-'+(++helpId);
+ hint.className='explanation';hint.setAttribute('popover','auto');
+ button.setAttribute('popovertarget',hint.id);
+ control.setAttribute('aria-describedby',hint.id);
+ hint.addEventListener('toggle',()=>{
+  if(!hint.matches(':popover-open'))return;
+  const rect=button.getBoundingClientRect();
+  const left=Math.min(innerWidth-hint.offsetWidth-14,rect.left-12);
+  const below=rect.bottom+8;
+  hint.style.left=Math.max(10,left)+'px';
+  hint.style.top=Math.max(10,below+hint.offsetHeight<innerHeight-10?below:rect.top-hint.offsetHeight-8)+'px';
+ });
+}
+for(const [id,name] of [['anki','Enable Anki cards'],['rotation','Deck order'],['placement','Study while browsing']]){
+ const control=$(id);
+ explain(control.labels[0],name,control);
+}
+for(const event of ['scroll','resize'])window.addEventListener(event,()=>{
+ document.querySelector('.explanation:popover-open')?.hidePopover();
+});
 function field(parent,label,type,value,min,max){
- const wrap=add(parent,'label');
+ const group=add(parent,'div');
+ const wrap=add(group,'label',label);
  const check=type==='checkbox';
- if(!check)wrap.textContent=label;
- const input=add(wrap,Array.isArray(type)?'select':'input');
+ const input=add(group,Array.isArray(type)?'select':'input');
+ input.id='deck-field-'+helpId;
+ wrap.htmlFor=input.id;
+ if(check)wrap.prepend(input);
+ explain(wrap,label,input);
  if(Array.isArray(type)){
   for(const n of type)add(input,'option',n?n+' seconds':'Off').value=n;
  }else input.type=type;
- if(check){input.checked=value;wrap.append(' '+label)}
+ if(check)input.checked=value;
  else{input.required=true;input.value=value}
  if(min){input.min=min;input.max=max}
  return input;
