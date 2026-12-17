@@ -86,7 +86,7 @@ function updatePlacement(){
  $('modeHint').textContent={
   once:'Use the first supported space. Later spaces keep your regular cards.',
   interval:'With 3, questions appear in spaces 3, 6, 9 and so on. Short pages may have no questions.',
-  mixed:'Anki takes turns with other sources. Turn off the other sources to show questions in every eligible space.'
+  mixed:'Adjust how often Anki appears in Cards & rules → Card mix. Turn off other sources to show questions in every eligible space.'
  }[mode];
 }
 $('placement').onchange=$('mode').onchange=updatePlacement;

@@ -79,7 +79,7 @@ async function independentTimers(){
  console.log('PASS independent Anki timers, visibility, focus, timed reveal and manual reveal');
 }
 async function studyModes(){
- for(const [mode,positions,ankiAlone] of [['interval',[3,6]],['mixed',[2,4,6]],['mixed',[1,2,3,4,5,6],true]]){
+ for(const [mode,positions,ankiAlone,weight] of [['interval',[3,6]],['mixed',[2,4,6]],['mixed',[1,2,3,4,5,6],true],['mixed',null,false,2],['mixed',null,false,1]]){
   const tile='<div class="ad-slot"></div>';
   const {w,d,roots,runtime}=setup('<main style="background:#191919">'+tile.repeat(6)+'</main>');
   w.IntersectionObserver=class{observe(){} disconnect(){}};
@@ -89,6 +89,7 @@ async function studyModes(){
    const result=await send(m);
    if(m.type==='feed'){
     if(ankiAlone)result.value.rows=[];
+    if(weight)result.value.policy={mix:'weighted',weights:{anki:weight,history:3-weight,weather:10}};
     Object.assign(result.value,{study:true,placement:{mode,every:3}});
    }
    return result;
@@ -97,7 +98,8 @@ async function studyModes(){
   const tiles=Array.from(d.querySelectorAll('.ad-slot'));
   const visible=()=>roots.filter(r=>r.host.isConnected&&r.textContent.includes('Show answer'));
   const slot=r=>r.host.closest('.ad-slot')||r.host.getRootNode().host.closest('.ad-slot');
-  assert.deepEqual(visible().map(r=>tiles.indexOf(slot(r))+1),positions);
+  if(weight)assert.equal(visible().length,2*weight,'Only available sources share weighted turns');
+  else assert.deepEqual(visible().map(r=>tiles.indexOf(slot(r))+1),positions);
   const style=visible()[0].querySelector('article').style;
   assert.equal(style.getPropertyValue('--paper'),'transparent');
   assert.equal(style.getPropertyValue('--ink'),'#fffaf1');

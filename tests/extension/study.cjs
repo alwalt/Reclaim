@@ -56,8 +56,14 @@ async function run(){
  assert.deepEqual(modern,legacy);db.close();
  await import('../../'+base+'worker.js');
  const site='https://example.org/';
+ const dashboard=origin+'options.html#cards';
+ assert.equal((await send('feed',{},site)).rows.length,5);
+ assert.equal((await send('studyStatus',{},origin+'study.html#import')).decks.length,0);
+ await assert.rejects(send('studyStatus',{},site+'#import'));
  for(const deck of legacy.decks)await send('studyImport',{deck,fileName:'sample.apkg'});
+ assert.equal((await send('feed',{},site)).rows.length,0,'Import retires starter cards even before enabling placement');
  const status=await send('studyStatus');
+ assert.equal((await send('status',{},dashboard)).deckCounts.mixed,false);
  assert.equal(status.decks[0].fileName,'sample.apkg');
  assert.ok(status.decks[0].importedAt>0);
  assert.equal(status.decks[0].seconds,15);
@@ -138,6 +144,9 @@ async function run(){
  await assert.rejects(send('studySettings',{...config,every:1}));
  await assert.rejects(send('studySettings',{...config,mode:'invalid'}));
  await send('studySettings',{...config,placement:true,mode:'only',every:5});
+ assert.equal((await send('status',{},dashboard)).deckCounts.mixed,true);
+ const feed=await send('feed',{},site);
+ assert.equal(feed.study,true);assert.equal(feed.rows.length,0);
  const one=await webCard(),two=await webCard();
  assert.notEqual(one.front,two.front);
  assert.equal((await webCard(one.token)).front,one.front);

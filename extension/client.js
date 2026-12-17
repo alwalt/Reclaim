@@ -351,6 +351,15 @@ function distribute(items,policy){
  }
  return result;
 }
+// Reserve Anki turns without adding questions to the regular card history.
+// In weighted mode distribute() already returns one entry per unit of weight.
+const mixPhase=Math.random();
+function studyTurns(turn,items){
+ const policy=feed?.policy;
+ if(policy?.mix!=='weighted')return Math.floor(turn/(1+new Set(items.map(c=>c.kind||'weather')).size));
+ const weight=policy.weights?.anki||1;
+ return Math.floor(turn*weight/(items.length+weight)+mixPhase);
+}
 let shufflePool=[];
 function readCards(){
  const mixed=mix();
@@ -456,6 +465,8 @@ function attach(slot,host,getCards=()=>cards,preview=null,mixNumber=0){
  }
  previous.onclick=earlier;
  let question=null,turn=mixNumber;
+ // Count only regular turns when indexing the regular rotation.
+ if(mixNumber)index=offset+mixNumber-1-studyTurns(mixNumber-1,getCards());
  function leaveStudy(){
   if(!question)return;
   question.destroy();question.host.remove();question=null;
@@ -463,8 +474,7 @@ function attach(slot,host,getCards=()=>cards,preview=null,mixNumber=0){
  function draw(replay=false){
   const cards=getCards();
   if(mixNumber&&!back&&!replay&&feed?.study&&feed.placement?.mode==='mixed'){
-   const period=1+new Set(cards.map(c=>c.kind||'weather')).size;
-   if(question||turn%period===0){
+   if(question||studyTurns(turn,cards)>studyTurns(turn-1,cards)){
     if(question){question.draw();return}
     trackReading(host,null);
     host.hidden=false;holder.hidden=box.hidden=true;
@@ -597,7 +607,8 @@ function attach(slot,host,getCards=()=>cards,preview=null,mixNumber=0){
   }
   if(mixNumber)turn++;
   const items=getCards(),current=items[index%items.length];
-  for(let n=0;n<items.length&&items[index%items.length]===current;n++)index++;
+  if(mixNumber&&feed?.policy?.mix==='weighted')index++;
+  else for(let n=0;n<items.length&&items[index%items.length]===current;n++)index++;
   draw();
  }
  next.onclick=advance;draw();return {host,draw,resetHistory,destroy:leaveStudy,advance:()=>advance(false)};

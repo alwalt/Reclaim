@@ -9,7 +9,7 @@
 <h1>Dashboard</h1><p id="subtitle"></p></div>
 <button id="refresh">Refresh now</button></div>
 <output id="message" role="status"></output>
-<div data-view="dashboard"><section class="callout" id="starter"><b>Try it offline</b> · Five vocabulary cards are ready. Connect a source to replace this starter collection.</section></div>
+<div data-view="dashboard"><section class="callout" id="starter"><b>Try it offline</b> · Five vocabulary cards are ready. Connect a source or <a href="study.html#import">import an Anki deck</a> to replace them.</section></div>
 <div class="panels">
 <div data-view="dashboard">
 <section id="overview">
@@ -62,6 +62,7 @@
 <div data-view="cards" hidden>
 <section><h2>Card mix</h2><label for="mix">Rotation</label>
 <select id="mix"><option value="interleave">Take turns</option><option value="weighted">Set relative weights</option></select>
+<p id="ankiMix" hidden>Anki shares this rotation. Choose which decks to use in <a href="study.html">Anki decks</a>.</p>
 <div id="weights" hidden><p>A weight of 4 appears twice as often as 2. Only enabled sources count.</p></div></section>
 </div><div data-view="cards" hidden><section><h2>Placement rules</h2>
 <label><input type="checkbox" id="easylist" checked>Add EasyList rules (recommended)</label>

@@ -2,6 +2,8 @@
 
 ## 1.4.0 (unreleased)
 
+- Adjust Anki frequency in Card mix when using Mixed placement. Import a deck from the starter prompt to replace the sample vocabulary.
+
 - Save all Anki deck settings and study preferences from the Library’s fixed bottom bar.
 
 - Fix stalled Anki timers when multiple cards are visible. Each question now shows its own seconds remaining.

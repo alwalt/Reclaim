@@ -4,7 +4,7 @@ const ext=globalThis.browser??globalThis.chrome;
 const hour=3600000, providers={history:historyCards,wikipedia:wikiCards,word:vocabulary,easylist};
 const kinds=['readwise',...Object.keys(providers),'weather'];
 const defaults={history:false,wikipedia:false,word:false,weather:false,easylist:true,readwise:false,
- location:null,mix:'interleave',weights:{highlight:4,word:1,history:2,wikipedia:2,weather:1}};
+ location:null,mix:'interleave',weights:{highlight:4,word:1,history:2,wikipedia:2,weather:1,anki:1}};
 const database=new Promise((resolve,reject)=>{
  const req=indexedDB.open('reclaim-local',1);
  req.onupgradeneeded=()=>req.result.createObjectStore('library');
@@ -28,7 +28,10 @@ async function db(key,value,change,grading=false){
   tx.oncomplete=()=>resolve(r.result);tx.onabort=()=>reject(tx.error);
  });
 }
-async function settings(){return {...defaults,...await db('settings')}}
+async function settings(){
+ const stored=await db('settings');
+ return {...defaults,...stored,weights:{...defaults.weights,...stored?.weights}};
+}
 const notify=(clearHistory=false)=>ext.storage.local.set({
  libraryRevision:crypto.randomUUID(),...(clearHistory?{cardHistoryReset:crypto.randomUUID()}:{})
 });
@@ -270,7 +273,7 @@ async function feed(){
  }
  let weather=config.weather?await db('weather'):null;
  if(weather&&Date.now()-weather.as_of*1000>=24*hour)weather=null;
- if(!rows.length&&!weather&&!Object.values(config.discoveryChoices||{}).some(Boolean)&&!kinds.some(k=>k!=='easylist'&&config[k])){
+ if(!rows.length&&!weather&&!(await study.counts()).total&&!Object.values(config.discoveryChoices||{}).some(Boolean)&&!kinds.some(k=>k!=='easylist'&&config[k])){
   rows.push(...starter);
  }
  const placement=await study.available();
@@ -309,7 +312,7 @@ async function record({library:rev,index,page,cycle}){
 import {studyService} from './study.js';
 const study=studyService(db,notify);
 async function handle(m,sender){
- if(m.type?.startsWith('study'))return study.action(m,sender.url===ext.runtime.getURL('study.html'));
+ if(m.type?.startsWith('study'))return study.action(m,sender.url?.split('#')[0]===ext.runtime.getURL('study.html'));
  // Only the packaged Library can read account settings or change credentials.
  if(m.type==='feed')return feed();
  if(m.type==='seen')return record(m);

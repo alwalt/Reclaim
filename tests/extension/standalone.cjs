@@ -88,6 +88,9 @@ async function client(){
  await wait(()=>!opt.d.querySelector('#save').disabled);
  assert.equal(opt.d.querySelector('#version').textContent,manifest.version);
  assert(!opt.d.querySelector('#starter').hidden);
+ assert(opt.d.querySelector('#starter a[href="study.html#import"]'));
+ assert(opt.d.querySelector('#weight-anki').parentElement.hidden);
+ assert.equal(opt.d.querySelector('#weight-anki').value,'1');
  const placement=opt.d.querySelector('#easylist').closest('section');
  assert(opt.d.querySelector('#easylist').checked);
  assert.equal(placement.querySelector('label').textContent,'Add EasyList rules (recommended)');

@@ -26,7 +26,7 @@ for(const [k,v] of Object.entries(labels)){
  const wrap=el('div',$('learning')),label=el('label',wrap),box=el('input',label);
  box.id=k;box.type='checkbox';label.append(v);el('p',wrap).id=k+'Status';
 }
-for(const [k,v] of Object.entries({highlight:'Readwise',...labels,weather:'Weather'})){
+for(const [k,v] of Object.entries({highlight:'Readwise',...labels,weather:'Weather',anki:'Anki'})){
  const input=el('input',el('label',$('weights'),v));
  input.type='number';input.min=1;input.max=10;input.id='weight-'+k;
 }
@@ -122,7 +122,8 @@ function render({config,status,connected,selection:data,deckCounts}){
 
  $('connect').hidden=connected;$('connected').hidden=!connected;$('disconnect').hidden=!connected;
  $('count').textContent=status.readwise.count.toLocaleString()+' highlights';
- $('starter').hidden=Object.values(config.discoveryChoices||{}).some(Boolean)||keys.some(k=>k!=='easylist'&&config[k]);
+ $('ankiMix').hidden=$('weight-anki').parentElement.hidden=!deckCounts?.mixed;
+ $('starter').hidden=n>0||Object.values(config.discoveryChoices||{}).some(Boolean)||keys.some(k=>k!=='easylist'&&config[k]);
  for(const k of keys){
   const s=status[k],time=s.at?new Date(s.at).toLocaleString():'';
   const stale=s.limitUntil>Date.now()?' · Rate limited. Next attempt available '+new Date(s.limitUntil).toLocaleString():s.error?' · '+s.error+' · Will retry':'';

@@ -245,8 +245,9 @@ export function studyService(db,notify){
   return status();
  }
  return {action,async counts(){
-  const {decks}=await load();
-  return {total:decks.length,cards:decks.reduce((n,d)=>n+d.keys.length,0)};
+  const s=await load(),{decks}=s;
+  return {mixed:s.enabled!==false&&s.placement&&placementOptions(s).mode==='mixed',
+   total:decks.length,cards:decks.reduce((n,d)=>n+d.keys.length,0)};
  },async available(){
   const state=await load();
   return state.enabled!==false&&state.placement?
