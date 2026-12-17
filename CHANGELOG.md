@@ -1,32 +1,19 @@
 # Changelog
 
-## 1.4.0 (unreleased)
+## 1.4.0
 
-- Keep Anki visible in the weight list and explain how to enable it. Website placement help now describes all three modes.
+### Study Anki decks while browsing
 
-- Adjust Anki frequency in Card mix when using Mixed placement. Import a deck from the starter prompt to replace the sample vocabulary.
+Open **Library → Anki decks** to import an `.apkg` file. Study offline in the Library or turn on **Study while browsing**. Reviews stay in this browser profile and do not sync back to Anki.
 
-- Save all Anki deck settings and study preferences from the Library’s fixed bottom bar.
+- Import multiple decks, preview skipped cards and update matching cards without losing progress. Reclaim supports text cards and some diagrams. Audio and cloze deletions are skipped.
+- Choose **Once per page**, **Every N placements** or **Mixed**. In Mixed mode, adjust Anki’s share under **Cards & rules → Card mix**.
+- Set daily limits, retention targets, deck order and independent countdowns. Only grading an answer changes its FSRS schedule. See daily ratings and study time by deck.
 
-- Fix stalled Anki timers when multiple cards are visible. Each question now shows its own seconds remaining.
+### Library and display
 
-- Mixed replaces Study only and respects your enabled sources. Turn off other sources for Anki alone.
-
-- Choose how often Anki appears while browsing. Website flashcards follow the card background setting and rotate through eligible questions without grading them.
-
-- Keep Once per page stable on scrolling feeds, improve preview contrast, and separate weather settings, dropdowns and action buttons.
-
-- Choose Sequential, Shuffle or Due first + Shuffle per Anki deck. The default prioritizes due reviews and randomizes new cards.
-
-- Open the info buttons beside Anki settings for examples of deck order, weights, retention and timers.
-
-- Pause Weather, Readwise, Discoveries or Anki from the top of its page without losing settings or study progress.
-
-- Navigate sources from the dashboard sidebar. See deck imports grouped by filename and remove individual decks.
-
-- Import multiple decks with text and supported diagrams from Anki packages and update matching cards without resetting progress.
-- Study in the Library or dedicate one space per page to flashcards. Set a countdown and optional answer reveal per deck.
-- Schedule reviews locally with FSRS. Choose deck order, daily review limits and retention targets, and see daily ratings and study time.
+- Navigate sources from the sidebar and pause them without losing settings. Save all deck preferences from one fixed footer.
+- Study cards respect transparency. The preview has better contrast, and weather controls take up less space.
 
 ## 1.3.10
 

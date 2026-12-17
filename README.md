@@ -2,7 +2,7 @@
 
 [![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?style=flat&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/alwalt)
 
-Reclaim turns ad spaces into reading breaks. See your Readwise highlights, a word of the day, history, Wikipedia articles and local weather while you browse. The browser extension works alongside your ad blocker and keeps a library on this device for offline use.
+Reclaim turns ad spaces into reading breaks. See your Readwise highlights, Anki flashcards, a word of the day, history, Wikipedia articles and local weather while you browse. The browser extension works alongside your ad blocker and keeps a library on this device for offline use.
 
 ![The same Reddit feed before and after Reclaim replaces a sponsored post with a sample Readwise highlight from Walden](docs/screenshots/reddit-comparison.png)
 
@@ -17,7 +17,7 @@ Reclaim turns ad spaces into reading breaks. See your Readwise highlights, a wor
 
 ## Study Anki decks
 
-In the 1.4.0 preview, open **Library → Anki decks** and choose an `.apkg` file. Review the deck names and counts before importing. Start a study session or enable **Study while browsing** and choose a placement mode.
+Open **Library → Anki decks** and choose an `.apkg` file. Review the deck names and counts before importing. Start a study session or enable **Study while browsing** and choose a placement mode.
 
 - **Once per page** uses the first supported space.
 - **Every N placements** defaults to every third space. Set the interval from 2 to 100.

@@ -2,6 +2,13 @@
 
 These are proposed milestones. Check off an item when it ships and link the release or pull request. To suggest a change, [open an issue](https://github.com/alwalt/Reclaim/issues/new).
 
+## Shipped in [1.4.0](https://github.com/alwalt/Reclaim/releases/tag/v1.4.0)
+
+- [x] Import and manage multiple Anki decks with text and supported diagrams.
+- [x] Study offline in the Library or while browsing with fixed or mixed placement.
+- [x] Schedule reviews locally with FSRS, daily limits and retention targets. Show daily ratings and study time.
+- [x] Run a separate countdown for each visible question. Pause when less than half is visible or the tab loses focus. Optionally reveal the answer at zero. Only grading changes the schedule.
+
 ## Shipped in [1.3.10](https://github.com/alwalt/Reclaim/releases/tag/v1.3.10)
 
 - [x] Customize card sections, colors, typography and spacing with saved themes.
@@ -17,20 +24,10 @@ See the [Readwise API documentation](https://readwise.io/api_deets) for export f
 
 ## Anki study tools
 
-Keep decks, schedules and review history in this browser profile. Study offline without Anki Desktop. Progress does not sync back to Anki.
-
-- [x] **1.4.0 — Decks.** Import text cards from `.apkg` files. Let readers enable individual decks and see card counts.
-- [ ] **1.4.1 — Study cards.** Expand the existing dedicated placement and Library sessions with mixed and study-only modes.
-- [x] **1.4.2 — Scheduling.** Use FSRS with Again, Hard, Good and Easy ratings. Show the next interval for each rating. Support daily limits and retention targets per deck. Only a rating changes the schedule.
-- [ ] **1.4.3 — Statistics.** Show daily goal progress, due cards, streaks, study time, response times, retention, ratings by deck and a review activity heatmap.
-- [ ] **1.4.4 — More card types.** Support images, audio and cloze deletions.
-- [ ] **1.4.5 — Backup and restore.** Export and restore study progress.
-
-### Answer timer for 1.4.1
-
-- [ ] Offer a countdown ring alongside the existing progress bar and hidden timer.
-- [x] Start when at least half the question is visible in the focused tab. Pause below that threshold or when the tab loses focus. Resume from the remaining time. Run only one timer across tabs.
-- [x] Stop when the answer is revealed. At zero, leave the question visible unless the reader enabled automatic reveal. Never grade a card on timeout, reveal or skip.
+- [ ] Add a countdown ring as an alternative to the progress bar.
+- [ ] Show streaks, response times, retention and a review activity heatmap.
+- [ ] Expand image support and add audio and cloze deletions.
+- [ ] Export and restore study progress.
 
 ## Future considerations
 
