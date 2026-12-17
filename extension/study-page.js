@@ -17,7 +17,7 @@ const explanations={
  'Deck name':'Change the name shown in Reclaim. The original Anki package stays unchanged.',
  'Reviews per day':'The maximum number of answers you can grade in this deck each day. Grading a repeat counts again. Skipping does not count. The limit resets at local midnight.',
  'Retention (%)':'How often you aim to remember an answer when it comes up for review. A target of 90% means about 9 out of 10. Higher targets usually mean more frequent reviews.',
- 'Answer timer':'Choose how long the countdown runs. It pauses when you leave the tab or less than half the card is visible. Running out of time never grades your answer.',
+ 'Answer timer':'Each visible question has its own countdown. It pauses when the tab loses focus or less than half the card is visible. Running out of time never grades your answer.',
  'Weight (1–10)':'Only used when Deck order is Weighted. If Spanish has weight 2 and Biology has weight 1, Spanish gets two turns for every one Biology turn while both have cards ready. Equal weights give equal shares.',
  'Reveal when time runs out':'Show the answer automatically at zero. Leave this off to reveal it yourself. Requires an answer timer.',
  'Card order':'Sequential follows import order. Shuffle mixes new cards and due reviews. Due first + Shuffle shows overdue reviews first, then mixes new cards. No mode shows a future review early.',

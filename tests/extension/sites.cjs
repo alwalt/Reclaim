@@ -32,6 +32,52 @@ function setup(markup,url='https://example.org/sample'){
 function choose(menu,value,id='site-placement'){
  const select=menu.querySelector('#'+id);select.value=value;select.onchange();
 }
+async function independentTimers(){
+ const {w,d,roots,runtime}=setup('<main>'+'<div class="ad-slot"></div>'.repeat(3)+'</main>');
+ const observers=new Map(),ticks=new Set();
+ let now=0,seq=0,focused=true;
+ w.performance.now=()=>now;
+ d.hasFocus=()=>focused;
+ Object.defineProperty(d,"hidden",{value:false});
+ const interval=w.setInterval.bind(w),clear=w.clearInterval.bind(w);
+ w.setInterval=(fn,ms)=>ms===100?(ticks.add(fn),fn):interval(fn,ms);
+ w.clearInterval=id=>{if(!ticks.delete(id))clear(id)};
+ w.IntersectionObserver=class{
+  constructor(fn){this.fn=fn}
+  observe(host){observers.set(host,this.fn)}
+  disconnect(){}
+ };
+ const advance=ms=>{now+=ms;for(const tick of [...ticks])tick()};
+ const send=runtime.sendMessage;
+ runtime.sendMessage=async m=>{
+  if(m.type==='studyCard'){
+   const token=m.token||++seq;
+   return {value:{name:'Sample',front:'Question',back:'Answer',token,seconds:token===1?0:5,auto:token===2,intervals:['1m','6m','10m','8d']}};
+  }
+  if(m.type==='feed')return {value:{rows:[],study:true,placement:{mode:'mixed'}}};
+  return send(m);
+ };
+ await run(w,source);
+ const cards=roots.filter(r=>r.querySelector('article'));
+ assert.equal(cards.length,3);
+ const visibility=(r,ratio)=>observers.get(r.host)([{intersectionRatio:ratio,target:r.host,isIntersecting:ratio>0}]);
+ for(const r of cards)visibility(r,1);
+ const [,a,b]=cards;
+ const left=r=>r.querySelector('progress').value;
+ advance(1000);
+ assert.equal(left(a),4000);assert.equal(left(b),4000);
+ assert.equal(b.querySelector('.timer span').textContent,'4s');
+ visibility(b,.3);advance(1000);assert.equal(left(b),4000);
+ focused=false;w.dispatchEvent(new w.Event('blur'));advance(6000);
+ assert.equal(left(a),3000);
+ focused=true;w.dispatchEvent(new w.Event('focus'));await settle();
+ visibility(b,1);advance(3100);
+ assert.ok(a.textContent.includes('Again'));assert.equal(left(b),900);
+ advance(1000);assert.equal(left(b),0);assert.ok(b.textContent.includes('Show answer'));
+ assert.equal(ticks.size,0);
+ w.close();
+ console.log('PASS independent Anki timers, visibility, focus, timed reveal and manual reveal');
+}
 async function studyModes(){
  for(const [mode,positions,ankiAlone] of [['interval',[3,6]],['mixed',[2,4,6]],['mixed',[1,2,3,4,5,6],true]]){
   const tile='<div class="ad-slot"></div>';
@@ -298,6 +344,7 @@ async function redditFeed(){
  await settle();off.w.close();
  await mixedStudy();
  await studyModes();
+ await independentTimers();
  await redditFeed();
  await advancedMarkers();
  await occupiedMarkers();

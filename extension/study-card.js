@@ -1,5 +1,4 @@
-// One focused, visible question owns the countdown in each document.
-const studyTimers=new Set();
+// Each question counts down while visible in a focused tab.
 function mountStudy(host,call,onChange=()=>{},appearance=null,mixed=false){
  const root=host.attachShadow({mode:'closed'});
  const make=(tag,parent,text='')=>{
@@ -15,8 +14,11 @@ function mountStudy(host,call,onChange=()=>{},appearance=null,mixed=false){
  div{display:flex;gap:8px;flex-wrap:wrap}
  button{font:600 14px system-ui;border:1px solid var(--accent);border-radius:8px;background:none;color:inherit;padding:8px 12px;cursor:pointer}
  button:first-child,button:hover{background:var(--ink);color:var(--inverse)}
- progress{display:block;height:4px;margin:14px 0;width:100%;accent-color:var(--accent);border:0;background:var(--edge);appearance:none}
- progress::-webkit-progress-bar{background:var(--edge)}
+ .timer{align-items:center;flex-wrap:nowrap;margin:10px 0;font:600 12px/1.3 system-ui;font-variant-numeric:tabular-nums;color:var(--accent)}
+ .timer span{min-width:3ch;text-align:right}
+ progress{display:block;height:5px;flex:1;min-width:0;accent-color:var(--accent);border:0;background:var(--edge);appearance:none}
+ progress{background:color-mix(in srgb,var(--accent) 22%,transparent)}
+ progress::-webkit-progress-bar{background:transparent}
  progress::-webkit-progress-value{background:var(--accent)}
  progress::-moz-progress-bar{background:var(--accent)}
  `);
@@ -27,7 +29,7 @@ function mountStudy(host,call,onChange=()=>{},appearance=null,mixed=false){
   for(const [k,value] of Object.entries(palette))panel.style.setProperty('--'+k,value);
  }
  paint();
- let current,visible=false,busy=false,dead=false,spent=0,start=null,tick,bar,shown=false;
+ let current,visible=false,busy=false,dead=false,spent=0,start=null,tick,bar,label,shown=false;
  function pause(){
   if(start!==null)spent+=performance.now()-start;
   start=null;clearInterval(tick);
@@ -35,19 +37,13 @@ function mountStudy(host,call,onChange=()=>{},appearance=null,mixed=false){
  function update(){
   if(!bar)return;
   bar.value=Math.max(0,bar.max-spent-(start===null?0:performance.now()-start));
-  if(!bar.value){if(current.auto)answer();else release()}
- }
- function release(){
-  pause();
-  const owner=studyTimers.values().next().value===resume;
-  studyTimers.delete(resume);
-  if(owner)studyTimers.values().next().value?.();
+  const time=Math.ceil(bar.value/1000)+'s';
+  if(label.textContent!==time)label.textContent=time;
+  if(!bar.value){if(current.auto)answer();else pause()}
  }
  function resume(){
-  if(!current||dead||shown||!visible||document.hidden||!document.hasFocus()){release();return}
+  if(!current||dead||shown||!visible||document.hidden||!document.hasFocus()){pause();return}
   if(bar&&!bar.value)return;
-  studyTimers.add(resume);
-  if(studyTimers.values().next().value!==resume)return;
   if(start!==null)return;
   start=performance.now();
   if(bar){tick=setInterval(update,100);update()}
@@ -74,8 +70,8 @@ function mountStudy(host,call,onChange=()=>{},appearance=null,mixed=false){
  }
  function answer(){
   if(shown||!current)return;
-  shown=true;release();
-  bar?.remove();panel.lastElementChild.remove();
+  shown=true;pause();
+  bar?.parentElement.remove();panel.lastElementChild.remove();
   side(current.back,current.backImage);
   const row=make('div',panel);
   ['Again','Hard','Good','Easy'].forEach((label,i)=>button(row,label+' · '+current.intervals[i],()=>send('studyGrade',i+1)));
@@ -84,15 +80,18 @@ function mountStudy(host,call,onChange=()=>{},appearance=null,mixed=false){
  }
  function show(view){
   if(dead)return;
-  if(view&&view.token===current?.token){resume();return}
+  if(view&&view.token===current?.token&&(shown||(current.seconds===view.seconds&&current.auto===view.auto))){resume();return}
   pause();current=view;shown=false;spent=0;bar=null;
   panel.replaceChildren();
-  if(!view){release();make('p',panel,'No more cards in this round.');button(panel,'Check again',sync);return}
+  if(!view){make('p',panel,'No more cards in this round.');button(panel,'Check again',sync);return}
   make('small',panel,'Study · '+view.name);
   side(view.front,view.frontImage);
   if(view.seconds){
-   bar=make('progress',panel);bar.max=view.seconds*1000;bar.value=bar.max;
+   const timer=make('div',panel);timer.className='timer';
+   timer.setAttribute('aria-live','off');
+   bar=make('progress',timer);bar.max=view.seconds*1000;bar.value=bar.max;
    bar.setAttribute('aria-label','Answer time remaining');
+   label=make('span',timer,view.seconds+'s');
   }
   const row=make('div',panel);
   button(row,'Show answer',answer);button(row,'Skip',()=>send('studySkip'));
@@ -108,14 +107,14 @@ function mountStudy(host,call,onChange=()=>{},appearance=null,mixed=false){
    show(type==='studyCard'?result:result?.stale?await call('studyCard',{inline:!!appearance}):result.view);
    if(type!=='studyCard')onChange();
   }catch{
-   current=null;release();panel.textContent='Study unavailable. ';
+   current=null;pause();panel.textContent='Study unavailable. ';
    button(panel,'Retry',sync);
   }finally{busy=false}
  }
  function sync(){if(!dead&&!busy)send('studyCard')}
  sync();
  return {host,advance(){},draw(){paint();if(!busy&&current)sync()},resetHistory(){},destroy(){
-  dead=true;release();observer.disconnect();
+  dead=true;pause();observer.disconnect();
   window.removeEventListener('focus',sync);window.removeEventListener('blur',pause);
   document.removeEventListener('visibilitychange',resume);
  }};

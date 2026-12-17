@@ -2,6 +2,8 @@
 
 ## 1.4.0 (unreleased)
 
+- Fix stalled Anki timers when multiple cards are visible. Each question now shows its own seconds remaining.
+
 - Mixed replaces Study only and respects your enabled sources. Turn off other sources for Anki alone.
 
 - Choose how often Anki appears while browsing. Website flashcards follow the card background setting and rotate through eligible questions without grading them.
