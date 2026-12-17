@@ -1,3 +1,6 @@
+footer .wrap{flex-wrap:nowrap}
+footer .wrap>div{min-width:0;font-size:14px}
+#saved{display:block;color:#526961}
 #session{margin:0 auto 22px;max-width:740px}
 details{border-top:1px solid #c9d7ce;padding:16px 0;overflow-wrap:anywhere}
 summary{font-weight:650;cursor:pointer}

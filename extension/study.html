@@ -30,7 +30,7 @@
 <div class="interval-row"><input id="every" type="number" min="2" max="100" step="1" required value="3"> placements</div></div>
 <p id="modeHint"></p>
 </div>
-</fieldset><button>Save changes</button></section>
+</fieldset></section>
 </form>
 <div>
 <section><fieldset id="importFields"><h2>Import from Anki</h2>
@@ -40,4 +40,9 @@
 <p>Schedules start fresh. Cards and progress stay in this browser profile and do not sync to Anki.</p></fieldset></section>
 <section><h2>How to review</h2><p>Try to recall the answer as the bar shrinks. The timer pauses when you leave. Reveal the answer and choose a rating to schedule the next review with FSRS.</p>
 <p>Skipping, revealing or running out of time leaves the schedule unchanged.</p></section>
-</div></div></main></body></html>
+</div></div></main>
+<footer><div class="wrap">
+<div><strong id="saveScope">All decks and study preferences</strong><span id="saved" role="status">Loading…</span></div>
+<button type="submit" form="settings" id="save" aria-describedby="saveScope" disabled>Save changes</button>
+</div></footer>
+</body></html>

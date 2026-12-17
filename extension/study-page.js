@@ -106,6 +106,7 @@ function summary(data){
 }
 const readers=[];
 function render(data){
+ $('saved').textContent='Saved on this device';$('save').disabled=false;
  state=data;dirty=false;$('anki').checked=data.enabled;summary(data);
  $('mode').value=data.mode??'interval';$('every').value=data.every??3;
  $('rotation').value=data.rotation;$('placement').checked=data.placement;
@@ -175,13 +176,17 @@ $('start').onclick=()=>{
  session=mountStudy(add($('session'),'div'),call,refresh);
  $('start').textContent='End session';
 };
-$('settings').oninput=()=>{dirty=true;message('Unsaved changes')};
+$('settings').oninput=()=>{dirty=true;message('');$('saved').textContent='Unsaved changes'};
 $('settings').onsubmit=async e=>{
  e.preventDefault();
+ if(!state||$('save').disabled)return;
+ $('save').disabled=true;$('saved').textContent='Saving…';
+ $('settings').inert=true;
  try{
   const data=await call('studySettings',{mode:$('mode').value,every:$('every').disabled?state.every:+$('every').value,enabled:$('anki').checked,rotation:$('rotation').value,placement:$('placement').checked,decks:readers.map(r=>r.read())});
-  end();render(data);message('Study settings saved.');
- }catch(error){message(error.message)}
+  end();render(data);message('');
+ }catch(error){message(error.message);$('saved').textContent='Save failed. Check your settings.'}
+ finally{$('settings').inert=false;$('save').disabled=false}
 };
 function read(file){
  return new Promise((resolve,reject)=>{
@@ -234,7 +239,7 @@ $('file').onchange=async()=>{
   };
  }catch(e){message(e.message)}finally{input.value='';input.disabled=false}
 };
-call('studyStatus').then(render).catch(e=>message(e.message));
+call('studyStatus').then(render).catch(e=>{message(e.message);$('saved').textContent='Could not load settings.'});
 window.addEventListener('focus',refresh);
 api.storage.onChanged.addListener(changes=>{
  if(changes.libraryRevision)refresh();

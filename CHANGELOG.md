@@ -2,6 +2,8 @@
 
 ## 1.4.0 (unreleased)
 
+- Save all Anki deck settings and study preferences from the Library’s fixed bottom bar.
+
 - Fix stalled Anki timers when multiple cards are visible. Each question now shows its own seconds remaining.
 
 - Mixed replaces Study only and respects your enabled sources. Turn off other sources for Anki alone.
