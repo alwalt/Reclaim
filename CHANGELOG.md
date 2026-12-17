@@ -2,6 +2,8 @@
 
 ## 1.4.0 (unreleased)
 
+- Choose Sequential, Shuffle or Due first + Shuffle per Anki deck. The default prioritizes due reviews and randomizes new cards.
+
 - Open the info buttons beside Anki settings for examples of deck order, weights, retention and timers.
 
 - Pause Weather, Readwise, Discoveries or Anki from the top of its page without losing settings or study progress.

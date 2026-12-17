@@ -1,5 +1,6 @@
 import {fsrs,createEmptyCard} from './fsrs.js';
 
+const defaultOrder='dueShuffle';
 function dateKey(t){
  const d=new Date(t);
  return [d.getFullYear(),d.getMonth()+1,d.getDate()].join('-');
@@ -33,6 +34,9 @@ export function studyService(db,notify){
   if(active!==undefined)return;
   const saved=await db('studyActive');
   active=saved?.revision===state.revision?saved:null;
+  if(active?.date===dateKey(Date.now())){
+   for(const key of active.skipped||[])skipped.add(key);
+  }
  }
  async function load(){
   if(!cached)cached=await db('study')||{decks:[],rotation:'due',placement:false,turn:0};
@@ -49,13 +53,16 @@ export function studyService(db,notify){
   const rows=[];
   for(const deck of state.decks){
    if(!deck.enabled||stats(deck,now).reviews>=deck.limit)continue;
-   let key=null,earliest=Infinity;
+   // Deck rotation considers the oldest due date, independently of card order.
+   let key=null,earliest=Infinity,review=null;
    for(const id of deck.keys){
     if(omit&&skipped.has(deck.id+':'+id))continue;
-    const due=deck.progress.get(id)?.due?.getTime()??now;
-    if(due<=now&&due<earliest){earliest=due;key=id}
+    const due=deck.progress.get(id)?.due?.getTime();
+    if(due>now)continue;
+    if(key===null)key=id;
+    if(due!==undefined&&due<earliest){earliest=due;review=id}
    }
-   if(key!==null)rows.push({deck,key,earliest});
+   if(key!==null)rows.push({deck,key,review,earliest:Math.min(earliest,now)});
   }
   if(!rows.length)return null;
   if(state.rotation==='balanced')return rows[state.turn%rows.length];
@@ -68,12 +75,28 @@ export function studyService(db,notify){
   const tied=rows.filter(r=>r.earliest===first);
   return tied[state.turn%tied.length];
  }
+ function chooseCard(row,now,omit){
+  const {deck,review}=row;
+  const order=deck.cardOrder??defaultOrder;
+  if(order==='sequential')return row.key;
+  if(order==='dueShuffle'&&review!==null)return review;
+  // Sample the selected deck without allocating or reordering the imported list.
+  let key=null,count=0;
+  for(const id of deck.keys){
+   if(omit&&skipped.has(deck.id+':'+id))continue;
+   if(deck.progress.get(id)?.due?.getTime()>now)continue;
+   count++;
+   if(Math.random()<1/count)key=id;
+  }
+  return key;
+ }
  async function current(state,now,skip){
   if(active&&active.date===dateKey(now))return active.view;
   if(active)skipped.clear();
   const row=pick(state,now,skip);
   if(!row){skipped.clear();await db('studyActive',null);return null}
-  const {deck,key}=row;
+  const {deck}=row;
+  const key=chooseCard(row,now,skip);
   if(lastDeck?.id!==deck.id)lastDeck={id:deck.id,cards:await db('cards:'+deck.id)};
   const cards=lastDeck.cards;
   const {front,back,frontImage,backImage}=cards.get(key);
@@ -81,14 +104,14 @@ export function studyService(db,notify){
   const view={token:crypto.randomUUID(),name:deck.name,front,back,frontImage,backImage,seconds:deck.seconds,auto:deck.auto,
    intervals:[1,2,3,4].map(r=>interval(schedule[r].card.due-now))};
   active={id:deck.id,key,date:dateKey(now),view,revision:state.revision};
-  await db('studyActive',active);
+  await db('studyActive',{...active,skipped:[...skipped]});
   return view;
  }
  async function status(){
   const s=await load(),now=Date.now();
   return {enabled:s.enabled!==false,rotation:s.rotation,placement:s.placement,decks:s.decks.map(d=>({
    id:d.id,source:d.source,name:d.name,fileName:d.fileName,importedAt:d.importedAt,enabled:d.enabled,limit:d.limit,seconds:d.seconds,auto:!!d.auto,
-   retention:d.retention,weight:d.weight,count:d.keys.length,...stats(d,now)
+   retention:d.retention,weight:d.weight,cardOrder:d.cardOrder??defaultOrder,count:d.keys.length,...stats(d,now)
   }))};
  }
  async function action(m,manager){
@@ -152,7 +175,9 @@ export function studyService(db,notify){
    for(const change of m.decks){
     const deck=updated.decks.find(x=>x.id===change.id);
     if(!deck||!change.name.trim()||![0,5,10,15,30,60].includes(change.seconds))throw Error('Invalid deck');
-    Object.assign(deck,{name:change.name.trim().slice(0,180),enabled:!!change.enabled,
+    const cardOrder=change.cardOrder??deck.cardOrder??defaultOrder;
+    if(!['sequential','shuffle','dueShuffle'].includes(cardOrder))throw Error('Invalid card order');
+    Object.assign(deck,{cardOrder,name:change.name.trim().slice(0,180),enabled:!!change.enabled,
      seconds:change.seconds,auto:!!change.auto,limit:bounded(change.limit,1,9999),
      weight:bounded(change.weight,1,10),retention:bounded(change.retention,70,97)});
    }

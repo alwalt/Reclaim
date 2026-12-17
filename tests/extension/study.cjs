@@ -79,7 +79,8 @@ async function run(){
  assert.equal((await send('studyStatus')).decks[0].reviews,0);
  const grade={token:view.token,rating:3,elapsed:7};
  await import('../../'+base+'worker.js?restart');
- assert.equal((await send('studyGrade',grade)).view.name,first.name);
+ assert.equal((await send('studyGrade',grade)).view,null,'skipped card stays out of this round after restart');
+ assert.equal((await send('studyCard')).name,first.name,'next round includes the skipped card');
  assert.ok((await send('studyGrade',grade)).stale);
  const d=status.decks[1];
  const updated=await send('studyImport',{id:d.id,deck:legacy.decks[1],fileName:'updated.apkg'});
@@ -92,6 +93,46 @@ async function run(){
  await send('studySettings',{...updated,rotation:'weighted'});
  assert.equal(await send('studyCard'),null);
  assert.equal((await send('studyDelete',{id:d.id})).decks.length,1);
+ const deck={source:'three',name:'Sample',cards:['A','B','C'].map(key=>({key,front:key,back:'answer'}))};
+ let state=await send('studyImport',{deck});
+ const target=state.decks[1],random=Math.random,clock=Date.now;
+ assert.equal(target.cardOrder,'dueShuffle');
+ async function order(value){
+  target.cardOrder=value;
+  await send('studySettings',state);
+ }
+ try{
+  await assert.rejects(order('unknown'));
+  await order('sequential');
+  const a=await send('studyCard');
+  assert.equal(a.front,'A');
+  const b=(await send('studySkip',a)).view;
+  assert.equal(b.front,'B');
+  await import('../../'+base+'worker.js?afterSkip');
+  assert.equal((await send('studyCard')).token,b.token);
+  assert.equal((await send('studyGrade',{...b,rating:1,elapsed:3})).view.front,'C');
+  await order('shuffle');
+  Math.random=()=>0;
+  const c=await send('studyCard');
+  assert.equal(c.front,'C');
+  assert.equal((await send('studySkip',c)).view.front,'A','future B excluded');
+  const later=clock()+120000;
+  Date.now=()=>later;
+  await order('sequential');
+  assert.equal((await send('studyCard')).front,'A');
+  await order('dueShuffle');
+  assert.equal((await send('studyCard')).front,'B','overdue B takes precedence');
+  await order('shuffle');
+  assert.equal((await send('studyCard')).front,'C','shuffle mixes due reviews with new cards');
+  await import('../../'+base+'worker.js?afterOrder');
+  const result=await send('studyStatus');
+  assert.deepEqual(result.decks.map(d=>d.cardOrder),['dueShuffle','shuffle']);
+  assert.equal((await send('studyImport',{id:target.id,deck})).decks[1].cardOrder,'shuffle');
+  await order('dueShuffle');
+  assert.equal((await send('studyCard')).front,'B');
+  assert.equal((await send('studySkip',await send('studyCard'))).view.front,'C','new cards shuffled after review');
+ }finally{Math.random=random;Date.now=clock}
+ console.log('PASS per-deck card order, skips, due priority, future exclusion, persistence and reimport');
  console.log('PASS legacy and compressed Anki, two decks, skip, restart, duplicate grade, reimport, disable and delete');
 }
 run().catch(error=>{console.error(error);process.exitCode=1});

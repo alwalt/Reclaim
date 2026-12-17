@@ -20,7 +20,8 @@ const explanations={
  'Answer timer':'Choose how long the countdown runs. It pauses when you leave the tab or less than half the card is visible. Running out of time never grades your answer.',
  'Weight (1–10)':'Only used when Deck order is Weighted. If Spanish has weight 2 and Biology has weight 1, Spanish gets two turns for every one Biology turn while both have cards ready. Equal weights give equal shares.',
  'Reveal when time runs out':'Show the answer automatically at zero. Leave this off to reveal it yourself. Requires an answer timer.',
- 'Deck order':'Due first picks the oldest due card across decks. Balanced takes turns between decks. Weighted gives more turns to decks with higher weights. Only decks with cards ready and reviews left today participate.',
+ 'Card order':'Sequential follows import order. Shuffle mixes new cards and due reviews. Due first + Shuffle shows overdue reviews first, then mixes new cards. No mode shows a future review early.',
+ 'Deck order':'Due first picks the deck with the oldest due review. Card order then chooses a question in that deck. Balanced takes turns between decks. Weighted gives more turns to decks with higher weights. Only decks with cards ready and reviews left today participate.',
  'Study while browsing':'Use one supported ad space per page for the current question. Turn this off to study only in the Library.'
 };
 let helpId=0;
@@ -62,7 +63,10 @@ function field(parent,label,type,value,min,max){
  if(check)wrap.prepend(input);
  explain(wrap,label,input);
  if(Array.isArray(type)){
-  for(const n of type)add(input,'option',n?n+' seconds':'Off').value=n;
+  for(const choice of type){
+   const [key,text]=Array.isArray(choice)?choice:[choice,choice?choice+' seconds':'Off'];
+   add(input,'option',text).value=key;
+  }
  }else input.type=type;
  if(check)input.checked=value;
  else{input.required=true;input.value=value}
@@ -108,6 +112,9 @@ function render(data){
   const settings=add(detail,'fieldset');
   const enabled=field(settings,'Enabled','checkbox',d.enabled);
   const name=field(settings,'Deck name','text',d.name);name.maxLength=180;
+  const cardOrder=field(settings,'Card order',[
+   ['sequential','Sequential'],['shuffle','Shuffle'],['dueShuffle','Due first + Shuffle (recommended)']
+  ],d.cardOrder);
   const grid=add(settings,'div');grid.className='controls';
   const limit=field(grid,'Reviews per day','number',d.limit,1,9999);
   const retention=field(grid,'Retention (%)','number',d.retention,70,97);
@@ -131,7 +138,7 @@ function render(data){
    if(!confirm('Remove “'+d.name+'” and its local review history?'))return;
    try{end();render(await call('studyDelete',{id:d.id}));message('Deck deleted.')}catch(e){message(e.message)}
   };
-  readers.push({id:d.id,refresh,read:()=>({id:d.id,name:name.value,enabled:enabled.checked,
+  readers.push({id:d.id,refresh,read:()=>({id:d.id,cardOrder:cardOrder.value,name:name.value,enabled:enabled.checked,
    limit:+limit.value,retention:+retention.value,seconds:+seconds.value,weight:+weight.value,auto:auto.checked})});
  }
  controls();
