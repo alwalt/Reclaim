@@ -22,7 +22,8 @@ const explanations={
  'Reveal when time runs out':'Show the answer automatically at zero. Leave this off to reveal it yourself. Requires an answer timer.',
  'Card order':'Sequential follows import order. Shuffle mixes new cards and due reviews. Due first + Shuffle shows overdue reviews first, then mixes new cards. No mode shows a future review early.',
  'Deck order':'Due first picks the deck with the oldest due review. Card order then chooses a question in that deck. Balanced takes turns between decks. Weighted gives more turns to decks with higher weights. Only decks with cards ready and reviews left today participate.',
- 'Study while browsing':'Use one supported ad space per page for the current question. Turn this off to study only in the Library.'
+ 'Study while browsing':'Show questions on enabled websites. Unanswered cards stay eligible for review. Only grading changes their schedule.',
+ 'Website placement':'Choose where questions appear. Website limits and paused sites still apply. You can always start a session here in the Library.'
 };
 let helpId=0;
 function explain(label,name,control){
@@ -46,7 +47,7 @@ function explain(label,name,control){
   hint.style.top=Math.max(10,below+hint.offsetHeight<innerHeight-10?below:rect.top-hint.offsetHeight-8)+'px';
  });
 }
-for(const [id,name] of [['anki','Enable Anki cards'],['rotation','Deck order'],['placement','Study while browsing']]){
+for(const [id,name] of [['anki','Enable Anki cards'],['rotation','Deck order'],['placement','Study while browsing'],['mode','Website placement']]){
  const control=$(id);
  explain(control.labels[0],name,control);
 }
@@ -77,6 +78,19 @@ function end(){
  session?.destroy();session=null;$('session').replaceChildren();
  $('start').textContent='Start study session';
 }
+function updatePlacement(){
+ const mode=$('mode').value;
+ $('placementOptions').hidden=!$('placement').checked;
+ $('interval').hidden=mode!=='interval';
+ $('every').disabled=!$('placement').checked||mode!=='interval';
+ $('modeHint').textContent={
+  once:'Use the first supported space. Later spaces keep your regular cards.',
+  interval:'With 3, questions appear in spaces 3, 6, 9 and so on. Short pages may have no questions.',
+  mixed:'Anki takes a turn alongside your other sources. Grade or skip to return to regular cards.',
+  only:'Use every supported space for study. When no cards are due, leave the spaces alone.'
+ }[mode];
+}
+$('placement').onchange=$('mode').onchange=updatePlacement;
 function controls(){
  const off=!$('anki').checked;
  $('paused').hidden=!off;
@@ -94,6 +108,7 @@ function summary(data){
 const readers=[];
 function render(data){
  state=data;dirty=false;$('anki').checked=data.enabled;summary(data);
+ $('mode').value=data.mode??'interval';$('every').value=data.every??3;
  $('rotation').value=data.rotation;$('placement').checked=data.placement;
  $('decks').replaceChildren();readers.length=0;
  const packages=new Map();
@@ -141,13 +156,13 @@ function render(data){
   readers.push({id:d.id,refresh,read:()=>({id:d.id,cardOrder:cardOrder.value,name:name.value,enabled:enabled.checked,
    limit:+limit.value,retention:+retention.value,seconds:+seconds.value,weight:+weight.value,auto:auto.checked})});
  }
- controls();
+ controls();updatePlacement();
  if(!data.decks.length)add($('decks'),'p','Import your first deck to get started.');
 }
 async function refresh(){
  try{
   const data=await call('studyStatus');
-  if(!dirty&&(!state||state.enabled!==data.enabled||data.decks.length!==readers.length||data.decks.some((d,i)=>
+  if(!dirty&&(!state||state.enabled!==data.enabled||state.mode!==data.mode||state.every!==data.every||state.placement!==data.placement||data.decks.length!==readers.length||data.decks.some((d,i)=>
    d.id!==readers[i].id||d.importedAt!==state.decks[i].importedAt)))render(data);
   else{
    summary(data);
@@ -165,7 +180,7 @@ $('settings').oninput=()=>{dirty=true;message('Unsaved changes')};
 $('settings').onsubmit=async e=>{
  e.preventDefault();
  try{
-  const data=await call('studySettings',{enabled:$('anki').checked,rotation:$('rotation').value,placement:$('placement').checked,decks:readers.map(r=>r.read())});
+  const data=await call('studySettings',{mode:$('mode').value,every:$('every').disabled?state.every:+$('every').value,enabled:$('anki').checked,rotation:$('rotation').value,placement:$('placement').checked,decks:readers.map(r=>r.read())});
   end();render(data);message('Study settings saved.');
  }catch(error){message(error.message)}
 };

@@ -1,5 +1,7 @@
 import {fsrs,createEmptyCard} from './fsrs.js';
 
+const placementModes=['once','interval','mixed','only'];
+const placementOptions=s=>({mode:s.mode??'interval',every:s.every??3});
 const defaultOrder='dueShuffle';
 function dateKey(t){
  const d=new Date(t);
@@ -42,21 +44,22 @@ export function studyService(db,notify){
   if(!cached)cached=await db('study')||{decks:[],rotation:'due',placement:false,turn:0};
   return cached;
  }
- async function save(state,change){
+ async function save(state,change,grading=false){
   state.revision=crypto.randomUUID();
-  await db('study',state,change);
+  await db('study',state,change,grading);
+  if(!grading)pending=[];
   if(change)lastDeck=null;
   cached=state;active=null;
   await notify().catch(()=>{});
  }
- function pick(state,now,omit){
+ function pick(state,now,omit,turn=state.turn){
   const rows=[];
   for(const deck of state.decks){
    if(!deck.enabled||stats(deck,now).reviews>=deck.limit)continue;
    // Deck rotation considers the oldest due date, independently of card order.
    let key=null,earliest=Infinity,review=null;
    for(const id of deck.keys){
-    if(omit&&skipped.has(deck.id+':'+id))continue;
+    if(omit?.has(deck.id+':'+id))continue;
     const due=deck.progress.get(id)?.due?.getTime();
     if(due>now)continue;
     if(key===null)key=id;
@@ -65,15 +68,15 @@ export function studyService(db,notify){
    if(key!==null)rows.push({deck,key,review,earliest:Math.min(earliest,now)});
   }
   if(!rows.length)return null;
-  if(state.rotation==='balanced')return rows[state.turn%rows.length];
+  if(state.rotation==='balanced')return rows[turn%rows.length];
   if(state.rotation==='weighted'){
-   let n=state.turn%rows.reduce((sum,r)=>sum+r.deck.weight,0);
+   let n=turn%rows.reduce((sum,r)=>sum+r.deck.weight,0);
    return rows.find(r=>(n-=r.deck.weight)<0);
   }
   // Ties rotate across decks instead of exhausting a single new deck first.
   const first=Math.min(...rows.map(r=>r.earliest));
   const tied=rows.filter(r=>r.earliest===first);
-  return tied[state.turn%tied.length];
+  return tied[turn%tied.length];
  }
  function chooseCard(row,now,omit){
   const {deck,review}=row;
@@ -83,7 +86,7 @@ export function studyService(db,notify){
   // Sample the selected deck without allocating or reordering the imported list.
   let key=null,count=0;
   for(const id of deck.keys){
-   if(omit&&skipped.has(deck.id+':'+id))continue;
+   if(omit?.has(deck.id+':'+id))continue;
    if(deck.progress.get(id)?.due?.getTime()>now)continue;
    count++;
    if(Math.random()<1/count)key=id;
@@ -93,23 +96,66 @@ export function studyService(db,notify){
  async function current(state,now,skip){
   if(active&&active.date===dateKey(now))return active.view;
   if(active)skipped.clear();
-  const row=pick(state,now,skip);
+  const omit=skip?skipped:null;
+  const row=pick(state,now,omit);
   if(!row){skipped.clear();await db('studyActive',null);return null}
   const {deck}=row;
-  const key=chooseCard(row,now,skip);
-  if(lastDeck?.id!==deck.id)lastDeck={id:deck.id,cards:await db('cards:'+deck.id)};
-  const cards=lastDeck.cards;
-  const {front,back,frontImage,backImage}=cards.get(key);
-  const schedule=choices(deck,key,now);
-  const view={token:crypto.randomUUID(),name:deck.name,front,back,frontImage,backImage,seconds:deck.seconds,auto:deck.auto,
-   intervals:[1,2,3,4].map(r=>interval(schedule[r].card.due-now))};
+  const key=chooseCard(row,now,omit);
+  const view=await describe(deck,key,now,crypto.randomUUID());
   active={id:deck.id,key,date:dateKey(now),view,revision:state.revision};
   await db('studyActive',{...active,skipped:[...skipped]});
   return view;
  }
+ async function describe(deck,key,now,token){
+  if(lastDeck?.id!==deck.id)lastDeck={id:deck.id,cards:await db('cards:'+deck.id)};
+  const cards=lastDeck.cards;
+  const {front,back,frontImage,backImage}=cards.get(key);
+  const schedule=choices(deck,key,now);
+  return {token,name:deck.name,front,back,frontImage,backImage,seconds:deck.seconds,auto:deck.auto,
+   intervals:[1,2,3,4].map(r=>interval(schedule[r].card.due-now))};
+ }
+ // Keep only identifiers in the website queue. A card shown in two tabs
+ // shares its token, so a second rating cannot apply twice.
+ let pending;
+ async function website(state,now,m){
+  const day=dateKey(now);
+  if(!pending)pending=await db('studyWindows')||[];
+  const valid=entry=>{
+   if(entry.day!==day)return false;
+   const d=state.decks.find(x=>x.id===entry.id);
+   const progress=d?.progress.get(entry.key);
+   return d?.enabled&&(progress?.reps??0)===entry.reps&&(progress?.due?.getTime()??0)<=now&&
+    (d.days[day]?.ratings.reduce((a,b)=>a+b,0)||0)<d.limit;
+  };
+  pending=pending.filter(valid);
+  const entry=pending.find(x=>x.token===m.token);
+  if(m.type==='studyGrade'||m.type==='studySkip'){
+   if(!entry)return {stale:true};
+   if(m.type==='studyGrade')return entry;
+   if(m.mixed)return {view:null};
+   pending=pending.filter(x=>x!==entry);
+  }else if(entry){
+   return describe(state.decks.find(d=>d.id===entry.id),entry.key,now,entry.token);
+  }
+  const used=new Set(pending.map(x=>x.id+':'+x.key));
+  if(entry)used.add(entry.id+':'+entry.key);
+  const row=pick(state,now,used,state.turn+pending.length);
+  let next;
+  if(row){
+   const key=chooseCard(row,now,used);
+   next={id:row.deck.id,key,reps:row.deck.progress.get(key)?.reps??0,day,token:crypto.randomUUID()};
+  }else{
+   next=pending.shift();
+  }
+  if(next)pending.push(next);
+  if(pending.length>256)pending.shift();
+  await db('studyWindows',pending);
+  const view=next?await describe(state.decks.find(d=>d.id===next.id),next.key,now,next.token):null;
+  return m.type==='studySkip'?{view}:view;
+ }
  async function status(){
   const s=await load(),now=Date.now();
-  return {enabled:s.enabled!==false,rotation:s.rotation,placement:s.placement,decks:s.decks.map(d=>({
+  return {...placementOptions(s),enabled:s.enabled!==false,rotation:s.rotation,placement:s.placement,decks:s.decks.map(d=>({
    id:d.id,source:d.source,name:d.name,fileName:d.fileName,importedAt:d.importedAt,enabled:d.enabled,limit:d.limit,seconds:d.seconds,auto:!!d.auto,
    retention:d.retention,weight:d.weight,cardOrder:d.cardOrder??defaultOrder,count:d.keys.length,...stats(d,now)
   }))};
@@ -118,11 +164,17 @@ export function studyService(db,notify){
   const s=await load(),now=Date.now();
   if(s.enabled===false&&(!manager||!['studyStatus','studySettings','studyDelete'].includes(m.type)))throw Error('Anki is paused.');
   if(!manager&&!s.placement)throw Error('Study on websites is off.');
+  const inline=!manager&&m.inline===true;
+  let web;
+  if(inline&&['studyCard','studyGrade','studySkip'].includes(m.type)){
+   web=await website(s,now,m);
+   if(m.type!=='studyGrade'||web.stale)return web;
+  }
   await restore(s);
   if(m.type==='studyCard')return current(s,now,skipped.size);
   if(m.type==='studySkip'||m.type==='studyGrade'){
-   if(!active||active.view.token!==m.token||active.date!==dateKey(now))return {stale:true};
-   const {id,key}=active;
+   if(!web&&(!active||active.view.token!==m.token||active.date!==dateKey(now)))return {stale:true};
+   const {id,key}=web||active;
    const d=s.decks.find(x=>x.id===id);
    if(m.type==='studySkip'){
     active=null;
@@ -139,10 +191,11 @@ export function studyService(db,notify){
    daily.ratings[m.rating-1]++;daily.seconds+=elapsed;
    d.progress.set(key,schedule[m.rating].card);
    d.days[date]=daily;s.turn++;
-   try{await save(s)}catch(error){
+   try{await save(s,null,true)}catch(error){
     if(old)d.progress.set(key,old);else d.progress.delete(key);
     d.days[date]=prev;s.turn--;cached=null;throw error;
    }
+   if(web)return {view:m.mixed?null:await website(s,now,{type:'studyCard'})};
    return {view:await current(s,now,skipped.size)};
   }
   if(!manager)throw Error('Library only');
@@ -170,6 +223,9 @@ export function studyService(db,notify){
    await save(updated,{id:deck.id,cards});return status();
   }else if(m.type==='studySettings'){
    if(!['due','balanced','weighted'].includes(m.rotation))throw Error('Invalid rotation');
+   const mode=m.mode??placementOptions(s).mode;
+   if(!placementModes.includes(mode))throw Error('Invalid placement');
+   updated.mode=mode;updated.every=bounded(m.every??placementOptions(s).every,2,100);
    updated.enabled=m.enabled!==false;
    updated.rotation=m.rotation;updated.placement=!!m.placement;
    for(const change of m.decks){
@@ -192,6 +248,7 @@ export function studyService(db,notify){
   return {total:decks.length,cards:decks.reduce((n,d)=>n+d.keys.length,0)};
  },async available(){
   const state=await load();
-  return !!(state.enabled!==false&&state.placement&&pick(state,Date.now()));
+  return state.enabled!==false&&state.placement?
+   {...placementOptions(state),ready:!!pick(state,Date.now())}:null;
  }};
 }

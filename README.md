@@ -17,7 +17,14 @@ Reclaim turns ad spaces into reading breaks. See your Readwise highlights, a wor
 
 ## Study Anki decks
 
-In the 1.4.0 preview, open **Library → Anki decks** and choose an `.apkg` file. Review the deck names and counts before importing. Start a study session or enable **Study while browsing** to use the first supported space on each page.
+In the 1.4.0 preview, open **Library → Anki decks** and choose an `.apkg` file. Review the deck names and counts before importing. Start a study session or enable **Study while browsing** and choose a placement mode.
+
+- **Once per page** uses the first supported space.
+- **Every N placements** defaults to every third space. Set the interval from 2 to 100.
+- **Mixed** gives Anki a turn alongside other sources. Grade or skip to return to regular cards.
+- **Study only** reserves all supported spaces for questions and leaves them alone when no cards are ready.
+
+New placements favor different ready questions. Unanswered cards can return and never count as reviews.
 
 Reclaim reads two-field text cards and simple multi-field templates in legacy packages, including PNG diagrams and still frames from GIFs. It skips cloze cards and starts a new schedule on this device. Open a deck to choose **Card order**. The default, **Due first + Shuffle**, prioritizes scheduled reviews and randomizes new cards. **Shuffle** mixes all ready cards and **Sequential** follows import order. Only grading an answer changes its schedule. Under **Imported packages**, each file lists its decks. **Remove** deletes one deck and its local progress. Updating a deck keeps progress for matching cards. Progress stays in your browser and does not sync to Anki.
 

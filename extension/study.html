@@ -19,7 +19,18 @@
 </section><section><fieldset id="preferences"><h2>Study preferences</h2><label for="rotation">Deck order</label>
 <select id="rotation"><option value="due">Due first</option><option value="balanced">Balanced</option><option value="weighted">Weighted</option></select>
 <label><input type="checkbox" id="placement">Study while browsing</label>
-<p>Use the first supported space on each enabled page for the current question. Other spaces keep your usual cards.</p>
+<div id="placementOptions" hidden>
+<label for="mode">Website placement</label>
+<select id="mode">
+<option value="once">Once per page</option>
+<option value="interval">Every N placements</option>
+<option value="mixed">Mixed</option>
+<option value="only">Study only</option>
+</select>
+<div id="interval"><label for="every">Show a question every</label>
+<div class="interval-row"><input id="every" type="number" min="2" max="100" step="1" required value="3"> placements</div></div>
+<p id="modeHint"></p>
+</div>
 </fieldset><button>Save changes</button></section>
 </form>
 <div>

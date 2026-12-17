@@ -32,6 +32,36 @@ function setup(markup,url='https://example.org/sample'){
 function choose(menu,value,id='site-placement'){
  const select=menu.querySelector('#'+id);select.value=value;select.onchange();
 }
+async function studyModes(){
+ for(const [mode,positions] of [['interval',[3,6]],['mixed',[2,4,6]],['only',[1,2,3,4,5,6]]]){
+  const tile='<div class="ad-slot"></div>';
+  const {w,d,roots,runtime}=setup('<main style="background:#191919">'+tile.repeat(6)+'</main>');
+  w.IntersectionObserver=class{observe(){} disconnect(){}};
+  const send=runtime.sendMessage;
+  runtime.sendMessage=async m=>{
+   if(m.type==='studyCard')return {value:{name:'Sample',front:'Question',back:'Answer',token:'t',seconds:0}};
+   const result=await send(m);
+   if(m.type==='feed')Object.assign(result.value,{study:true,placement:{mode,every:3}});
+   return result;
+  };
+  await run(w,source);
+  const tiles=Array.from(d.querySelectorAll('.ad-slot'));
+  const visible=()=>roots.filter(r=>r.host.isConnected&&r.textContent.includes('Show answer'));
+  const slot=r=>r.host.closest('.ad-slot')||r.host.getRootNode().host.closest('.ad-slot');
+  assert.deepEqual(visible().map(r=>tiles.indexOf(slot(r))+1),positions);
+  const style=visible()[0].querySelector('article').style;
+  assert.equal(style.getPropertyValue('--paper'),'transparent');
+  assert.equal(style.getPropertyValue('--ink'),'#fffaf1');
+  if(mode==='interval'){
+   d.querySelector('main').insertAdjacentHTML('afterbegin',tile.repeat(3));
+   await new Promise(resolve=>setTimeout(resolve,400));
+   assert.equal(visible().length,3);
+   assert(visible().some(r=>slot(r)===tiles[2]));
+  }
+  w.close();
+ }
+ console.log('PASS interval, mixed, study only, dark backdrop and scrolling');
+}
 async function mixedStudy(){
  const tick=()=>new Promise(resolve=>setTimeout(resolve,410));
  const tile='<div class="ad-slot"></div>';
@@ -264,6 +294,7 @@ async function redditFeed(){
  delete settings['reclaim-placement:example'];
  await settle();off.w.close();
  await mixedStudy();
+ await studyModes();
  await redditFeed();
  await advancedMarkers();
  await occupiedMarkers();

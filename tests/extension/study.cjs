@@ -132,6 +132,25 @@ async function run(){
   assert.equal((await send('studyCard')).front,'B');
   assert.equal((await send('studySkip',await send('studyCard'))).view.front,'C','new cards shuffled after review');
  }finally{Math.random=random;Date.now=clock}
+ const webCard=(token)=>send('studyCard',{inline:true,token},site);
+ const config=await send('studyStatus');
+ assert.equal(config.mode,'interval');assert.equal(config.every,3);
+ await assert.rejects(send('studySettings',{...config,every:1}));
+ await assert.rejects(send('studySettings',{...config,mode:'invalid'}));
+ await send('studySettings',{...config,placement:true,mode:'only',every:5});
+ const one=await webCard(),two=await webCard();
+ assert.notEqual(one.front,two.front);
+ assert.equal((await webCard(one.token)).front,one.front);
+ await import('../../'+base+'worker.js?webRestart');
+ assert.equal((await webCard(two.token)).token,two.token);
+ const before=await send('studyStatus');
+ assert.equal(before.mode,'only');assert.equal(before.every,5);
+ assert.equal(before.decks[1].reviews,config.decks[1].reviews);
+ const rating={inline:true,token:one.token,rating:3,elapsed:2};
+ await send('studyGrade',rating,site);
+ assert.equal((await send('studyGrade',rating,site)).stale,true);
+ assert.equal((await send('studyStatus')).decks[1].reviews,before.decks[1].reviews+1);
+ console.log('PASS website question rotation, restored tokens, independent grades and interval validation');
  console.log('PASS per-deck card order, skips, due priority, future exclusion, persistence and reimport');
  console.log('PASS legacy and compressed Anki, two decks, skip, restart, duplicate grade, reimport, disable and delete');
 }

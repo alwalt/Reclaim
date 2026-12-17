@@ -10,13 +10,16 @@ const database=new Promise((resolve,reject)=>{
  req.onupgradeneeded=()=>req.result.createObjectStore('library');
  req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
 });
-async function db(key,value,change){
+async function db(key,value,change,grading=false){
  const conn=await database;
  return new Promise((resolve,reject)=>{
   const write=value!==undefined, tx=conn.transaction('library',write?'readwrite':'readonly');
   const store=tx.objectStore('library');
   const r=write?(value===null?store.delete(key):store.put(value,key)):store.get(key);
-  if(write&&key==='study')store.delete('studyActive');
+  if(write&&key==='study'){
+   store.delete('studyActive');
+   if(!grading)store.delete('studyWindows');
+  }
   if(change){
    const id='cards:'+change.id;
    try{if(change.cards)store.put(change.cards,id);else store.delete(id)}
@@ -270,7 +273,8 @@ async function feed(){
  if(!rows.length&&!weather&&!Object.values(config.discoveryChoices||{}).some(Boolean)&&!kinds.some(k=>k!=='easylist'&&config[k])){
   rows.push(...starter);
  }
- return {rows,weather,deck,study:await study.available(),policy:{mix:config.mix,weights:config.weights}};
+ const placement=await study.available();
+ return {rows,weather,deck,study:!!placement?.ready,placement,policy:{mix:config.mix,weights:config.weights}};
 }
 const starter=[
  ['Serendipity','Finding something valuable while looking for something else.'],
