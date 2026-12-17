@@ -20,7 +20,7 @@ input:not([type=checkbox]),select{width:100%}.row>input{flex:1 1 0;width:auto}#w
 #weatherFields .units,#results{margin-top:18px}
 #weatherFields .row button{margin:0;background:#19473b;color:#fff}
 #weatherFields .units label{margin-top:0}
-#weatherFields select{display:block;width:100%}
+#weatherFields #unit{display:block;width:auto;max-width:100%}
 #weatherFields #place{margin:12px 0 0}
 #weatherStatus:empty{display:none}
 select{color-scheme:light;color:#193a35;background-color:#fff;cursor:pointer}
