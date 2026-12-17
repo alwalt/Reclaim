@@ -749,6 +749,7 @@ function sponsoredPlacement(slot,feed){
     rect.width<1||rect.height<1;
  if(hidden&&!owned){
   if(!restore)return {reason:'Hidden sponsored post'};
+  if(crowdsRow(container,slot,item?.host))return {reason:'Would crowd a horizontal row'};
   return {anchor:slot,sponsored:'restored'};
  }
  if(!restore)return {reason:'Sponsored post requires Restore'};
@@ -788,6 +789,18 @@ function emptyChain(slot,own){
   if(el.matches('[role],[tabindex],[aria-live],[contenteditable]')||getComputedStyle(el).backgroundImage?.includes('url('))return false;
  }
  return false;
+}
+// A restored sibling with width:100% can become an extra column beside
+// search results. Existing reserved spaces are fitted separately.
+function crowdsRow(container,anchor,own){
+ const style=getComputedStyle(container);
+ if(!['flex','inline-flex'].includes(style.display)||style.flexDirection.startsWith('column'))return false;
+ return Array.from(container.children).some(child=>{
+  if(child===anchor||child.contains(anchor)||child===own)return false;
+  const css=getComputedStyle(child);
+  if(css.display==='none'||css.position==='absolute'||css.position==='fixed')return false;
+  return css.display==='contents'||child.getBoundingClientRect().width>0;
+ });
 }
 function placement(slot){
  if(slot.localName==='shreddit-ad-post')return redditPlacement(slot);
@@ -849,6 +862,7 @@ function placement(slot){
   const clipped=height===0 && ['hidden','clip'].includes(style.overflowY);
   if(width>=220 && style.visibility==='visible' && style.display!=='none' &&
      style.opacity!=='0' && !clipped){
+   if(crowdsRow(parent,anchor,slots.get(slot)?.host))return {reason:'Would crowd a horizontal row'};
    return {anchor,depth};
   }
   const size=Math.round(width)+'px';

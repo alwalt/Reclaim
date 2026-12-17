@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.1 (unreleased)
+
+- Skip hidden ad placements that would squeeze neighboring content in horizontal rows, including YouTube search results.
+
 ## 1.4.0
 
 ### Study Anki decks while browsing

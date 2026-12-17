@@ -78,6 +78,27 @@ async function independentTimers(){
  w.close();
  console.log('PASS independent Anki timers, visibility, focus, timed reveal and manual reveal');
 }
+async function horizontalRows(){
+ const hidden='<div hidden><div><div><div><div><div class="ad-slot"></div></div></div></div></div></div>';
+ for(const direction of ['row','row-reverse','column']){
+  const {w,d,storage}=setup('<main style="display:flex;flex-direction:'+direction+'"><section>Results</section>'+hidden+
+   '</main><div style="display:flex"><section>Video</section><div class="ad-slot"></div></div>',
+   'https://www.youtube.com/results?search_query=fixture');
+  storage.local.get=async()=>({'reclaim-placement:www.youtube.com':'restore'});
+  await run(w,source);
+  const row=d.querySelector('main');
+  assert.equal(row.children.length,direction==='column'?3:2,direction);
+  assert.equal(d.querySelectorAll('[data-fit]').length,1);
+  if(direction==='column'){
+   row.style.flexDirection='row';
+   w.dispatchEvent(new w.Event('resize'));
+   await new Promise(r=>setTimeout(r,500));
+   assert.equal(row.children.length,2,'Remove restored card when layout becomes horizontal');
+  }
+  w.close();
+ }
+ console.log('PASS YouTube hidden wrappers, horizontal results, reserved slots and responsive layouts');
+}
 async function studyModes(){
  for(const [mode,positions,ankiAlone,weight] of [['interval',[3,6]],['mixed',[2,4,6]],['mixed',[1,2,3,4,5,6],true],['mixed',null,false,2],['mixed',null,false,1]]){
   const tile='<div class="ad-slot"></div>';
@@ -345,6 +366,7 @@ async function redditFeed(){
  delete settings['reclaim-placement:example'];
  await settle();off.w.close();
  await mixedStudy();
+ await horizontalRows();
  await studyModes();
  await independentTimers();
  await redditFeed();
