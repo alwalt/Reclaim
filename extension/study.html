@@ -14,20 +14,20 @@
 <output role="status" id="message"></output><div id="session"></div>
 <div class="grid">
 <form id="settings">
-<section><h2>Imported packages</h2><p>Open a deck to change its settings. Removing a deck clears its local progress and leaves the original file untouched.</p>
+<section><label class="master">Enable Anki cards<input type="checkbox" role="switch" id="anki"></label><p id="paused" hidden>Study sessions and website cards are paused. Decks and progress are saved.</p><h2>Imported packages</h2><p>Open a deck to change its settings. Removing a deck clears its local progress and leaves the original file untouched.</p>
 <div id="decks"></div>
-</section><section><h2>Study preferences</h2><label for="rotation">Deck order</label>
+</section><section><fieldset id="preferences"><h2>Study preferences</h2><label for="rotation">Deck order</label>
 <select id="rotation"><option value="due">Due first</option><option value="balanced">Balanced</option><option value="weighted">Weighted</option></select>
 <label><input type="checkbox" id="placement">Study while browsing</label>
 <p>Use the first supported space on each enabled page for the current question. Other spaces keep your usual cards.</p>
-<button>Save changes</button></section>
+</fieldset><button>Save changes</button></section>
 </form>
 <div>
-<section><h2>Import from Anki</h2>
+<section><fieldset id="importFields"><h2>Import from Anki</h2>
 <p>Choose an .apkg file with one or more decks. Supports two-field text cards and simple multi-field templates with embedded PNG and static GIF diagrams in older packages. Audio and cloze deletions are skipped.</p>
 <input id="file" type="file" accept=".apkg" aria-label="Choose Anki package">
 <div id="preview"></div>
-<p>Schedules start fresh. Cards and progress stay in this browser profile and do not sync to Anki.</p></section>
+<p>Schedules start fresh. Cards and progress stay in this browser profile and do not sync to Anki.</p></fieldset></section>
 <section><h2>How to review</h2><p>Try to recall the answer as the bar shrinks. The timer pauses when you leave. Reveal the answer and choose a rating to schedule the next review with FSRS.</p>
 <p>Skipping, revealing or running out of time leaves the schedule unchanged.</p></section>
 </div></div></main></body></html>

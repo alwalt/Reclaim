@@ -86,13 +86,14 @@ export function studyService(db,notify){
  }
  async function status(){
   const s=await load(),now=Date.now();
-  return {rotation:s.rotation,placement:s.placement,decks:s.decks.map(d=>({
+  return {enabled:s.enabled!==false,rotation:s.rotation,placement:s.placement,decks:s.decks.map(d=>({
    id:d.id,source:d.source,name:d.name,fileName:d.fileName,importedAt:d.importedAt,enabled:d.enabled,limit:d.limit,seconds:d.seconds,auto:!!d.auto,
    retention:d.retention,weight:d.weight,count:d.keys.length,...stats(d,now)
   }))};
  }
  async function action(m,manager){
   const s=await load(),now=Date.now();
+  if(s.enabled===false&&(!manager||!['studyStatus','studySettings','studyDelete'].includes(m.type)))throw Error('Anki is paused.');
   if(!manager&&!s.placement)throw Error('Study on websites is off.');
   await restore(s);
   if(m.type==='studyCard')return current(s,now,skipped.size);
@@ -146,6 +147,7 @@ export function studyService(db,notify){
    await save(updated,{id:deck.id,cards});return status();
   }else if(m.type==='studySettings'){
    if(!['due','balanced','weighted'].includes(m.rotation))throw Error('Invalid rotation');
+   updated.enabled=m.enabled!==false;
    updated.rotation=m.rotation;updated.placement=!!m.placement;
    for(const change of m.decks){
     const deck=updated.decks.find(x=>x.id===change.id);
@@ -165,6 +167,6 @@ export function studyService(db,notify){
   return {total:decks.length,cards:decks.reduce((n,d)=>n+d.keys.length,0)};
  },async available(){
   const state=await load();
-  return !!(state.placement&&pick(state,Date.now()));
+  return !!(state.enabled!==false&&state.placement&&pick(state,Date.now()));
  }};
 }

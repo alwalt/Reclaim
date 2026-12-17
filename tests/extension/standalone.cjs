@@ -99,12 +99,29 @@ async function client(){
  assert(opt.d.querySelector('a[href="https://www.geonames.org/"]'));
  assert.equal(file('THIRD_PARTY_NOTICES.md'),fs.readFileSync('THIRD_PARTY_NOTICES.md','utf8'));
  assert(opt.d.querySelector('#connected').hidden);
+ for(const [toggle,control] of [['weather','city'],['readwise','token'],['discoveries','word']]){
+  const input=opt.d.getElementById(control),switcher=opt.d.getElementById(toggle);
+  assert(input.matches(':disabled'));
+  switcher.click();assert(!input.matches(':disabled'));
+  if(control==='word')input.click();
+  switcher.click();assert(input.matches(':disabled'));
+ }
+ opt.d.getElementById('save').click();
+ await wait(()=>!opt.d.getElementById('save').disabled);
+ const saved=(await ask('status')).config;
+ assert.equal(saved.discoveryChoices.word,true);
+ assert.equal(saved.word,false);
+ assert.equal((await ask('feed')).rows.length,0,'Pausing discoveries keeps starter vocabulary hidden');
+ assert(opt.d.getElementById('word').checked);
+ assert(opt.d.getElementById('word').matches(':disabled'));
+ opt.d.getElementById('word').checked=false; // Restore the fresh-install fixture for the placement tests.
  opt.d.querySelector('#mix').value='weighted';opt.d.querySelector('#save').click();
  await wait(()=>!opt.d.querySelector('#save').disabled);
  assert.equal((await ask('status')).config.mix,'weighted');
  if(firefox){
   const requests=[];
   opt.w.browser.permissions.request=async args=>{requests.push(args);return false};
+  opt.d.getElementById('weather').click();opt.d.getElementById('readwise').click();
   for(const id of ['connect','search']){
    opt.d.getElementById(id).onsubmit({preventDefault(){}});
    await wait(()=>!opt.d.querySelector('#save').disabled);
@@ -242,6 +259,13 @@ async function creditCards(){
     }
    }finally{env.w.close()}
   }
+  const weather=(await ask('status')).config;
+  assert.equal(weather.location.unit,'C');
+  const off=await ask('save',{config:{...weather,weather:false}});
+  assert.deepEqual(off.config.location,weather.location);
+  assert.equal((await ask('feed')).weather,null);
+  await ask('save',{config:{...off.config,weather:true}});
+  assert((await ask('feed')).weather);
  }finally{global.fetch=original}
  console.log('PASS rendered provider credits, source and license links');
 }

@@ -267,7 +267,7 @@ async function feed(){
  }
  let weather=config.weather?await db('weather'):null;
  if(weather&&Date.now()-weather.as_of*1000>=24*hour)weather=null;
- if(!rows.length&&!weather&&!kinds.some(k=>k!=='easylist'&&config[k])){
+ if(!rows.length&&!weather&&!Object.values(config.discoveryChoices||{}).some(Boolean)&&!kinds.some(k=>k!=='easylist'&&config[k])){
   rows.push(...starter);
  }
  return {rows,weather,deck,study:await study.available(),policy:{mix:config.mix,weights:config.weights}};
@@ -360,6 +360,9 @@ async function handle(m,sender){
  }else if(m.type==='save'){
   const old=await settings(),config={...old};
   for(const k of kinds)config[k]=!!m.config[k];
+  // Keep individual preferences separate from the providers eligible for sync.
+  config.discoveryChoices=Object.fromEntries(['history','wikipedia','word'].map(k=>
+   [k,config[k]||!!m.config.discoveryChoices?.[k]]));
   config.readwise=config.readwise&&!!await db('token');
   config.mix=m.config.mix==='weighted'?'weighted':'interleave';
   config.weights={...defaults.weights};

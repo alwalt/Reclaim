@@ -33,7 +33,14 @@ for(const [k,v] of Object.entries({highlight:'Readwise',...labels,weather:'Weath
 let locationChoice=null,choices=[],dirty=false,busy=false;
 const manifest=ext.runtime.getManifest();
 $('version').textContent=manifest.version;
-function changed(){
+function updateControls(){
+ for(const key of ['weather','readwise','discoveries']){
+  $(key+'Fields').disabled=!$(key).checked;
+ }
+}
+function changed(event){
+ updateControls();
+ if(event?.target===$('readwise')&&!$('connect').hidden)return;
  dirty=true;document.body.classList.add('pending');$('saved').textContent='Unsaved changes';
  $('weights').hidden=$('mix').value!=='weighted';
 }
@@ -105,29 +112,30 @@ function render({config,status,connected,selection:data,deckCounts}){
  const f=dirty&&selection&&connected?currentFilters():data.filters;
  selection=data;showFilters(f);
  if(!dirty||!connected)$('reviewMode').value=data.mode;
- describeReview();
  $('matches').textContent=!data.count&&status.readwise.count&&data.mode!=='only'?
   'No highlights match. Clear filters and save to show your whole library.':
   data.mode!=='library'?data.count.toLocaleString()+' highlights in the saved selection.':
   data.count.toLocaleString()+' of '+status.readwise.count.toLocaleString()+' highlights in the saved selection.';
 
- $('connect').hidden=connected;$('connected').hidden=!connected;
+ $('connect').hidden=connected;$('connected').hidden=!connected;$('disconnect').hidden=!connected;
  $('count').textContent=status.readwise.count.toLocaleString()+' highlights';
- $('starter').hidden=keys.some(k=>k!=='easylist'&&config[k]);
+ $('starter').hidden=Object.values(config.discoveryChoices||{}).some(Boolean)||keys.some(k=>k!=='easylist'&&config[k]);
  for(const k of keys){
   const s=status[k],time=s.at?new Date(s.at).toLocaleString():'';
   const stale=s.limitUntil>Date.now()?' · Rate limited. Next attempt available '+new Date(s.limitUntil).toLocaleString():s.error?' · '+s.error+' · Will retry':'';
   $(k+'Status').textContent=(config[k]?(s.partial?'Import in progress':time?'Updated '+time:'Waiting for data')+
     (s.count>0&&k!=='weather'?' · '+s.count+' saved':'')+stale:'Off');
-  if(!dirty)$(k).checked=config[k];
+  if(!dirty)$(k).checked=config.discoveryChoices?.[k]??config[k];
  }
  if(!dirty){
+  $('discoveries').checked=Object.keys(labels).some(k=>config[k]);
   locationChoice=config.location;
   $('unit').value=config.location?.unit||'F';
   $('place').textContent=locationChoice?.name||'No city selected';
   $('mix').value=config.mix;$('weights').hidden=config.mix!=='weighted';
   for(const [k,v] of Object.entries(config.weights))$('weight-'+k).value=v;
  }
+ updateControls();describeReview();
  const errors=keys.filter(k=>config[k]&&status[k].error);
  $('message').textContent=errors.length?'Could not update '+errors.join(', ')+'. Saved cards remain available. Check permissions or try again later.':'';
 }
@@ -161,7 +169,7 @@ async function run(type,payload={},permissions=[]){
  }
 }
 function choose(){
- locationChoice=choices[Number($('places').value)];$('weather').checked=true;
+ locationChoice=choices[Number($('places').value)];
  $('place').textContent=locationChoice.name;changed();
 }
 $('places').onchange=choose;
@@ -175,6 +183,14 @@ $('shuffle').onclick=()=>run('shuffle');
 $('refresh').onclick=()=>run('sync');
 $('save').onclick=()=>{
  const config=Object.fromEntries(keys.map(k=>[k,$(k).checked]));
+ if(config.readwise&&!$('connect').hidden){
+  location.hash='readwise';$('saved').textContent='Connect Readwise first.';return;
+ }
+ if($('discoveries').checked&&!Object.keys(labels).some(k=>config[k])){
+  location.hash='discoveries';$('saved').textContent='Choose at least one discovery source.';return;
+ }
+ config.discoveryChoices=Object.fromEntries(Object.keys(labels).map(k=>[k,config[k]]));
+ if(!$('discoveries').checked)for(const key of Object.keys(labels))config[key]=false;
  if(config.weather&&!locationChoice){location.hash='forecast';$('saved').textContent='Search for a city first.';return}
  config.location=locationChoice?{...locationChoice,unit:$('unit').value}:null;
  config.filters=currentFilters();config.reviewMode=$('reviewMode').value;

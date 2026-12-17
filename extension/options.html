@@ -20,13 +20,13 @@
 <a href="options.html#forecast"><span>Weather<em>Local forecast</em></span><strong id="dash-weather">—</strong></a>
 </section>
 </div>
-<section data-view="readwise" hidden><div class="row"><h2>Account</h2><span id="count"></span></div>
+<section data-view="readwise" hidden><label class="master">Enable Readwise cards<input type="checkbox" role="switch" id="readwise"></label><fieldset id="readwiseFields" disabled><div class="row"><h2>Account</h2><span id="count"></span></div>
 <p>Shuffle your highlights on this device. Daily Review counts each highlight once when you select Next or Mark viewed. Other highlights count after three seconds in view or when you choose Next.</p>
 <p>For personal use under the <a href="https://readwise.io/terms-of-service" target="_blank" rel="noopener noreferrer">Readwise terms</a>. Original authors and publishers retain their rights.</p>
 <form id="connect"><label for="token">Personal access token</label>
 <div class="row"><input id="token" type="password" required autocomplete="off" spellcheck="false" placeholder="Paste your Readwise token"><button>Connect</button></div>
 <p><a href="https://readwise.io/access_token" target="_blank" rel="noreferrer">Get a token ↗</a> · Stored locally in this browser profile. Anyone with access to this profile may be able to read it.</p></form>
-<div id="connected" hidden><label><input type="checkbox" id="readwise">Show highlights</label>
+<div id="connected" hidden>
 <p id="readwiseStatus"></p>
 <label for="reviewMode">Readwise selection</label>
 <select id="reviewMode">
@@ -45,17 +45,17 @@
 <label for="include">Include tags</label><select id="include"></select><div id="includeList"></div>
 <label for="exclude">Exclude tags</label><select id="exclude"></select><div id="excludeList"></div>
 <button class="alt" id="clearFilters">Clear filters</button>
-</details><p role="status" id="matches"></p><button class="alt" id="shuffle">Reshuffle</button> <button class="quiet" id="disconnect">Disconnect &amp; erase</button></div>
+</details><p role="status" id="matches"></p><button class="alt" id="shuffle">Reshuffle</button></div></fieldset><button hidden class="quiet" id="disconnect">Disconnect &amp; erase</button>
 </section>
-<section data-view="discoveries" hidden><h2>Daily sources</h2><p>Updated once a day while the browser is running. Previous cards stay available offline.</p>
-<div id="learning"></div>
+<section data-view="discoveries" hidden><label class="master">Enable discovery cards<input type="checkbox" role="switch" id="discoveries"></label><fieldset id="discoveriesFields" disabled><p>Updated once a day while the browser is running. Previous cards stay available offline.</p>
+<div id="learning"></div></fieldset>
 <p>Adapted excerpts by Wikipedia and Wiktionary contributors. Cards link to the source and <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>.</p></section>
-<section data-view="forecast" hidden><h2>Local forecast</h2><p>Search sends a city name to Open-Meteo. Forecasts use the selected coordinates and refresh every 30 minutes.</p>
-<form id="search"><label for="city">City</label><div class="row"><input id="city" placeholder="e.g. Santa Clara" required minlength="2" maxlength="120"><button class="alt">Search</button></div></form>
+<section data-view="forecast" hidden><label class="master">Enable weather cards<input type="checkbox" role="switch" id="weather"></label><fieldset id="weatherFields" disabled><p>Search sends a city name to Open-Meteo. Forecasts use the selected coordinates and refresh every 30 minutes.</p>
+<form id="search"><label for="city">City or ZIP code</label><div class="row"><input id="city" placeholder="e.g. Santa Clara" required minlength="2" maxlength="120"><button class="alt">Search</button></div></form>
 <div id="results" hidden><label for="places">Choose location</label><select id="places"></select></div>
-<div class="row"><label><input type="checkbox" id="weather">Show local forecast</label>
+<div class="row"><label for="unit">Temperature units</label>
 <select id="unit" aria-label="Temperature"><option value="F">°F · mph</option><option value="C">°C · km/h</option></select></div>
-<p id="place"></p><p id="weatherStatus"></p>
+<p id="place"></p></fieldset><p id="weatherStatus"></p>
 <p>City data by <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a> via <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>. Forecasts and air quality are formatted for cards under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Air quality includes <a href="https://open-meteo.com/en/docs/air-quality-api" target="_blank" rel="noopener noreferrer">CAMS ENSEMBLE</a> data. <a href="https://open-meteo.com/en/terms" target="_blank" rel="noopener noreferrer">Free API for non-commercial use</a>.</p></section>
 <section class="accent" data-view="dashboard"><small>ON THE PAGE</small><h2>Make space for a good idea.</h2><p>Keep your ad blocker on. Select the Reclaim toolbar icon on a website to change placement, inspect a space, or pause cards.</p>
 <a href="preview.html" target="_blank">Open the live test →</a></section>

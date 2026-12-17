@@ -28,16 +28,23 @@ function end(){
  session?.destroy();session=null;$('session').replaceChildren();
  $('start').textContent='Start study session';
 }
+function controls(){
+ const off=!$('anki').checked;
+ $('paused').hidden=!off;
+ for(const field of document.querySelectorAll('fieldset'))field.disabled=off;
+ if(off){end();$('start').disabled=true}
+}
+$('anki').onchange=()=>{controls();if(state)summary(state)};
 function summary(data){
  const enabled=data.decks.filter(d=>d.enabled);
  const due=enabled.reduce((n,d)=>n+Math.min(d.due,Math.max(0,d.limit-d.reviews)),0);
  const done=data.decks.reduce((n,d)=>n+d.reviews,0);
  $('summary').textContent=due+' ready now · '+done+' reviewed today · '+enabled.length+(enabled.length===1?' deck enabled':' decks enabled');
- $('start').disabled=!session&&!due;
+ $('start').disabled=!$('anki').checked||(!session&&!due);
 }
 const readers=[];
 function render(data){
- state=data;dirty=false;summary(data);
+ state=data;dirty=false;$('anki').checked=data.enabled;summary(data);
  $('rotation').value=data.rotation;$('placement').checked=data.placement;
  $('decks').replaceChildren();readers.length=0;
  const packages=new Map();
@@ -53,14 +60,15 @@ function render(data){
   const title=add(detail,'summary');
   const heading=add(title,'span');
   const meta=add(title,'span');meta.className='deck-meta';
-  const enabled=field(detail,'Enabled','checkbox',d.enabled);
-  const name=field(detail,'Deck name','text',d.name);name.maxLength=180;
-  const grid=add(detail,'div');grid.className='controls';
+  const settings=add(detail,'fieldset');
+  const enabled=field(settings,'Enabled','checkbox',d.enabled);
+  const name=field(settings,'Deck name','text',d.name);name.maxLength=180;
+  const grid=add(settings,'div');grid.className='controls';
   const limit=field(grid,'Reviews per day','number',d.limit,1,9999);
   const retention=field(grid,'Retention (%)','number',d.retention,70,97);
   const seconds=field(grid,'Answer timer',[0,5,10,15,30,60],d.seconds);
   const weight=field(grid,'Weight (1–10)','number',d.weight,1,10);
-  const auto=field(detail,'Reveal when time runs out','checkbox',d.auto);
+  const auto=field(settings,'Reveal when time runs out','checkbox',d.auto);
   const stats=add(detail,'p');
   function refresh(item){
    heading.textContent=item.name.split('::').join(' › ');
@@ -81,12 +89,13 @@ function render(data){
   readers.push({id:d.id,refresh,read:()=>({id:d.id,name:name.value,enabled:enabled.checked,
    limit:+limit.value,retention:+retention.value,seconds:+seconds.value,weight:+weight.value,auto:auto.checked})});
  }
+ controls();
  if(!data.decks.length)add($('decks'),'p','Import your first deck to get started.');
 }
 async function refresh(){
  try{
   const data=await call('studyStatus');
-  if(!dirty&&(!state||data.decks.length!==readers.length||data.decks.some((d,i)=>
+  if(!dirty&&(!state||state.enabled!==data.enabled||data.decks.length!==readers.length||data.decks.some((d,i)=>
    d.id!==readers[i].id||d.importedAt!==state.decks[i].importedAt)))render(data);
   else{
    summary(data);
@@ -104,7 +113,7 @@ $('settings').oninput=()=>{dirty=true;message('Unsaved changes')};
 $('settings').onsubmit=async e=>{
  e.preventDefault();
  try{
-  const data=await call('studySettings',{rotation:$('rotation').value,placement:$('placement').checked,decks:readers.map(r=>r.read())});
+  const data=await call('studySettings',{enabled:$('anki').checked,rotation:$('rotation').value,placement:$('placement').checked,decks:readers.map(r=>r.read())});
   end();render(data);message('Study settings saved.');
  }catch(error){message(error.message)}
 };

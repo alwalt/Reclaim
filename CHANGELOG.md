@@ -2,6 +2,8 @@
 
 ## 1.4.0 (unreleased)
 
+- Pause Weather, Readwise, Discoveries or Anki from the top of its page without losing settings or study progress.
+
 - Navigate sources from the dashboard sidebar. See deck imports grouped by filename and remove individual decks.
 
 - Import multiple decks with text and supported diagrams from Anki packages and update matching cards without resetting progress.

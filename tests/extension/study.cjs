@@ -64,6 +64,13 @@ async function run(){
  await assert.rejects(send('studyCard',{},site));
  for(const d of status.decks)d.limit=1;
  await send('studySettings',{...status,placement:true,rotation:'balanced'});
+ const paused=await send('studySettings',{...status,enabled:false,placement:true});
+ assert.equal(paused.enabled,false);
+ assert.equal(paused.placement,true);
+ assert.equal(paused.decks[0].enabled,true);
+ await assert.rejects(send('studyCard',{},site));
+ await assert.rejects(send('studyCard'));
+ await send('studySettings',{...paused,enabled:true});
  await assert.rejects(send('studyStatus',{},site));
  const first=await send('studyCard',{},site);
  assert.equal(first.token,(await send('studyCard')).token);
