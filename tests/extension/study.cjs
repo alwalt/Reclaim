@@ -56,8 +56,10 @@ async function run(){
  assert.deepEqual(modern,legacy);db.close();
  await import('../../'+base+'worker.js');
  const site='https://example.org/';
- for(const deck of legacy.decks)await send('studyImport',{deck});
+ for(const deck of legacy.decks)await send('studyImport',{deck,fileName:'sample.apkg'});
  const status=await send('studyStatus');
+ assert.equal(status.decks[0].fileName,'sample.apkg');
+ assert.ok(status.decks[0].importedAt>0);
  assert.equal(status.decks[0].seconds,15);
  await assert.rejects(send('studyCard',{},site));
  for(const d of status.decks)d.limit=1;
@@ -73,7 +75,9 @@ async function run(){
  assert.equal((await send('studyGrade',grade)).view.name,first.name);
  assert.ok((await send('studyGrade',grade)).stale);
  const d=status.decks[1];
- const updated=await send('studyImport',{id:d.id,deck:legacy.decks[1]});
+ const updated=await send('studyImport',{id:d.id,deck:legacy.decks[1],fileName:'updated.apkg'});
+ assert.equal(updated.decks[1].fileName,'updated.apkg');
+ assert.equal(updated.decks[0].fileName,'sample.apkg');
  assert.equal(updated.decks[1].reviews,1);
  assert.equal(updated.decks[1].studySeconds,7);
  assert.equal(updated.decks[1].due,0);

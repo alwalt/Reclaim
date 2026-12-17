@@ -75,7 +75,13 @@ def build(browser="chrome"):
     for name, path in VENDOR.items():
         shutil.copyfile(src/"node_modules"/path,out/name)
     for name in [*STUDY,"worker.js","sources.js","cosmetic.js","options.html","options.js","options.css","preview.html"]:
-        shutil.copyfile(src/name,out/name)
+        if name in ("options.html", "study.html"):
+            sidebar = (src/"sidebar.html").read_text()
+            if name == "study.html":
+                sidebar = sidebar.replace('data-tab="anki"', 'data-tab="anki" aria-current="page"')
+            (out/name).write_text((src/name).read_text().replace("<!-- sidebar -->", sidebar))
+        else:
+            shutil.copyfile(src/name,out/name)
     for notice in notices:
         shutil.copyfile(root/notice, out/notice)
     policy = escape((root/"PRIVACY.md").read_text())

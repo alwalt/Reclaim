@@ -87,7 +87,7 @@ export function studyService(db,notify){
  async function status(){
   const s=await load(),now=Date.now();
   return {rotation:s.rotation,placement:s.placement,decks:s.decks.map(d=>({
-   id:d.id,source:d.source,name:d.name,enabled:d.enabled,limit:d.limit,seconds:d.seconds,auto:!!d.auto,
+   id:d.id,source:d.source,name:d.name,fileName:d.fileName,importedAt:d.importedAt,enabled:d.enabled,limit:d.limit,seconds:d.seconds,auto:!!d.auto,
    retention:d.retention,weight:d.weight,count:d.keys.length,...stats(d,now)
   }))};
  }
@@ -136,6 +136,10 @@ export function studyService(db,notify){
    const deck=d||{id:crypto.randomUUID(),name:m.deck.name,source:m.deck.source,enabled:true,
     limit:20,seconds:15,retention:90,weight:1,days:{},progress:new Map()};
    if(d&&d.source!==m.deck.source)throw Error('Deck mismatch');
+   if(typeof m.fileName==='string'&&m.fileName){
+    deck.fileName=m.fileName.split(/[\\/]/).pop().slice(0,255);
+    deck.importedAt=now;
+   }
    deck.keys=[...cards.keys()];
    for(const key of deck.progress.keys())if(!cards.has(key))deck.progress.delete(key);
    if(!d)updated.decks.push(deck);
@@ -156,7 +160,10 @@ export function studyService(db,notify){
   await save(updated,m.type==='studyDelete'?{id:d.id}:null);
   return status();
  }
- return {action,async available(){
+ return {action,async counts(){
+  const {decks}=await load();
+  return {total:decks.length,cards:decks.reduce((n,d)=>n+d.keys.length,0)};
+ },async available(){
   const state=await load();
   return !!(state.placement&&pick(state,Date.now()));
  }};

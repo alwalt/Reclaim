@@ -39,3 +39,41 @@ footer{position:fixed;bottom:0;width:100%;background:#fffef9;border-top:1px soli
 #filters select{max-width:100%}
 #filters button{font-size:14px;margin:8px 6px 0 0;white-space:normal;min-width:0;overflow-wrap:anywhere}
 .grid>*{min-width:0}
+
+
+/* Library navigation */
+body{--rail:234px;padding-left:var(--rail)}
+.rail{position:fixed;inset:0 auto 0 0;width:var(--rail);overflow:auto;background:#163e35;color:#fffdf4;display:flex;flex-direction:column;padding:32px 16px 18px}
+.rail .brand{justify-content:flex-start;margin:0 10px 36px}
+.rail a{display:flex;gap:13px;align-items:center;padding:12px 14px;border-radius:9px;font-size:15px;text-decoration:none}
+.rail svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
+.rail a:hover{background:#275247}
+.rail a[aria-current]{background:#e4efda;color:#153e31;font-weight:700}
+.rail small{display:block;margin:28px 14px 9px;color:#a7c9ba;text-transform:uppercase;font-size:10px}
+.rail-end{margin-top:auto;padding-top:36px}
+.rail-end a{color:#d0e5da;font-size:14px}
+.rail-end a:first-child{border-top:1px solid #ffffff40;border-radius:0}
+footer{left:var(--rail);width:calc(100% - var(--rail))}
+.wrap{width:min(91%,1080px)}
+[data-view]:not([data-view=dashboard]){max-width:810px}
+[data-current=dashboard]:not(.pending) footer{display:none}
+[data-current=dashboard] .panels{align-items:start}
+#overview a{line-height:1.4}
+[data-current=dashboard] .panels,[data-current=cards] .panels{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:0 22px}
+#overview a{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px 0;border-top:1px solid #d7dfd7;text-decoration:none;font-size:17px}
+#overview a:hover span{text-decoration:underline}
+#overview em{display:block;color:#526961;font:400 14px/1.6 system-ui}
+#overview strong{font:26px Georgia;text-align:right;overflow-wrap:anywhere}
+#overview strong:after{content:' ›';color:#7a968b}
+@media(max-width:1080px){.grid,[data-current] .panels{display:block}}
+@media(max-width:820px){
+ body{--rail:0px}
+ .rail{position:static;width:100%;padding:14px}
+ .rail .brand{margin:0 6px 10px;font-size:26px}
+ .rail nav,.rail-end{display:flex;flex-wrap:wrap;gap:3px}
+ .rail small,.rail-end a:last-child{display:none}
+ .rail a{font-size:14px;gap:6px;padding:9px}
+ .rail-end{position:absolute;right:10px;top:14px;padding:0}
+ .rail-end a:first-child{border:0}
+ #overview a,.support{flex-wrap:wrap}
+}

@@ -17,9 +17,9 @@ Reclaim turns ad spaces into reading breaks. See your Readwise highlights, a wor
 
 ## Study Anki decks
 
-In the 1.4.0 preview, open **Library → Import and study Anki decks** and choose an `.apkg` file. Review the deck names and counts before importing. Start a study session or enable **Study while browsing** to use the first supported space on each page.
+In the 1.4.0 preview, open **Library → Anki decks** and choose an `.apkg` file. Review the deck names and counts before importing. Start a study session or enable **Study while browsing** to use the first supported space on each page.
 
-Reclaim reads two-field text cards and simple multi-field templates in legacy packages, including PNG diagrams and still frames from GIFs. It skips cloze cards and starts a new schedule on this device. Only grading an answer changes its schedule. Updating a deck keeps progress for matching cards. Progress stays in your browser and does not sync to Anki.
+Reclaim reads two-field text cards and simple multi-field templates in legacy packages, including PNG diagrams and still frames from GIFs. It skips cloze cards and starts a new schedule on this device. Only grading an answer changes its schedule. Under **Imported packages**, each file lists its decks. **Remove** deletes one deck and its local progress. Updating a deck keeps progress for matching cards. Progress stays in your browser and does not sync to Anki.
 
 ## Get started
 
@@ -51,7 +51,7 @@ Choose which sources appear and how often you see them. The Firefox preview belo
 
 Click the Reclaim icon to inspect a placement, change how cards look, pause a site or add a rule.
 
-**Add EasyList rules (recommended)** is on by default. In **Restore hidden spaces**, Reclaim can replace ads that have already loaded when their containers match EasyList. Choose **Fill existing spaces** to leave occupied slots alone. To use only [built-in](rules/README.md) and personal rules, clear the checkbox in **Library → Placement rules** and save.
+**Add EasyList rules (recommended)** is on by default. In **Restore hidden spaces**, Reclaim can replace ads that have already loaded when their containers match EasyList. Choose **Fill existing spaces** to leave occupied slots alone. To use only [built-in](rules/README.md) and personal rules, clear the checkbox in **Library → Cards & rules → Placement rules** and save.
 
 ## On the roadmap
 

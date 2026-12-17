@@ -10,7 +10,7 @@ from tools.build_extension import root, version, STUDY, VENDOR
 
 # Only build inputs belong here. Never include local profiles or submission notes.
 INPUTS = (
-    "extension/package.json", "extension/package-lock.json",
+    "extension/sidebar.html", "extension/package.json", "extension/package-lock.json",
     *(f"extension/{name}" for name in STUDY),
     *(f"extension/node_modules/{path}" for path in VENDOR.values()),
     "LICENSE", "PRIVACY.md", "THIRD_PARTY_NOTICES.md", "tools/placement_rules.py",

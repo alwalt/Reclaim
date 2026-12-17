@@ -11,3 +11,15 @@ summary{font-weight:650;cursor:pointer}
 #message{display:block;overflow-wrap:anywhere}
 #message:not(:empty){padding-bottom:16px}
 #summary{font-variant-numeric:tabular-nums}
+
+
+.package{border-top:1px solid #c9d7ce;padding:18px 0 0}
+.package h3{margin:0;font-size:14px;overflow-wrap:anywhere;color:#526961}
+.deck-row{display:flex;align-items:flex-start;gap:12px;padding:14px 0}
+.deck-row+ .deck-row{border-top:1px solid #e1e8e0}
+.deck-row summary{font-size:16px}
+.deck-row details{border:0;padding:0;min-width:0;flex:1}
+.deck-row .danger{font-size:13px;padding:7px 10px}
+.deck-meta{display:block;font-size:13px;color:#526961;margin:5px 0;font-weight:400}
+.deck-row details[open] summary{margin-bottom:16px}
+@media(max-width:560px){.deck-row{display:block}}

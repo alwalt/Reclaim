@@ -237,7 +237,7 @@ async function summary(){
  }
  const selected=selectionFor(b);
  const books=[...titles].sort((a,b)=>a[1].localeCompare(b[1]));
- return {config,status,connected:Boolean(await db('token')),selection:{
+ return {config,status,deckCounts:await study.counts(),connected:Boolean(await db('token')),selection:{
   books,tags:[...tags].sort(),filters:filters(b.filters),count:selected.count,
   reviewId:b.review?.id,progress:reviewProgress(b),mode:b.reviewMode||'library',daily:selected.daily,reviewDay:b.review?.day,reviewSize:b.review?.ids.length
  }};
@@ -321,7 +321,7 @@ async function handle(m,sender){
   if(!m.library||m.library!==b.library||!reviewProgress(b)?.ready)return false;
   return completeReview(b.review.id);
  }
- if(sender.url!==ext.runtime.getURL('options.html'))throw Error('Options only');
+ if(sender.url?.split('#')[0]!==ext.runtime.getURL('options.html'))throw Error('Options only');
  if(m.type==='completeReview'){
   let message;
   try{

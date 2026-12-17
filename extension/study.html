@@ -7,16 +7,16 @@
 <script defer src="study-card.js"></script><script defer src="study-page.js"></script>
 </head>
 <body>
-<header><div class="wrap"><div class="brand"><img src="icon48.png" width="36" height="36" alt="">Reclaim</div><a href="options.html">← Library</a></div></header>
+<!-- sidebar -->
 <main class="wrap">
 <div class="intro"><div><small>FLASHCARDS &nbsp; / &nbsp; THIS BROWSER</small>
-<h1>Study</h1><p id="summary"></p></div><button id="start" disabled>Start study session</button></div>
+<h1>Anki decks</h1><p id="summary"></p></div><button id="start" disabled>Start study session</button></div>
 <output role="status" id="message"></output><div id="session"></div>
 <div class="grid">
 <form id="settings">
-<section><h2>Your decks</h2><p>Choose which decks to study. Open a deck to adjust its settings.</p>
+<section><h2>Imported packages</h2><p>Open a deck to change its settings. Removing a deck clears its local progress and leaves the original file untouched.</p>
 <div id="decks"></div>
-<label for="rotation">Deck order</label>
+</section><section><h2>Study preferences</h2><label for="rotation">Deck order</label>
 <select id="rotation"><option value="due">Due first</option><option value="balanced">Balanced</option><option value="weighted">Weighted</option></select>
 <label><input type="checkbox" id="placement">Study while browsing</label>
 <p>Use the first supported space on each enabled page for the current question. Other spaces keep your usual cards.</p>

@@ -2,6 +2,8 @@
 
 ## 1.4.0 (unreleased)
 
+- Navigate sources from the dashboard sidebar. See deck imports grouped by filename and remove individual decks.
+
 - Import multiple decks with text and supported diagrams from Anki packages and update matching cards without resetting progress.
 - Study in the Library or dedicate one space per page to flashcards. Set a countdown and optional answer reveal per deck.
 - Schedule reviews locally with FSRS. Choose deck order, daily review limits and retention targets, and see daily ratings and study time.

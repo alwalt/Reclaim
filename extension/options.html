@@ -3,17 +3,24 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Reclaim · Library</title><link rel="stylesheet" href="options.css"></head>
 <body>
-<header><div class="wrap"><div class="brand"><img src="icon48.png" width="36" height="36" alt="">Reclaim</div>
-<a href="preview.html" target="_blank">Preview cards ↗</a></div></header>
+<!-- sidebar -->
 <main class="wrap">
 <div class="intro"><div><small>THIS BROWSER &nbsp; / &nbsp; <span id="version"></span></small>
-<h1>Your library</h1><p>Choose what fills empty ad spaces. Open Reclaim on a page with <kbd>Ctrl + Shift + Y</kbd>.</p></div>
+<h1>Dashboard</h1><p id="subtitle"></p></div>
 <button id="refresh">Refresh now</button></div>
 <output id="message" role="status"></output>
-<section class="callout" id="starter"><b>Try it offline</b> · Five vocabulary cards are ready. Connect a source to replace this starter collection.</section>
-<div class="grid">
-<div>
-<section><div class="row"><h2>Readwise</h2><span id="count"></span></div>
+<div data-view="dashboard"><section class="callout" id="starter"><b>Try it offline</b> · Five vocabulary cards are ready. Connect a source to replace this starter collection.</section></div>
+<div class="panels">
+<div data-view="dashboard">
+<section id="overview">
+<h2>In your library</h2>
+<a href="options.html#readwise"><span>Readwise<em>Highlights</em></span><strong id="dash-readwise">—</strong></a>
+<a href="study.html"><span>Anki decks<em id="dash-decks">Flashcards</em></span><strong id="dash-anki">—</strong></a>
+<a href="options.html#discoveries"><span>Daily discoveries<em>History, Wikipedia and vocabulary</em></span><strong id="dash-daily">—</strong></a>
+<a href="options.html#forecast"><span>Weather<em>Local forecast</em></span><strong id="dash-weather">—</strong></a>
+</section>
+</div>
+<section data-view="readwise" hidden><div class="row"><h2>Account</h2><span id="count"></span></div>
 <p>Shuffle your highlights on this device. Daily Review counts each highlight once when you select Next or Mark viewed. Other highlights count after three seconds in view or when you choose Next.</p>
 <p>For personal use under the <a href="https://readwise.io/terms-of-service" target="_blank" rel="noopener noreferrer">Readwise terms</a>. Original authors and publishers retain their rights.</p>
 <form id="connect"><label for="token">Personal access token</label>
@@ -40,35 +47,33 @@
 <button class="alt" id="clearFilters">Clear filters</button>
 </details><p role="status" id="matches"></p><button class="alt" id="shuffle">Reshuffle</button> <button class="quiet" id="disconnect">Disconnect &amp; erase</button></div>
 </section>
-<section><h2>Daily discoveries</h2><p>Updated once a day while the browser is running. Previous cards stay available offline.</p>
+<section data-view="discoveries" hidden><h2>Daily sources</h2><p>Updated once a day while the browser is running. Previous cards stay available offline.</p>
 <div id="learning"></div>
 <p>Adapted excerpts by Wikipedia and Wiktionary contributors. Cards link to the source and <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>.</p></section>
-<section><h2>Weather</h2><p>Search sends a city name to Open-Meteo. Forecasts use the selected coordinates and refresh every 30 minutes.</p>
+<section data-view="forecast" hidden><h2>Local forecast</h2><p>Search sends a city name to Open-Meteo. Forecasts use the selected coordinates and refresh every 30 minutes.</p>
 <form id="search"><label for="city">City</label><div class="row"><input id="city" placeholder="e.g. Santa Clara" required minlength="2" maxlength="120"><button class="alt">Search</button></div></form>
 <div id="results" hidden><label for="places">Choose location</label><select id="places"></select></div>
 <div class="row"><label><input type="checkbox" id="weather">Show local forecast</label>
 <select id="unit" aria-label="Temperature"><option value="F">°F · mph</option><option value="C">°C · km/h</option></select></div>
 <p id="place"></p><p id="weatherStatus"></p>
 <p>City data by <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a> via <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>. Forecasts and air quality are formatted for cards under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Air quality includes <a href="https://open-meteo.com/en/docs/air-quality-api" target="_blank" rel="noopener noreferrer">CAMS ENSEMBLE</a> data. <a href="https://open-meteo.com/en/terms" target="_blank" rel="noopener noreferrer">Free API for non-commercial use</a>.</p></section>
-</div>
-<div>
-<section class="accent"><small>ON THE PAGE</small><h2>Make space for a good idea.</h2><p>Keep your ad blocker on. Select the Reclaim toolbar icon on a website to change placement, inspect a space, or pause cards.</p>
+<section class="accent" data-view="dashboard"><small>ON THE PAGE</small><h2>Make space for a good idea.</h2><p>Keep your ad blocker on. Select the Reclaim toolbar icon on a website to change placement, inspect a space, or pause cards.</p>
 <a href="preview.html" target="_blank">Open the live test →</a></section>
-<section><h2>Flashcards</h2><a href="study.html" target="_blank" rel="noopener">Import and study Anki decks →</a></section>
+<div data-view="cards" hidden>
 <section><h2>Card mix</h2><label for="mix">Rotation</label>
 <select id="mix"><option value="interleave">Take turns</option><option value="weighted">Set relative weights</option></select>
 <div id="weights" hidden><p>A weight of 4 appears twice as often as 2. Only enabled sources count.</p></div></section>
-<section><h2>Placement rules</h2>
+</div><div data-view="cards" hidden><section><h2>Placement rules</h2>
 <label><input type="checkbox" id="easylist" checked>Add EasyList rules (recommended)</label>
 <p>Download extra rules daily to recognize ad spaces on more sites. Built-in rules still work with this off.</p><p id="easylistStatus"></p>
 <p class="credits">Adapted from <a href="https://easylist.to/" target="_blank" rel="noopener noreferrer">EasyList</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a></p></section>
 <section><h2>Local storage</h2><p><a href="privacy.html" target="_blank" rel="noopener noreferrer">Privacy policy</a></p><p>Each browser keeps its own library and preferences. Removing this extension removes local data. Your Readwise account stays intact.</p>
 </section>
 </div></div>
-<section class="support">
+<section data-view="dashboard" class="support">
 <div><h2>Enjoying Reclaim?</h2><p>Help keep Reclaim free and open source.</p></div>
 <a href="https://buymeacoffee.com/alwalt" target="_blank" rel="noopener noreferrer">☕︎ Buy me a coffee ↗</a>
 </section>
 </main>
-<footer><div class="wrap"><span id="saved" role="status">Saved on this device</span><button id="save">Save sources &amp; mix</button></div></footer>
+<footer><div class="wrap"><span id="saved" role="status">Saved on this device</span><button id="save">Save changes</button></div></footer>
 <script src="options.js" type="module"></script></body></html>

@@ -40,9 +40,19 @@ function render(data){
  state=data;dirty=false;summary(data);
  $('rotation').value=data.rotation;$('placement').checked=data.placement;
  $('decks').replaceChildren();readers.length=0;
+ const packages=new Map();
  for(const d of data.decks){
-  const detail=add($('decks'),'details');
-  const title=add(detail,'summary',d.name+' · '+d.count+' cards · '+d.due+' due');
+  let group=packages.get(d.fileName);
+  if(!group){
+   group=add($('decks'),'div');group.className='package';
+   add(group,'h3',d.fileName||'Earlier imports · filename unavailable');
+   packages.set(d.fileName,group);
+  }
+  const row=add(group,'div');row.className='deck-row';
+  const detail=add(row,'details');
+  const title=add(detail,'summary');
+  const heading=add(title,'span');
+  const meta=add(title,'span');meta.className='deck-meta';
   const enabled=field(detail,'Enabled','checkbox',d.enabled);
   const name=field(detail,'Deck name','text',d.name);name.maxLength=180;
   const grid=add(detail,'div');grid.className='controls';
@@ -53,15 +63,19 @@ function render(data){
   const auto=field(detail,'Reveal when time runs out','checkbox',d.auto);
   const stats=add(detail,'p');
   function refresh(item){
-   title.textContent=item.name+' · '+item.count+' cards · '+item.due+' due'+(item.enabled?'':' · Off');
+   heading.textContent=item.name.split('::').join(' › ');
+   meta.textContent=item.count+' cards · '+item.due+' due'+(item.enabled?'':' · Off')+
+    (item.importedAt?' · Imported '+new Date(item.importedAt).toLocaleDateString():'');
    stats.textContent='Today · '+item.reviews+' of '+item.limit+' reviews · '+item.studySeconds+'s thinking time · '+
     ['Again','Hard','Good','Easy'].map((s,i)=>s+' '+item.ratings[i]).join(' / ');
   }
   refresh(d);
-  const remove=add(detail,'button','Delete deck');remove.type='button';remove.className='danger';
+  const remove=add(row,'button','Remove');
+  remove.setAttribute('aria-label','Remove '+d.name);
+  remove.type='button';remove.className='danger';
   remove.onclick=async()=>{
    if(dirty)return message('Save your changes first.');
-   if(!confirm('Delete “'+d.name+'” and its local review history?'))return;
+   if(!confirm('Remove “'+d.name+'” and its local review history?'))return;
    try{end();render(await call('studyDelete',{id:d.id}));message('Deck deleted.')}catch(e){message(e.message)}
   };
   readers.push({id:d.id,refresh,read:()=>({id:d.id,name:name.value,enabled:enabled.checked,
@@ -72,7 +86,8 @@ function render(data){
 async function refresh(){
  try{
   const data=await call('studyStatus');
-  if(!dirty&&(!state||data.decks.map(d=>d.id).join()!==readers.map(r=>r.id).join()))render(data);
+  if(!dirty&&(!state||data.decks.length!==readers.length||data.decks.some((d,i)=>
+   d.id!==readers[i].id||d.importedAt!==state.decks[i].importedAt)))render(data);
   else{
    summary(data);
    for(const d of data.decks)readers.find(r=>r.id===d.id)?.refresh(d);
@@ -136,7 +151,7 @@ $('file').onchange=async()=>{
    save.disabled=input.disabled=true;end();
    try{
     for(const {deck,select} of chosen){
-     render(await call('studyImport',{deck,id:select.value==='new'?null:select.value}));
+     render(await call('studyImport',{deck,fileName:file.name,id:select.value==='new'?null:select.value}));
      select.value='';select.disabled=true;
     }
     area.replaceChildren();message('Imported '+chosen.length+(chosen.length===1?' deck.':' decks.'));
@@ -150,3 +165,5 @@ api.storage.onChanged.addListener(changes=>{
  if(changes.libraryRevision)refresh();
 });
 setInterval(()=>{if(!document.hidden)refresh()},60000);
+
+window.addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();event.returnValue=true}});

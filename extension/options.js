@@ -34,7 +34,7 @@ let locationChoice=null,choices=[],dirty=false,busy=false;
 const manifest=ext.runtime.getManifest();
 $('version').textContent=manifest.version;
 function changed(){
- dirty=true;$('saved').textContent='Unsaved changes';
+ dirty=true;document.body.classList.add('pending');$('saved').textContent='Unsaved changes';
  $('weights').hidden=$('mix').value!=='weighted';
 }
 for(const field of document.querySelectorAll('input:not(#token,#city),select'))field.addEventListener('change',changed);
@@ -95,7 +95,13 @@ function describeReview(){
 $('reviewMode').onchange=describeReview;
 $('readwise').addEventListener('change',describeReview);
 $('finishReview').onclick=()=>run('completeReview',{reviewId:selection.reviewId},['readwise']);
-function render({config,status,connected,selection:data}){
+function render({config,status,connected,selection:data,deckCounts}){
+ $('dash-readwise').textContent=status.readwise.count.toLocaleString();
+ $('dash-daily').textContent=Object.keys(labels).reduce((n,key)=>n+(config[key]?status[key].count:0),0).toLocaleString();
+ $('dash-weather').textContent=config.weather?config.location?.name||'On':'Off';
+ $('dash-anki').textContent=(deckCounts?.cards||0).toLocaleString();
+ const n=deckCounts?.total||0;
+ $('dash-decks').textContent=n?'Flashcards across '+n+(n===1?' deck':' decks'):'Import an .apkg file';
  const f=dirty&&selection&&connected?currentFilters():data.filters;
  selection=data;showFilters(f);
  if(!dirty||!connected)$('reviewMode').value=data.mode;
@@ -142,7 +148,7 @@ async function run(type,payload={},permissions=[]){
    choices.forEach((choice,i)=>el('option',$('places'),choice.name).value=i);
    choose();
   }else{
-   if(type==='save')dirty=false;
+   if(type==='save'){dirty=false;document.body.classList.remove('pending')}
    if(type==='disconnect'||type==='connect')$('readwise').checked=reply.value.config.readwise;
    render(reply.value);
    if(type==='completeReview')$('reviewResult').textContent=reply.value.message;
@@ -169,7 +175,7 @@ $('shuffle').onclick=()=>run('shuffle');
 $('refresh').onclick=()=>run('sync');
 $('save').onclick=()=>{
  const config=Object.fromEntries(keys.map(k=>[k,$(k).checked]));
- if(config.weather&&!locationChoice){$('saved').textContent='Search for a city first.';return}
+ if(config.weather&&!locationChoice){location.hash='forecast';$('saved').textContent='Search for a city first.';return}
  config.location=locationChoice?{...locationChoice,unit:$('unit').value}:null;
  config.filters=currentFilters();config.reviewMode=$('reviewMode').value;
  config.mix=$('mix').value;
@@ -178,3 +184,28 @@ $('save').onclick=()=>{
 };
 ext.storage.onChanged.addListener(changes=>{if(!busy&&changes.libraryRevision)run('status')});
 run('status');
+
+const views={
+ dashboard:['Dashboard','Your saved cards and sources in this browser.'],
+ readwise:['Readwise','Connect your account and choose which highlights appear.'],
+ discoveries:['Discoveries','Pick something new to learn each day.'],
+ forecast:['Weather','Choose a location and temperature units.'],
+ cards:['Cards & rules','Adjust rotation and how Reclaim finds ad spaces.']
+};
+function showView(){
+ const key=location.hash.slice(1);
+ const view=Object.hasOwn(views,key)?key:'dashboard';
+ const [title,description]=views[view];
+ document.title='Reclaim · '+title;
+ document.querySelector('h1').textContent=title;
+ $('subtitle').textContent=description;
+ for(const panel of document.querySelectorAll('[data-view]'))panel.hidden=panel.dataset.view!==view;
+ for(const link of document.querySelectorAll('[data-tab]')){
+  if(link.dataset.tab===view)link.setAttribute('aria-current','page');
+  else link.removeAttribute('aria-current');
+ }
+ document.body.dataset.current=view;
+}
+window.addEventListener('hashchange',()=>{showView();window.scrollTo(0,0)});
+window.addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();event.returnValue=true}});
+showView();
