@@ -975,8 +975,7 @@ function scan(){
 }
 function scanSlots(){
  const mode=!isPreview&&feed?.study?(feed.placement?.mode||'once'):'off';
- const only=!isPreview&&feed?.placement?.mode==='only';
- const pageKey=JSON.stringify([location.pathname,mode,feed?.placement?.every,only]);
+ const pageKey=JSON.stringify([location.pathname,mode,feed?.placement?.every]);
  if(studyPage!==pageKey){
   studyPage=pageKey;studyNumbers=new WeakMap();studyCount=0;
  }
@@ -1004,11 +1003,10 @@ function scanSlots(){
   if(reason||anchors.has(anchor)){skip(slot,reason||'Shared wrapper');continue}
   if(cfg.limit>0&&planned.size>=cfg.limit){skip(slot,'Page limit reached');continue}
   startSources();
-  if(only&&!feed.study){skip(slot,'No study cards due');continue}
   if(!studyNumbers.has(slot))studyNumbers.set(slot,++studyCount);
   const number=studyNumbers.get(slot);
   const mixed=mode==='mixed'&&cards.length>0;
-  const study=mode==='only'||(mode==='once'&&number===1)||
+  const study=(mode==='once'&&number===1)||
    (mode==='interval'&&number%feed.placement.every===0)||(mode==='mixed'&&!mixed);
   if(!study&&!cards.length){skip(slot,'No cards configured');continue}
   if(!study&&!mixed&&!slots.has(slot)&&cards.every(c=>c.deck)&&shufflePool.length&&!samePage(shufflePool[0].deck,progress())){

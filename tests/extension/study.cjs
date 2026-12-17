@@ -144,7 +144,7 @@ async function run(){
  await import('../../'+base+'worker.js?webRestart');
  assert.equal((await webCard(two.token)).token,two.token);
  const before=await send('studyStatus');
- assert.equal(before.mode,'only');assert.equal(before.every,5);
+ assert.equal(before.mode,'mixed','legacy Study only maps to Mixed');assert.equal(before.every,5);
  assert.equal(before.decks[1].reviews,config.decks[1].reviews);
  const rating={inline:true,token:one.token,rating:3,elapsed:2};
  await send('studyGrade',rating,site);

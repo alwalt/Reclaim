@@ -33,7 +33,7 @@ function choose(menu,value,id='site-placement'){
  const select=menu.querySelector('#'+id);select.value=value;select.onchange();
 }
 async function studyModes(){
- for(const [mode,positions] of [['interval',[3,6]],['mixed',[2,4,6]],['only',[1,2,3,4,5,6]]]){
+ for(const [mode,positions,ankiAlone] of [['interval',[3,6]],['mixed',[2,4,6]],['mixed',[1,2,3,4,5,6],true]]){
   const tile='<div class="ad-slot"></div>';
   const {w,d,roots,runtime}=setup('<main style="background:#191919">'+tile.repeat(6)+'</main>');
   w.IntersectionObserver=class{observe(){} disconnect(){}};
@@ -41,7 +41,10 @@ async function studyModes(){
   runtime.sendMessage=async m=>{
    if(m.type==='studyCard')return {value:{name:'Sample',front:'Question',back:'Answer',token:'t',seconds:0}};
    const result=await send(m);
-   if(m.type==='feed')Object.assign(result.value,{study:true,placement:{mode,every:3}});
+   if(m.type==='feed'){
+    if(ankiAlone)result.value.rows=[];
+    Object.assign(result.value,{study:true,placement:{mode,every:3}});
+   }
    return result;
   };
   await run(w,source);
@@ -60,7 +63,7 @@ async function studyModes(){
   }
   w.close();
  }
- console.log('PASS interval, mixed, study only, dark backdrop and scrolling');
+ console.log('PASS interval, mixed with and without other sources, dark backdrop and scrolling');
 }
 async function mixedStudy(){
  const tick=()=>new Promise(resolve=>setTimeout(resolve,410));

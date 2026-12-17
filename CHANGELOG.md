@@ -2,6 +2,8 @@
 
 ## 1.4.0 (unreleased)
 
+- Mixed replaces Study only and respects your enabled sources. Turn off other sources for Anki alone.
+
 - Choose how often Anki appears while browsing. Website flashcards follow the card background setting and rotate through eligible questions without grading them.
 
 - Keep Once per page stable on scrolling feeds, improve preview contrast, and separate weather settings, dropdowns and action buttons.

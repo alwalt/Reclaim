@@ -21,8 +21,7 @@ In the 1.4.0 preview, open **Library → Anki decks** and choose an `.apkg` file
 
 - **Once per page** uses the first supported space.
 - **Every N placements** defaults to every third space. Set the interval from 2 to 100.
-- **Mixed** gives Anki a turn alongside other sources. Grade or skip to return to regular cards.
-- **Study only** reserves all supported spaces for questions and leaves them alone when no cards are ready.
+- **Mixed** gives Anki a turn alongside other sources. To fill every eligible space with questions, turn off the other sources. Spaces stay untouched when no questions are due.
 
 New placements favor different ready questions. Unanswered cards can return and never count as reviews.
 

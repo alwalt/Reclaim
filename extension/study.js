@@ -1,7 +1,8 @@
 import {fsrs,createEmptyCard} from './fsrs.js';
 
-const placementModes=['once','interval','mixed','only'];
-const placementOptions=s=>({mode:s.mode??'interval',every:s.every??3});
+const placementModes=['once','interval','mixed'];
+const placementMode=mode=>mode==='only'?'mixed':mode; // Earlier previews offered Study only.
+const placementOptions=s=>({mode:placementMode(s.mode)??'interval',every:s.every??3});
 const defaultOrder='dueShuffle';
 function dateKey(t){
  const d=new Date(t);
@@ -223,7 +224,7 @@ export function studyService(db,notify){
    await save(updated,{id:deck.id,cards});return status();
   }else if(m.type==='studySettings'){
    if(!['due','balanced','weighted'].includes(m.rotation))throw Error('Invalid rotation');
-   const mode=m.mode??placementOptions(s).mode;
+   const mode=placementMode(m.mode)??placementOptions(s).mode;
    if(!placementModes.includes(mode))throw Error('Invalid placement');
    updated.mode=mode;updated.every=bounded(m.every??placementOptions(s).every,2,100);
    updated.enabled=m.enabled!==false;
