@@ -32,6 +32,36 @@ function setup(markup,url='https://example.org/sample'){
 function choose(menu,value,id='site-placement'){
  const select=menu.querySelector('#'+id);select.value=value;select.onchange();
 }
+async function mixedStudy(){
+ const tick=()=>new Promise(resolve=>setTimeout(resolve,410));
+ const tile='<div class="ad-slot"></div>';
+ const {w,d,roots,runtime,menus}=setup('<main>'+tile+tile+'</main>');
+ w.IntersectionObserver=class{observe(){} disconnect(){}};
+ const send=runtime.sendMessage;
+ runtime.sendMessage=async m=>{
+  if(m.type==='studyCard')return {value:{name:'Sample',front:'Question',back:'Answer',token:'1',seconds:0}};
+  const result=await send(m);
+  if(m.type==='feed')result.value.study=true;
+  return result;
+ };
+ await run(w,source);
+ const main=d.querySelector('main'),first=main.firstElementChild;
+ const active=()=>roots.filter(r=>r.host.isConnected&&r.host.hasAttribute('data-fit'));
+ const study=()=>active().filter(r=>r.textContent.includes('Show answer'));
+ assert.equal(active().length,2);assert.equal(study().length,1);
+ main.insertAdjacentHTML('afterbegin',tile);await tick();
+ assert.equal(study().length,1);assert.equal(study()[0].host.parentElement,first);
+ first.remove();main.insertAdjacentHTML('beforeend',tile);await tick();
+ assert.equal(active().length,3);assert.equal(study().length,0);
+ main.replaceChildren();main.insertAdjacentHTML('beforeend',tile);await tick();
+ assert.equal(active().length,1);assert.equal(study().length,0);
+ menus.Reclaim();await settle();
+ const preview=roots.find(r=>r.host.closest('dialog')&&r.querySelector('article'));
+ assert.equal(preview.querySelector('article').style.color,'rgb(25, 58, 53)');
+ assert.equal(preview.host.style.backgroundColor,'rgb(250, 249, 245)');
+ w.close();
+ console.log('PASS stable Anki placement across scrolling feeds, regular cards and menu contrast');
+}
 async function redditFeed(){
  const modeKey='reclaim-placement:www.reddit.com';
  settings[modeKey]='restore';
@@ -233,6 +263,7 @@ async function redditFeed(){
  assert.match(off.d.querySelector('#reclaim-preview-status').textContent,/Placement is off/);
  delete settings['reclaim-placement:example'];
  await settle();off.w.close();
+ await mixedStudy();
  await redditFeed();
  await advancedMarkers();
  await occupiedMarkers();

@@ -33,9 +33,11 @@ for(const [k,v] of Object.entries({highlight:'Readwise',...labels,weather:'Weath
 let locationChoice=null,choices=[],dirty=false,busy=false;
 const manifest=ext.runtime.getManifest();
 $('version').textContent=manifest.version;
+let savedWeather=false;
 function updateControls(){
  for(const key of ['weather','readwise','discoveries']){
   $(key+'Fields').disabled=!$(key).checked;
+  if(key==='weather')$('weatherStatus').hidden=!$(key).checked||!savedWeather;
  }
 }
 function changed(event){
@@ -105,6 +107,7 @@ $('finishReview').onclick=()=>run('completeReview',{reviewId:selection.reviewId}
 function render({config,status,connected,selection:data,deckCounts}){
  $('dash-readwise').textContent=status.readwise.count.toLocaleString();
  $('dash-daily').textContent=Object.keys(labels).reduce((n,key)=>n+(config[key]?status[key].count:0),0).toLocaleString();
+ savedWeather=config.weather;
  $('dash-weather').textContent=config.weather?config.location?.name||'On':'Off';
  $('dash-anki').textContent=(deckCounts?.cards||0).toLocaleString();
  const n=deckCounts?.total||0;

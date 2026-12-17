@@ -59,6 +59,8 @@ let cfg=readPref(key,{}),weather='';
 const excluded=()=> (cfg.exclusions||[]).some(name=>site===name||site.endsWith('.'+name));
 
 const slots=new Map();
+// Reserve a single marker per page. Infinite feeds remove and reorder old posts.
+let studyPath=location.pathname,studyClaimed=false;
 const modeKey=site==='www.nytimes.com'?'reclaim-placement':'reclaim-placement:'+site;
 const modes=[['off','Off'],['fill','Fill existing spaces'],['restore','Restore hidden spaces']];
 const browserMode=()=>modes.some(([id])=>id===cfg.placement)?cfg.placement:'restore';
@@ -445,6 +447,11 @@ function attach(slot,host,getCards=()=>cards,preview=null){
   const multiple=back>0||cards.some(item=>item!==cards[0])||!!cards[0]?.deck;
   const prefs=preview?preview():cfg;
   let theme=prefs.theme;
+  if(!slot&&!preview){
+   // The toolbar dialog has its own light surface, independent of the site.
+   theme=theme==='dark'?'dark':'light';
+   host.style.backgroundColor=theme==='dark'?'#1d2b29':'#faf9f5';
+  }
   if(slot&&theme!=='dark'&&theme!=='light'&&(!prefs.appearance||prefs.appearance.transparent)){
    const bg=backdrop(host.parentElement||slot.parentElement);
    if(bg)theme=contrastRatio(bg,'#ffffff')>contrastRatio(bg,'#000000')?'dark':'light';
@@ -462,7 +469,7 @@ function attach(slot,host,getCards=()=>cards,preview=null){
   if(!browsing&&slot&&shufflePool[0]?.deck.review?.active){
    const keep=shown?.deck?.review?.active&&samePage(shown.deck,shufflePool[0].deck);
    if(keep)card=shufflePool[shown.index];
-   else if(!slots.size||slots.keys().next().value===slot)card=shufflePool[0];
+   else if((Array.from(slots).find(([,item])=>!item.study)?.[0]??slot)===slot)card=shufflePool[0];
   }
   if(!browsing&&slot&&card?.deck){
    // Weighted mixes may contain several copies of a single highlight.
@@ -933,6 +940,10 @@ function scan(){
  previewStatus();
 }
 function scanSlots(){
+ if(studyPath!==location.pathname||!feed?.study){
+  studyPath=location.pathname;
+  studyClaimed=false;
+ }
  report=[];
  const markers=new Set(document.querySelectorAll(selector));
  for(const {host} of slots.values())markers.delete(host);
@@ -957,7 +968,7 @@ function scanSlots(){
   if(reason||anchors.has(anchor)){skip(slot,reason||'Shared wrapper');continue}
   if(cfg.limit>0&&planned.size>=cfg.limit){skip(slot,'Page limit reached');continue}
   startSources();
-  const study=!!feed?.study&&!isPreview&&planned.size===0;
+  const study=!!feed?.study&&!isPreview&&(studyClaimed?slots.get(slot)?.study===true:planned.size===0);
   if(!study&&!cards.length){skip(slot,'No cards configured');continue}
   if(!study&&!slots.has(slot)&&cards.every(c=>c.deck)&&shufflePool.length&&!samePage(shufflePool[0].deck,progress())){
    skip(slot,'Waiting for the next shuffle page');continue;
@@ -1013,6 +1024,7 @@ function scanSlots(){
   }
   const item={...card,study,anchor,fit,labeled,position,sponsored,display};
   slots.set(slot,item);
+  if(study)studyClaimed=true;
   if(!host.hidden)syncCreative(item,media);
  }
  recordSession(markers,skipped);
@@ -1247,7 +1259,7 @@ function openMenu(draft){
  if(!paused){startSources();scan()}
  const host=document.createElement('div'),root=host.attachShadow({mode:'closed'});document.body.append(host);
  node('style',root,`
- dialog{box-sizing:border-box;width:min(560px,93vw);max-height:88vh;overflow:auto;border:0;border-radius:14px;background:#faf9f5;color:#203632;padding:24px;font:14px/1.45 system-ui}
+ dialog{color-scheme:light;box-sizing:border-box;width:min(560px,93vw);max-height:88vh;overflow:auto;border:0;border-radius:14px;background:#faf9f5;color:#203632;padding:24px;font:14px/1.45 system-ui}
  dialog::backdrop{background:#15262499}h2{margin:0;font:28px Georgia}label{display:block;font-weight:600;margin:14px 0 6px}
  textarea,input,select,button{font:inherit;box-sizing:border-box;max-width:100%;border:1px solid #a5bdb6;padding:8px;border-radius:6px;background:white;color:inherit}
  textarea{width:100%;resize:vertical}button{cursor:pointer;margin:8px 6px 0 0}button.primary,nav button[aria-pressed=true]{background:#20584a;color:white;border-color:#20584a}
@@ -1255,6 +1267,9 @@ function openMenu(draft){
  footer{margin-top:18px;padding-top:12px;border-top:1px solid #ccd8d0}
  footer a{color:#20584a;font-size:13px;text-underline-offset:3px}
  nav{margin:8px 0 16px;border-bottom:1px solid #ccd8d0}nav button{margin:0 0 9px;padding:7px 10px}
+ select{display:block;width:100%;min-height:40px;padding:8px 12px;background:#fff;color:#193a35;border:1px solid #819f95;border-radius:6px;cursor:pointer}
+ button{font-weight:600;color:#174939;background:#e2eee7;border-color:transparent;padding:8px 13px;border-radius:9px}
+ nav button,.top button{background:transparent}
  button:hover{border-color:#20584a}button:disabled{cursor:not-allowed;opacity:.48;background:#eee;border-color:#ccc}small{font:12px system-ui;color:#52645e}
  [hidden]{display:none!important}details{margin:10px 0}summary{cursor:pointer}
  .studio .top button[aria-pressed=true]{background:#20584a;color:white;border-color:#20584a}
@@ -1355,7 +1370,7 @@ function openMenu(draft){
  const layout=selectOption('Weather layout','weather-layout',[['editorial','Editorial'],['compact','Compact']],cfg.layout||'editorial');
  const theme=selectOption('Card theme','theme',[['auto','Automatic'],['light','Light'],['dark','Dark']],cfg.theme||'auto');
  const customize=node('button',display,'Customize cards');
- customize.style.display='block';
+ customize.className='primary';customize.style.display='block';
  const studio=node('section',dialog);studio.className='studio';studio.hidden=true;
  studio.setAttribute('aria-label','Card appearance');
  dialog.insertBefore(studio,support.parentElement);
@@ -1488,7 +1503,7 @@ function pauseSite(){
  clearInterval(cycleTimer);clearTimeout(timer);timer=0;
  observer.disconnect();sizes?.disconnect();
  for(const [slot,item] of slots)detach(slot,item);
- session.active.clear();watched.clear();report=[];previewStatus();
+ studyClaimed=false;session.active.clear();watched.clear();report=[];previewStatus();
 }
 let timer;
 function schedule(){if(!timer)timer=setTimeout(()=>{timer=0;scan()},250)}

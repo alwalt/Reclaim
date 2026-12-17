@@ -16,7 +16,16 @@ section{background:#fffef8;border:1px solid #c9d5cb;padding:26px;border-radius:1
 .accent{background:#1b473b;color:#fffbee}.accent p,.accent small{color:#daead9}.accent h2{font-size:35px;margin-top:16px}
 .callout{background:#e3eed9;padding:16px 24px}
 button,input,select{font:inherit;color:inherit;border:1px solid #91a89c;background:white;border-radius:8px;padding:10px 14px;min-width:0}
-input:not([type=checkbox]),select{width:100%}.row>input{flex:1 1 0;width:auto}#unit{width:auto}
+input:not([type=checkbox]),select{width:100%}.row>input{flex:1 1 0;width:auto}#weatherFields .row{align-items:stretch}
+#weatherFields .units,#results{margin-top:18px}
+#weatherFields .row button{margin:0;background:#19473b;color:#fff}
+#weatherFields .units label{margin-top:0}
+#weatherFields select{display:block;width:100%}
+#weatherFields #place{margin:12px 0 0}
+#weatherStatus:empty{display:none}
+select{color-scheme:light;color:#193a35;background-color:#fff;cursor:pointer}
+.master input[type=checkbox]{display:grid;align-items:center;justify-content:start}
+.master input[type=checkbox]:before{margin:0}
 button{display:inline-flex;align-items:center;justify-content:center;text-align:center;flex:none;min-width:max-content;background:#19473b;color:#fffefa;cursor:pointer;white-space:nowrap;border-color:transparent;font-weight:600}
 button:hover{filter:brightness(1.18)}button:disabled{opacity:.6;cursor:progress}
 .alt{background:#e5efe0;color:#153e31}.quiet{color:#8a3318;background:none}
@@ -79,7 +88,7 @@ footer{left:var(--rail);width:calc(100% - var(--rail))}
 }
 
 .master{display:flex;justify-content:space-between;gap:16px;margin:0 0 18px;padding-bottom:18px;border-bottom:1px solid #d6dfd5;font:normal 26px/1.2 Georgia,serif;cursor:pointer}
-.master input[type=checkbox]{appearance:none;display:block;flex:0 0 48px;width:48px;height:28px;background:#657770;border:0;border-radius:20px;padding:4px;cursor:pointer}
+.master input[type=checkbox]{appearance:none;flex:0 0 48px;width:48px;height:28px;background:#657770;border:0;border-radius:20px;padding:4px;cursor:pointer}
 .master input:before{content:"";display:block;width:20px;height:20px;background:white;border-radius:50%}
 .master input:checked{background:#1a624e}
 .master input:checked:before{transform:translateX(20px)}

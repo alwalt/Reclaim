@@ -114,7 +114,7 @@ function render(data){
   const name=field(settings,'Deck name','text',d.name);name.maxLength=180;
   const cardOrder=field(settings,'Card order',[
    ['sequential','Sequential'],['shuffle','Shuffle'],['dueShuffle','Due first + Shuffle (recommended)']
-  ],d.cardOrder);
+  ],['sequential','shuffle','dueShuffle'].includes(d.cardOrder)?d.cardOrder:'dueShuffle');
   const grid=add(settings,'div');grid.className='controls';
   const limit=field(grid,'Reviews per day','number',d.limit,1,9999);
   const retention=field(grid,'Retention (%)','number',d.retention,70,97);

@@ -2,6 +2,8 @@
 
 ## 1.4.0 (unreleased)
 
+- Keep Anki in a single placement on scrolling feeds, improve preview contrast, and separate weather settings, dropdowns and action buttons.
+
 - Choose Sequential, Shuffle or Due first + Shuffle per Anki deck. The default prioritizes due reviews and randomizes new cards.
 
 - Open the info buttons beside Anki settings for examples of deck order, weights, retention and timers.
