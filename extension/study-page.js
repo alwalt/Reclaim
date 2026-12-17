@@ -23,7 +23,7 @@ const explanations={
  'Card order':'Sequential follows import order. Shuffle mixes new cards and due reviews. Due first + Shuffle shows overdue reviews first, then mixes new cards. No mode shows a future review early.',
  'Deck order':'Due first picks the deck with the oldest due review. Card order then chooses a question in that deck. Balanced takes turns between decks. Weighted gives more turns to decks with higher weights. Only decks with cards ready and reviews left today participate.',
  'Study while browsing':'Show questions on enabled websites. Unanswered cards stay eligible for review. Only grading changes their schedule.',
- 'Website placement':'Choose where questions appear. Website limits and paused sites still apply. You can always start a session here in the Library.'
+ 'Website placement':'Once per page uses the first eligible space.\n\nEvery N placements uses every Nth space. With 3, questions appear in spaces 3, 6, 9 and so on.\n\nMixed follows Card mix in Cards & rules. Questions share spaces with other sources according to your rotation and weights.'
 };
 let helpId=0;
 function explain(label,name,control){
@@ -38,22 +38,23 @@ function explain(label,name,control){
  hint.className='explanation';hint.setAttribute('popover','auto');
  button.setAttribute('popovertarget',hint.id);
  control.setAttribute('aria-describedby',hint.id);
- hint.addEventListener('toggle',()=>{
-  if(!hint.matches(':popover-open'))return;
-  const rect=button.getBoundingClientRect();
+ hint.addEventListener('toggle',placeHint);
+}
+function placeHint(){
+  const hint=document.querySelector('.explanation:popover-open');
+  if(!hint)return;
+  const rect=hint.previousElementSibling.getBoundingClientRect();
+  if(rect.bottom<0||rect.top>innerHeight){hint.hidePopover();return}
   const left=Math.min(innerWidth-hint.offsetWidth-14,rect.left-12);
   const below=rect.bottom+8;
   hint.style.left=Math.max(10,left)+'px';
   hint.style.top=Math.max(10,below+hint.offsetHeight<innerHeight-10?below:rect.top-hint.offsetHeight-8)+'px';
- });
 }
 for(const [id,name] of [['anki','Enable Anki cards'],['rotation','Deck order'],['placement','Study while browsing'],['mode','Website placement']]){
  const control=$(id);
  explain(control.labels[0],name,control);
 }
-for(const event of ['scroll','resize'])window.addEventListener(event,()=>{
- document.querySelector('.explanation:popover-open')?.hidePopover();
-});
+for(const event of ['scroll','resize'])window.addEventListener(event,placeHint);
 function field(parent,label,type,value,min,max){
  const group=add(parent,'div');
  const wrap=add(group,'label',label);

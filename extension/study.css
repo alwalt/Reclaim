@@ -34,10 +34,5 @@ summary{font-weight:650;cursor:pointer}
 .controls .field-title{margin:0}
 .controls>div{min-width:0}
 .controls{margin-top:16px}
-.info{position:relative;width:16px;height:16px;min-width:16px;border:1px solid #809d91;background:transparent;color:#245949;border-radius:50%;padding:0;font:italic 12px/1 Georgia,serif}
-.info::before{content:"";position:absolute;inset:-4px;border-radius:50%}
-.info:hover,.info:focus-visible,.info:has(+ :popover-open){background:#19473b;color:#fffef8}
-.explanation{position:fixed;inset:auto;margin:0;max-width:calc(100vw - 28px);width:304px;padding:14px 16px;background:#163e35;color:#fffef8;border:0;border-radius:10px;font:14px/1.5 system-ui,sans-serif;box-shadow:0 6px 22px #102d2330}
-
 .interval-row{display:flex;align-items:center;gap:10px}
 .interval-row #every{width:100px}

@@ -2,6 +2,8 @@
 
 ## 1.4.0 (unreleased)
 
+- Keep Anki visible in the weight list and explain how to enable it. Website placement help now describes all three modes.
+
 - Adjust Anki frequency in Card mix when using Mixed placement. Import a deck from the starter prompt to replace the sample vocabulary.
 
 - Save all Anki deck settings and study preferences from the Library’s fixed bottom bar.

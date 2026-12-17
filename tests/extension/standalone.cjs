@@ -89,7 +89,10 @@ async function client(){
  assert.equal(opt.d.querySelector('#version').textContent,manifest.version);
  assert(!opt.d.querySelector('#starter').hidden);
  assert(opt.d.querySelector('#starter a[href="study.html#import"]'));
- assert(opt.d.querySelector('#weight-anki').parentElement.hidden);
+ assert(!opt.d.querySelector('#weight-anki').parentElement.hidden);
+ assert(opt.d.querySelector('#weight-anki').disabled);
+ assert(!opt.d.querySelector('[popovertarget="ankiHelp"]').disabled);
+ assert.match(opt.d.querySelector('#ankiHelp').textContent,/Website placement to Mixed/);
  assert.equal(opt.d.querySelector('#weight-anki').value,'1');
  const placement=opt.d.querySelector('#easylist').closest('section');
  assert(opt.d.querySelector('#easylist').checked);

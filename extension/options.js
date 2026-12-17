@@ -26,13 +26,26 @@ for(const [k,v] of Object.entries(labels)){
  const wrap=el('div',$('learning')),label=el('label',wrap),box=el('input',label);
  box.id=k;box.type='checkbox';label.append(v);el('p',wrap).id=k+'Status';
 }
-for(const [k,v] of Object.entries({highlight:'Readwise',...labels,weather:'Weather',anki:'Anki'})){
- const input=el('input',el('label',$('weights'),v));
+for(const [k,v] of Object.entries({highlight:'Readwise',...labels,weather:'Weather'})){
+ const label=el('label',$('weights'),v);
+ $('ankiWeight').before(label);
+ const input=el('input',label);
  input.type='number';input.min=1;input.max=10;input.id='weight-'+k;
 }
 let locationChoice=null,choices=[],dirty=false,busy=false;
 const manifest=ext.runtime.getManifest();
 $('version').textContent=manifest.version;
+const ankiHelp=$('ankiHelp');
+function placeAnkiHelp(){
+ if(!ankiHelp.matches(':popover-open'))return;
+ const rect=$('ankiWeight').querySelector('button').getBoundingClientRect();
+ ankiHelp.style.left=Math.max(10,Math.min(innerWidth-ankiHelp.offsetWidth-14,rect.left-12))+'px';
+ if(rect.bottom<0||rect.top>innerHeight){ankiHelp.hidePopover();return}
+ const below=rect.bottom+8;
+ ankiHelp.style.top=Math.max(10,below+ankiHelp.offsetHeight<innerHeight-10?below:rect.top-ankiHelp.offsetHeight-8)+'px';
+}
+ankiHelp.addEventListener('toggle',placeAnkiHelp);
+for(const event of ['scroll','resize'])window.addEventListener(event,placeAnkiHelp);
 let savedWeather=false;
 function updateControls(){
  for(const key of ['weather','readwise','discoveries']){
@@ -122,7 +135,7 @@ function render({config,status,connected,selection:data,deckCounts}){
 
  $('connect').hidden=connected;$('connected').hidden=!connected;$('disconnect').hidden=!connected;
  $('count').textContent=status.readwise.count.toLocaleString()+' highlights';
- $('ankiMix').hidden=$('weight-anki').parentElement.hidden=!deckCounts?.mixed;
+ $('ankiMix').hidden=!deckCounts?.mixed;
  $('starter').hidden=n>0||Object.values(config.discoveryChoices||{}).some(Boolean)||keys.some(k=>k!=='easylist'&&config[k]);
  for(const k of keys){
   const s=status[k],time=s.at?new Date(s.at).toLocaleString():'';
@@ -170,6 +183,7 @@ async function run(type,payload={},permissions=[]){
   $('message').textContent=error.message;$('saved').textContent='Check your settings';
  }finally{
   busy=false;document.querySelectorAll('button,input,select').forEach(b=>b.disabled=false);
+  $('weight-anki').disabled=$('ankiMix').hidden;
  }
 }
 function choose(){

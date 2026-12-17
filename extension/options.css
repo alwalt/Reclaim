@@ -97,3 +97,14 @@ fieldset{border:0;margin:0;padding:0;min-width:0}
 fieldset:disabled{opacity:.58;filter:grayscale(1)}
 fieldset:disabled :disabled,button:disabled{cursor:not-allowed}
 @media(forced-colors:active){.master input[type=checkbox]{appearance:auto}.master input:before{display:none}}
+
+.info{position:relative;width:16px;height:16px;min-width:16px;border:1px solid #809d91;background:transparent;color:#245949;border-radius:50%;padding:0;font:italic 12px/1 Georgia,serif}
+.info::before{content:"";position:absolute;inset:-4px;border-radius:50%}
+.info:hover,.info:focus-visible,.info:has(+ :popover-open){background:#19473b;color:#fffef8}
+.explanation{position:fixed;inset:auto;margin:0;max-width:calc(100vw - 28px);width:304px;padding:14px 16px;background:#163e35;color:#fffef8;border:0;border-radius:10px;font:14px/1.5 system-ui,sans-serif;box-shadow:0 6px 22px #102d2330}
+
+#ankiWeight{display:flex;align-items:center;gap:6px;margin:12px 0 6px}
+#ankiWeight label{margin:0}
+#ankiWeight:has(input:disabled) label{color:#68746e}
+#weight-anki:disabled{color:#68746e;background:#eceee9;border-color:#cbd2cb;cursor:not-allowed;opacity:1}
+.explanation{white-space:pre-line;max-height:calc(100vh - 24px);overflow:auto}

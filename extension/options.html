@@ -63,7 +63,13 @@
 <section><h2>Card mix</h2><label for="mix">Rotation</label>
 <select id="mix"><option value="interleave">Take turns</option><option value="weighted">Set relative weights</option></select>
 <p id="ankiMix" hidden>Anki shares this rotation. Choose which decks to use in <a href="study.html">Anki decks</a>.</p>
-<div id="weights" hidden><p>A weight of 4 appears twice as often as 2. Only enabled sources count.</p></div></section>
+<div id="weights" hidden><p>A weight of 4 appears twice as often as 2. Only enabled sources count.</p>
+<div id="ankiWeight">
+<label for="weight-anki">Anki</label>
+<button type="button" class="info" aria-label="About Anki weight" popovertarget="ankiHelp">i</button>
+<div class="explanation" id="ankiHelp" popover="auto">In Anki decks, enable Anki cards and Study while browsing. Set Website placement to Mixed and save changes. This weight controls how often questions appear alongside other sources. Deck weights choose which deck supplies each question.</div>
+<input type="number" min="1" max="10" id="weight-anki" disabled aria-describedby="ankiHelp">
+</div></div></section>
 </div><div data-view="cards" hidden><section><h2>Placement rules</h2>
 <label><input type="checkbox" id="easylist" checked>Add EasyList rules (recommended)</label>
 <p>Download extra rules daily to recognize ad spaces on more sites. Built-in rules still work with this off.</p><p id="easylistStatus"></p>
