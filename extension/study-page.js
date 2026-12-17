@@ -117,7 +117,7 @@ function render(data){
   let group=packages.get(d.fileName);
   if(!group){
    group=add($('decks'),'div');group.className='package';
-   add(group,'h3',d.fileName||'Earlier imports · filename unavailable');
+   add(group,'h3',d.fileName||'Earlier imports');
    packages.set(d.fileName,group);
   }
   const row=add(group,'div');row.className='deck-row';
