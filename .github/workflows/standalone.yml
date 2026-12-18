@@ -76,6 +76,10 @@ jobs:
           pattern: reclaim-*-build
           merge-multiple: true
           path: packages
+      - uses: actions/download-artifact@v4
+        with:
+          name: firefox-review-source
+          path: packages
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -94,6 +98,9 @@ jobs:
             test "$(unzip -p "$base.zip" manifest.json | jq -r .version)" = "$version"
             assets+=("$base.zip" "$base.sha256")
           done
+          reviewer="Reclaim-Firefox-$version-source.zip"
+          test "$(unzip -p "$reviewer" extension/manifest.json | jq -r .version)" = "$version"
+          assets+=("$reviewer")
           awk -v release="$version" '/^## / { show = ($2 == release); next } show' ../source/CHANGELOG.md > notes.md
           test -s notes.md
           flags=()

@@ -29,6 +29,8 @@ New placements favor different ready questions. Unanswered cards can return and 
 
 Reclaim reads two-field text cards and simple multi-field templates in legacy packages, including PNG diagrams and still frames from GIFs. It skips cloze cards and starts a new schedule on this device. Open a deck to choose **Card order**. The default, **Due first + Shuffle**, prioritizes scheduled reviews and randomizes new cards. **Shuffle** mixes all ready cards and **Sequential** follows import order. Only grading an answer changes its schedule. Under **Imported packages**, each file lists its decks. **Remove** deletes one deck and its local progress. Updating a deck keeps progress for matching cards. Progress stays in your browser and does not sync to Anki.
 
+![Reclaim study session with a sample Spanish flashcard, deck progress and Anki import controls](docs/screenshots/anki.png)
+
 ## Get started
 
 1. Open **Library → Preview cards** to try five vocabulary cards offline. No account is required.
@@ -50,10 +52,6 @@ A ★ marks a Readwise favorite. **Open in Readwise ↗** opens the original hig
 Under **Readwise → Readwise selection**, keep the entire library, repeat only highlights from your latest Daily Review, or show the review first and then shuffle the remaining library. Use **← Previous** to reread up to ten earlier cards in the same spot. Rotation pauses until you return with **Next**. Reloading clears the history. Daily Review counts each unique highlight once across all placements when you click **Next** or **Mark viewed**. The count excludes the current highlight until you click. Reshuffling prioritizes unread highlights. Reclaim checks once per day or when you refresh. If a review highlight is missing from the library, Reclaim uses the text from the review when available. Clear filters to allow these cards because Readwise may omit filter details. With no matches, Daily Review only skips Readwise cards and Daily Review first uses the library. Other sources keep working. After viewing every highlight, select **✓ Complete Daily Review** on a card and confirm to update Readwise. You can also finish from the Library. Filters and missing imports can leave highlights unseen. Refresh to pick up completion from another device.
 
 Under **Readwise → Filter highlights**, choose favorites, a book or article, or tags. A highlight can match any included tag. Exclusions always win. Save to apply your selection to Next and Reshuffle. Clear filters and save to return to the whole library.
-
-Choose which sources appear and how often you see them. The Firefox preview below uses sample data.
-
-![Reclaim Library with Readwise highlights enabled, daily discoveries and card rotation settings](docs/screenshots/library.png)
 
 ## Browser controls
 

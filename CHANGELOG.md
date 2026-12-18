@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.2
+
+- Updated the Chrome and Firefox extension summary to highlight Anki flashcards and Readwise highlights.
+- Added a Spanish flashcard example to the README and included the Firefox reviewer source ZIP with the release downloads.
+
 ## 1.4.1
 
 - Skip hidden ad placements that would squeeze neighboring content in horizontal rows, including YouTube search results.
