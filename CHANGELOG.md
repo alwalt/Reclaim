@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.4.1 (unreleased)
+## 1.4.1
 
 - Skip hidden ad placements that would squeeze neighboring content in horizontal rows, including YouTube search results.
 
