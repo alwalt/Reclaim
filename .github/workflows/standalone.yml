@@ -107,3 +107,19 @@ jobs:
           if [[ "$version" == 0.* ]]; then flags+=(--prerelease); fi
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "Reclaim $GITHUB_REF_NAME" --notes-file notes.md "${flags[@]}" "${assets[@]}"
+
+  stores:
+    needs: publish
+    if: vars.AUTO_SUBMIT_STORES == 'true' && !startsWith(github.ref_name, 'v0.')
+    uses: ./.github/workflows/stores.yml
+    with:
+      tag: ${{ github.ref_name }}
+      dry_run: false
+
+  # Exercise the release downloader and store simulations without any credentials.
+  store-preview:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'alwalt/Reclaim'
+    uses: ./.github/workflows/stores.yml
+    with:
+      tag: latest
+      dry_run: true

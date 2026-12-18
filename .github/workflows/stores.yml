@@ -1,0 +1,67 @@
+name: Publish to Browser Stores
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag (for example v1.4.3)
+        required: true
+        type: string
+      target:
+        description: Store
+        type: choice
+        options: [both, chrome, firefox]
+        default: both
+      dry_run:
+        description: Verify only (no store requests)
+        type: boolean
+        default: true
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+      target:
+        type: string
+        default: both
+      dry_run:
+        type: boolean
+        default: true
+permissions:
+  contents: read
+jobs:
+  store:
+    if: github.repository == 'alwalt/Reclaim' && (github.ref == 'refs/heads/main' || (github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name == inputs.tag))
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: ${{ fromJSON(inputs.target == 'both' && '["chrome","firefox"]' || format('["{0}"]', inputs.target)) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency: reclaim-store-${{ matrix.browser }}-${{ inputs.dry_run }}
+    environment: ${{ inputs.dry_run && 'store-preview' || matrix.browser }}
+    env:
+      RELEASE_TAG: ${{ inputs.tag }}
+      STORE: ${{ matrix.browser }}
+      DRY_RUN: ${{ inputs.dry_run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/stores.test.mjs
+      - name: Verify published packages
+        run: python3 tools/store_release.py
+      - name: Submit Chrome
+        if: ${{ !inputs.dry_run && matrix.browser == 'chrome' }}
+        env:
+          CHROME_PUBLISHER_ID: ${{ vars.CHROME_PUBLISHER_ID }}
+          CHROME_SERVICE_ACCOUNT_JSON: ${{ secrets.CHROME_SERVICE_ACCOUNT_JSON }}
+        run: node tools/submit_store.mjs
+      - name: Submit Firefox with reviewer sources
+        if: ${{ !inputs.dry_run && matrix.browser == 'firefox' }}
+        env:
+          AMO_ISSUER: ${{ secrets.AMO_ISSUER }}
+          AMO_SECRET: ${{ secrets.AMO_SECRET }}
+        run: node tools/submit_store.mjs
