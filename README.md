@@ -10,8 +10,10 @@ Reclaim turns ad spaces into reading breaks. See your Readwise highlights, Anki 
 
 | Browser | Extension store |
 | --- | --- |
-| Chrome 120+ | Chrome Web Store · Coming soon |
-| Firefox 142+ | Firefox Add-ons · Coming soon |
+| Chrome 120+ | [Install from the Chrome Web Store](https://chromewebstore.google.com/detail/reclaim/eoolgeekgeffpoiemipnalpnjmigegbe) |
+| Firefox 142+ | [Install from Firefox Add-ons](https://addons.mozilla.org/addon/reclaim-cards/) |
+
+This README covers the latest code. Store releases may lag behind. See the [changelog](CHANGELOG.md) for features by version.
 
 [Manual installation](extension/README.md) · [GitHub releases](https://github.com/alwalt/Reclaim/releases)
 
@@ -59,10 +61,7 @@ Click the Reclaim icon to inspect a placement, change how cards look, pause a si
 
 **Add EasyList rules (recommended)** is on by default. In **Restore hidden spaces**, Reclaim can replace ads that have already loaded when their containers match EasyList. Choose **Fill existing spaces** to leave occupied slots alone. To use only [built-in](rules/README.md) and personal rules, clear the checkbox in **Library → Cards & rules → Placement rules** and save.
 
-## On the roadmap
-
-- Filter Readwise highlights by book, tag or favorite.
-- Import Anki decks (`.apkg`) and review flashcards offline.
+## Project links
 
 [Full roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md)
 
